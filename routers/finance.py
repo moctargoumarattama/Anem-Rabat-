@@ -235,20 +235,10 @@ async def finance_login_submit(
     )
 
     if valid and user is not None:
-        actor = make_actor(user["id"], user["username"], user["full_name"], user["role"])
         with db_session() as conn:
             clear_security_failures(conn, client_ip, "finance_login_fail_ip")
             clear_security_failures(conn, user_lock_key, "finance_login_fail_user")
             touch_finance_user_login(conn, int(user["id"]))
-            log_finance_audit(
-                conn,
-                actor=actor,
-                action="login_success",
-                target_type="finance_user",
-                target_id=user["id"],
-                details={"role": user["role"]},
-                ip_address=client_ip,
-            )
         # Isolation stricte : un login /tresorerie/login n'hérite jamais d'une session /admin
         request.session.clear()
         request.session["finance_user_id"] = int(user["id"])
@@ -264,15 +254,6 @@ async def finance_login_submit(
             conn, user_lock_key, "finance_login_fail_user", window_minutes=ADMIN_LOGIN_WINDOW_MINUTES
         )
         fails = max(fails_ip, fails_usr)
-        log_finance_audit(
-            conn,
-            actor=make_actor(0, norm_user or "inconnu", "Tentative anonyme", "anonymous"),
-            action="login_failed",
-            target_type="finance_user",
-            target_id=norm_user or "empty",
-            details={"reason": "invalid_credentials_or_inactive"},
-            ip_address=client_ip,
-        )
 
     await asyncio.sleep(min(1.8, 0.35 * fails) + secrets.randbelow(120) / 1000.0)
     remaining = max(0, ADMIN_LOGIN_MAX_FAILS - fails)
@@ -294,18 +275,6 @@ async def finance_login_submit(
 @router.post("/logout")
 def finance_logout(request: Request, csrf_token: str = Form(...)):
     _check_csrf(request, csrf_token)
-    client_ip = get_client_ip(request)
-    with db_session() as conn:
-        actor = _resolve_finance_actor(request, conn)
-        if actor is not None:
-            log_finance_audit(
-                conn,
-                actor=actor,
-                action="logout",
-                target_type="finance_user",
-                target_id=actor["user_id"],
-                ip_address=client_ip,
-            )
     request.session.clear()
     flash(request, "Vous avez été déconnecté(e) de l'espace Trésorerie.", "info")
     return RedirectResponse("/tresorerie/login", status_code=303)
@@ -1447,11 +1416,10 @@ def finance_integrity_page(
     year_id: int | None = Query(default=None),
     action: str = Query(default=""),
     q: str = Query(default=""),
-    show_all: str = Query(default="0"),
     page: str = Query(default="1"),
 ):
     page_num = parse_page(page)
-    is_show_all = show_all in ("1", "true", "oui") or (bool(action) and action not in IMPORTANT_AUDIT_ACTIONS)
+    clean_action = action if action in IMPORTANT_AUDIT_ACTIONS else ""
     with db_session() as conn:
         actor, redir = _require_viewer_redirect(request, conn)
         if redir:
@@ -1461,18 +1429,14 @@ def finance_integrity_page(
         last_check = get_last_integrity_check(conn)
         audit_rows, pagination = list_audit_log_paginated(
             conn,
-            action=action,
+            action=clean_action,
             q=q,
-            only_important=not is_show_all,
+            only_important=True,
             page=page_num,
             per_page=25,
         )
 
-    visible_action_labels = (
-        AUDIT_ACTION_LABELS
-        if is_show_all
-        else {k: v for k, v in AUDIT_ACTION_LABELS.items() if k in IMPORTANT_AUDIT_ACTIONS}
-    )
+    visible_action_labels = {k: v for k, v in AUDIT_ACTION_LABELS.items() if k in IMPORTANT_AUDIT_ACTIONS}
 
     return _render_finance(
         request,
@@ -1485,15 +1449,13 @@ def finance_integrity_page(
             "audit_rows": audit_rows,
             "pagination": pagination,
             "action_labels": visible_action_labels,
-            "show_all": is_show_all,
-            "filters": {"action": action, "q": q.strip()},
+            "filters": {"action": clean_action, "q": q.strip()},
             "page_url": lambda p: _page_url(
                 "/tresorerie/integrite",
                 p,
                 year_id=active_year["id"] if active_year else None,
-                action=action,
+                action=clean_action,
                 q=q.strip(),
-                show_all="1" if is_show_all else None,
             ),
         },
         actor=actor,

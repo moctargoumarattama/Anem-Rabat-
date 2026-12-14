@@ -2687,22 +2687,16 @@ def get_last_integrity_check(conn: sqlite3.Connection) -> dict[str, Any] | None:
 
 
 IMPORTANT_AUDIT_ACTIONS: tuple[str, ...] = (
-    "ledger_entry_added",
+    "ledger_entry_created",
     "ledger_entry_corrected",
     "ledger_entry_reversed",
-    "dues_payment",
-    "dues_exemption",
-    "dues_reversed",
+    "dues_payment_recorded",
+    "dues_exemption_recorded",
+    "dues_event_reversed",
     "year_created",
     "year_updated",
     "year_closed",
-    "dues_rates_updated",
-    "category_created",
-    "category_renamed",
-    "category_toggled",
-    "user_created",
-    "user_password_reset",
-    "user_toggled",
+    "tariffs_updated",
 )
 
 

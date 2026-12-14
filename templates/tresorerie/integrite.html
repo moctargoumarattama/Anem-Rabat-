@@ -52,19 +52,14 @@
 </section>
 {% endif %}
 
-<!-- Historique clair des actions -->
+<!-- Historique clair des opérations financières -->
 <section class="fin-card">
   <div class="fin-card-head">
-    <h2>{% if show_all %}Tout l'historique ({{ pagination.total }}){% else %}Opérations importantes ({{ pagination.total }}){% endif %}</h2>
-    <div class="fin-pills" style="margin-bottom:0;" role="navigation" aria-label="Niveau de détail">
-      <a href="/tresorerie/integrite{% if active_year %}?year_id={{ active_year.id }}{% endif %}" class="fin-pill {% if not show_all %}is-active{% endif %}">Opérations importantes</a>
-      <a href="/tresorerie/integrite?{% if active_year %}year_id={{ active_year.id }}&amp;{% endif %}show_all=1" class="fin-pill {% if show_all %}is-active{% endif %}">Tout (connexions, exports)</a>
-    </div>
+    <h2>Historique des opérations financières ({{ pagination.total }})</h2>
   </div>
 
   <form method="GET" action="/tresorerie/integrite" class="fin-filters" style="margin-bottom:1rem;">
     {% if active_year %}<input type="hidden" name="year_id" value="{{ active_year.id }}">{% endif %}
-    {% if show_all %}<input type="hidden" name="show_all" value="1">{% endif %}
     <div class="field">
       <label for="au-q">Rechercher</label>
       <input type="search" id="au-q" name="q" value="{{ filters.q }}" placeholder="Nom, référence, détail...">
