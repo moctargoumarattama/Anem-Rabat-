@@ -34,7 +34,8 @@
     <div class="fin-receipt-box">
       <dt>Membre</dt>
       <dd>{{ receipt.member_name_snapshot }}</dd>
-      <div style="font-size:.8rem;color:var(--ink-muted);margin-top:.15rem;">
+      <div style="font-size:.8rem;color:var(--ink-muted);margin-top:.2rem;">
+        <span class="fin-id-badge" style="margin-right:.25rem;">{{ receipt.member_code }}</span>
         {{ receipt.member_status_snapshot }}{% if receipt.school %} · {{ receipt.school }}{% endif %}
       </div>
     </div>

@@ -531,6 +531,19 @@ MEMBER_PROFILE_STATUSES: tuple[str, ...] = (
 )
 
 
+def format_member_code(member_id: int) -> str:
+    """Formate l'identifiant unique permanent d'un membre (ex: ANEM-0001)."""
+    return f"ANEM-{int(member_id):04d}"
+
+
+def get_member_code(conn: sqlite3.Connection, member_id: int) -> str:
+    """Retourne l'identifiant permanent ANEM-XXXX d'un membre (avec repli sûr)."""
+    row = conn.execute("SELECT member_code FROM members WHERE id = ?", (int(member_id),)).fetchone()
+    if row and (row["member_code"] or "").strip():
+        return str(row["member_code"]).strip()
+    return format_member_code(int(member_id))
+
+
 def upsert_member(
     conn: sqlite3.Connection,
     *,
@@ -557,14 +570,16 @@ def upsert_member(
         clean_status = "Étudiant"
 
     existing = conn.execute(
-        "SELECT id, full_name, school, field_of_study, email, district, profile_status FROM members WHERE whatsapp = ?",
+        "SELECT id, member_code, full_name, school, field_of_study, email, district, profile_status FROM members WHERE whatsapp = ?",
         (normalized,),
     ).fetchone()
     if existing:
+        code = (existing["member_code"] or "").strip() or format_member_code(int(existing["id"]))
         conn.execute(
             """
             UPDATE members
-            SET full_name = ?,
+            SET member_code = ?,
+                full_name = ?,
                 school = ?,
                 field_of_study = ?,
                 email = ?,
@@ -575,6 +590,7 @@ def upsert_member(
             WHERE id = ?
             """,
             (
+                code,
                 clean_name or existing["full_name"],
                 clean_school or existing["school"],
                 clean_field or existing["field_of_study"],
@@ -606,7 +622,12 @@ def upsert_member(
             clean_status or "Étudiant",
         ),
     )
-    return int(cur.lastrowid), True
+    new_id = int(cur.lastrowid)
+    conn.execute(
+        "UPDATE members SET member_code = ? WHERE id = ? AND COALESCE(TRIM(member_code), '') = ''",
+        (format_member_code(new_id), new_id),
+    )
+    return new_id, True
 
 
 def register_member_to_event(
@@ -617,7 +638,7 @@ def register_member_to_event(
     school: str,
     field_of_study: str,
     whatsapp: str,
-) -> tuple[bool, bool]:
+) -> tuple[bool, bool, str]:
     member_id, is_new = upsert_member(
         conn,
         full_name=full_name,
@@ -625,18 +646,19 @@ def register_member_to_event(
         field_of_study=field_of_study,
         whatsapp=whatsapp,
     )
+    member_code = get_member_code(conn, member_id)
     existing_reg = conn.execute(
         "SELECT id FROM event_registrations WHERE event_id = ? AND member_id = ?",
         (event_id, member_id),
     ).fetchone()
     if existing_reg:
-        return True, is_new
+        return True, is_new, member_code
 
     conn.execute(
         "INSERT INTO event_registrations (event_id, member_id) VALUES (?, ?)",
         (event_id, member_id),
     )
-    return False, is_new
+    return False, is_new, member_code
 
 
 def get_member_stats(conn: sqlite3.Connection) -> dict[str, Any]:

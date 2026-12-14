@@ -771,6 +771,21 @@
   word-break: break-all;
 }
 
+.fin-id-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.52rem;
+  border-radius: 7px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  background: #E8F4EE;
+  color: var(--brand-green-dark);
+  border: 1px solid #C2DFD1;
+  white-space: nowrap;
+}
+
 /* Barres visuelles Prévu vs Réel (CSS pur, zéro librairie) */
 .fin-grid-2 {
   display: grid;

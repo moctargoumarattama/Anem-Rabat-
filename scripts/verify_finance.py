@@ -117,9 +117,12 @@ def run_all_tests() -> None:
         database.init_db()  # idempotence
 
         with database.db_session() as conn:
-            members = conn.execute("SELECT id, full_name, profile_status FROM members ORDER BY id ASC").fetchall()
+            members = conn.execute("SELECT id, member_code, full_name, profile_status FROM members ORDER BY id ASC").fetchall()
             assert len(members) == 3, f"Attendu 3 membres préservés, obtenu {len(members)}"
             assert members[0]["full_name"] == "Moussa Ibrahim"
+            assert [m["member_code"] for m in members] == ["ANEM-0001", "ANEM-0002", "ANEM-0003"], (
+                f"Codes membres attendus ANEM-0001..0003, obtenu {[m['member_code'] for m in members]}"
+            )
             cats = conn.execute("SELECT COUNT(*) FROM finance_categories").fetchone()[0]
             assert cats == 12, f"Attendu 12 catégories seedées, obtenu {cats}"
             assert not finance.is_public_transparency_enabled(conn), "/transparence doit être désactivée par défaut"
@@ -127,6 +130,7 @@ def run_all_tests() -> None:
                 r["name"] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'trigger'").fetchall()
             }
             for req_trig in (
+                "trg_members_assign_code",
                 "trg_finance_ledger_no_update",
                 "trg_finance_ledger_no_delete",
                 "trg_finance_dues_events_no_update",
@@ -135,7 +139,7 @@ def run_all_tests() -> None:
                 "trg_finance_audit_log_no_delete",
             ):
                 assert req_trig in triggers, f"Trigger manquant : {req_trig}"
-        print("[OK] 1. Migrations idempotentes sans perte de `members` + 6 triggers + 12 catégories")
+        print("[OK] 1. Migrations idempotentes sans perte de `members` + IDs ANEM-0001..0003 + triggers + 12 catégories")
 
         # ------------------------------------------------------------------
         # 2. Isolation stricte des rôles, en-têtes noindex, robots.txt et CSRF
@@ -757,14 +761,46 @@ def run_all_tests() -> None:
         assert r_xlsx.status_code == 200
         with zipfile.ZipFile(io.BytesIO(r_xlsx.content), "r") as zf:
             names = set(zf.namelist())
-            assert "xl/workbook.xml" in names and "xl/worksheets/sheet3.xml" in names
+            assert "xl/workbook.xml" in names and "xl/worksheets/sheet3.xml" in names and "xl/worksheets/sheet4.xml" in names
             sheet3_xml = zf.read("xl/worksheets/sheet3.xml").decode("utf-8")
+            sheet4_xml = zf.read("xl/worksheets/sheet4.xml").decode("utf-8")
             ET.fromstring(sheet3_xml)  # XML strictement valide
+            ET.fromstring(sheet4_xml)  # XML strictement valide
             assert "'=SUM(1,2) Location salle" in sheet3_xml, "Injection = non neutralisée dans XLSX !"
             assert "'+CMD|" in sheet3_xml, "Injection + non neutralisée dans XLSX !"
             assert "'@SUM(A1:A5)" in sheet3_xml, "Injection @ non neutralisée dans XLSX !"
+            assert "ANEM-0001" in sheet4_xml, "ID membre ANEM-0001 absent de la feuille Cotisations XLSX !"
+            assert "ANEM-0001" in csv_text, "ID membre ANEM-0001 absent de l'export CSV !"
 
-        # Active /transparence via admin et vérifie l'absence absolue de données personnelles
+        # Vérifie recherche & affichage de l'ID membre partout (Admin, Cotisations, Caisse, Reçu, Recensement)
+        r_am = admin_client.get("/admin/members?q=ANEM-0001")
+        assert r_am.status_code == 200 and "ANEM-0001" in r_am.text and "Moussa Ibrahim" in r_am.text
+        r_am_csv = admin_client.get("/admin/members/export.csv")
+        assert r_am_csv.status_code == 200 and "ANEM-0001" in r_am_csv.content.decode("utf-8")
+        r_fc = lect_client.get(f"/tresorerie/cotisations?year_id={year_id}&q=ANEM-0001")
+        assert r_fc.status_code == 200 and "ANEM-0001" in r_fc.text and "Moussa Ibrahim" in r_fc.text
+        r_fd = lect_client.get(f"/tresorerie?year_id={year_id}&q=ANEM-0001")
+        assert r_fd.status_code == 200 and "ANEM-0001" in r_fd.text
+        r_rec_page = lect_client.get("/tresorerie/recus/REC-2627-0001")
+        assert r_rec_page.status_code == 200 and "ANEM-0001" in r_rec_page.text
+
+        # Nouveau recensement public -> attribue ANEM-0004 et l'affiche sur la page de confirmation
+        pub_client = TestClient(main.app, follow_redirects=False)
+        r_sub = pub_client.post(
+            "/recensement",
+            data={
+                "first_name": "Khadija",
+                "last_name": "Bello",
+                "whatsapp": "+212 611 223 344",
+                "profile_status": "Étudiant",
+                "district": "Agdal",
+            },
+        )
+        assert r_sub.status_code == 303 and r_sub.headers["location"] == "/recensement?ok=1"
+        r_ok_rec = pub_client.get("/recensement?ok=1")
+        assert r_ok_rec.status_code == 200 and "ANEM-0004" in r_ok_rec.text
+
+        # Active /transparence via admin et vérifie l'absence absolue de données personnelles (y compris ANEM-0001)
         r_tr_on = admin_client.post(
             "/admin/tresorerie-comptes/transparency",
             data={"csrf_token": csrf_acc, "enabled": "1"},
@@ -773,6 +809,8 @@ def run_all_tests() -> None:
         r_pub = anon_client.get("/transparence")
         assert r_pub.status_code == 200
         for forbidden_pii in (
+            "ANEM-0001",
+            "ANEM-0004",
             "Moussa Ibrahim",
             "Aminata Issoufou",
             "Oumarou Salifou",

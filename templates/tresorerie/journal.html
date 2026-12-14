@@ -70,6 +70,9 @@
             <div class="fin-row-title">
               <strong>{{ e.label }}</strong>
               <span class="fin-badge fin-badge--muted" style="margin-left:.3rem;">{{ e.category_name }}</span>
+              {% if e.member_code %}
+              <span class="fin-id-badge" style="margin-left:.2rem;">{{ e.member_code }}</span>
+              {% endif %}
               {% if e.dues_receipt_number %}
               <a href="/tresorerie/recus/{{ e.dues_receipt_number }}" class="fin-badge fin-badge--info" style="margin-left:.2rem;">{{ e.dues_receipt_number }}</a>
               {% endif %}

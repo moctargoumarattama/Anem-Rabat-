@@ -162,7 +162,7 @@
               <strong>Inscrits ({{ regs|length }}) :</strong>
               <ul>
                 {% for r in regs %}
-                <li>{{ r.full_name }} — {{ r.school }} ({{ r.field_of_study }}) — {{ r.whatsapp_display }}</li>
+                <li><code style="font-size:.82rem;color:#0F4C3A;background:#E8F4EE;padding:.1rem .4rem;border-radius:6px;font-weight:700;">{{ r.member_code }}</code> {{ r.full_name }} — {{ r.school }} ({{ r.field_of_study }}) — {{ r.whatsapp_display }}</li>
                 {% endfor %}
               </ul>
             </div>

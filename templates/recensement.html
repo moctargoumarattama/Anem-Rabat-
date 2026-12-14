@@ -17,7 +17,21 @@
     {% if done %}
     <div class="recensement-success-card" role="status">
       <div class="recensement-success-ico" aria-hidden="true">✓</div>
-      <h2>Merci ! Votre inscription est bien enregistrée.</h2>
+      <h2>Merci{% if member_name %} {{ member_name }}{% endif %} ! Votre inscription est bien enregistrée.</h2>
+      {% if member_code %}
+      <div style="margin:1rem auto;max-width:340px;padding:.95rem 1.1rem;background:#EFF8F3;border:1.5px solid #B7E0CC;border-radius:14px;">
+        <div style="font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:#356152;font-weight:700;">Votre identifiant ANEM Rabat</div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:.65rem;margin-top:.35rem;flex-wrap:wrap;">
+          <strong id="rec-member-code" style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:1.35rem;color:#0F4C3A;letter-spacing:.03em;">{{ member_code }}</strong>
+          <button
+            type="button"
+            class="btn btn-outline btn-xs"
+            onclick="(async()=>{try{await navigator.clipboard.writeText('{{ member_code }}');this.textContent='Copié ✓';setTimeout(()=>this.textContent='Copier',1800);}catch{}})()"
+          >Copier</button>
+        </div>
+        <div style="font-size:.8rem;color:#476359;margin-top:.35rem;">Gardez ce numéro pour vos cotisations, reçus et événements.</div>
+      </div>
+      {% endif %}
       <p>
         Vos coordonnées ont été transmises au Bureau Exécutif ANEM Rabat. Faites tourner le lien à vos camarades ou collègues nigériens à Rabat.
       </p>

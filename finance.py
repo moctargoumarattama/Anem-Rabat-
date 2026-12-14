@@ -1889,9 +1889,10 @@ def list_ledger_paginated(
         like = f"%{clean_q}%"
         conds.append(
             "(l.entry_uid LIKE ? OR l.label LIKE ? OR l.counterparty LIKE ? "
-            "OR l.reference_code LIKE ? OR l.notes LIKE ? OR c.name LIKE ? OR l.created_by_name LIKE ?)"
+            "OR l.reference_code LIKE ? OR l.notes LIKE ? OR c.name LIKE ? "
+            "OR l.created_by_name LIKE ? OR COALESCE(m.member_code, '') LIKE ?)"
         )
-        params.extend([like, like, like, like, like, like, like])
+        params.extend([like, like, like, like, like, like, like, like])
 
     where_sql = " AND ".join(conds)
     total = conn.execute(
@@ -1899,6 +1900,7 @@ def list_ledger_paginated(
         SELECT COUNT(*)
         FROM finance_ledger l
         JOIN finance_categories c ON c.id = l.category_id
+        LEFT JOIN members m ON m.id = l.member_id
         WHERE {where_sql}
         """,
         params,
@@ -1915,12 +1917,18 @@ def list_ledger_paginated(
             rev.reversal_reason AS reversed_by_reason,
             rev.created_at AS reversed_by_at,
             orig.entry_uid AS reversal_of_uid,
-            d.receipt_number AS dues_receipt_number
+            d.receipt_number AS dues_receipt_number,
+            CASE
+                WHEN l.member_id IS NOT NULL
+                THEN COALESCE(NULLIF(TRIM(m.member_code), ''), 'ANEM-' || printf('%04d', l.member_id))
+                ELSE ''
+            END AS member_code
         FROM finance_ledger l
         JOIN finance_categories c ON c.id = l.category_id
         LEFT JOIN finance_ledger rev ON rev.reversal_of_id = l.id
         LEFT JOIN finance_ledger orig ON orig.id = l.reversal_of_id
         LEFT JOIN finance_dues_events d ON d.ledger_entry_id = l.id AND d.event_type = 'payment'
+        LEFT JOIN members m ON m.id = l.member_id
         WHERE {where_sql}
         ORDER BY l.entry_date DESC, l.id DESC
         LIMIT ? OFFSET ?
@@ -1974,7 +1982,9 @@ def compute_dues_overview(
     year_id = int(year_row["id"])
     members = conn.execute(
         """
-        SELECT id, full_name, school, field_of_study, whatsapp, whatsapp_display,
+        SELECT id,
+               COALESCE(NULLIF(TRIM(member_code), ''), 'ANEM-' || printf('%04d', id)) AS member_code,
+               full_name, school, field_of_study, whatsapp, whatsapp_display,
                email, district, profile_status, created_at
         FROM members
         ORDER BY LOWER(full_name) ASC, id ASC
@@ -2117,6 +2127,7 @@ def compute_dues_overview(
         if clean_q:
             hay = " ".join(
                 [
+                    r.get("member_code") or "",
                     r.get("full_name") or "",
                     r.get("school") or "",
                     r.get("field_of_study") or "",
@@ -2451,6 +2462,7 @@ def get_dues_receipt_details(conn: sqlite3.Connection, receipt_number: str) -> d
             m.whatsapp_display,
             m.school,
             m.district,
+            COALESCE(NULLIF(TRIM(m.member_code), ''), 'ANEM-' || printf('%04d', e.member_id)) AS member_code,
             rev.id AS reversal_event_id,
             rev.reason AS reversal_reason,
             rev.created_at AS reversed_at
@@ -2497,6 +2509,7 @@ def get_dues_receipt_details(conn: sqlite3.Connection, receipt_number: str) -> d
         wa_msg = (
             f"Salam {data['member_name_snapshot']},\n"
             f"Voici le récapitulatif de votre cotisation ANEM Rabat ({data['year_label']}) :\n"
+            f"• ID Membre : {data['member_code']}\n"
             f"• Reçu n° : {data['receipt_number']}\n"
             f"• Montant versé : {format_dh(data['amount_cents'])}\n"
             f"• Mode : {data['payment_method_label']}\n"
@@ -2903,11 +2916,17 @@ def list_year_ledger_all(conn: sqlite3.Connection, year_id: int) -> list[dict[st
             c.name AS category_name,
             c.kind AS category_kind,
             orig.entry_uid AS reversal_of_uid,
-            rev.entry_uid AS reversed_by_uid
+            rev.entry_uid AS reversed_by_uid,
+            CASE
+                WHEN l.member_id IS NOT NULL
+                THEN COALESCE(NULLIF(TRIM(m.member_code), ''), 'ANEM-' || printf('%04d', l.member_id))
+                ELSE ''
+            END AS member_code
         FROM finance_ledger l
         JOIN finance_categories c ON c.id = l.category_id
         LEFT JOIN finance_ledger orig ON orig.id = l.reversal_of_id
         LEFT JOIN finance_ledger rev ON rev.reversal_of_id = l.id
+        LEFT JOIN members m ON m.id = l.member_id
         WHERE l.year_id = ?
         ORDER BY l.entry_date ASC, l.id ASC
         """,
@@ -2970,6 +2989,7 @@ def export_bilan_csv(report: dict[str, Any], ledger_rows: list[dict[str, Any]]) 
         "Catégorie",
         "Libellé",
         "Tiers",
+        "ID Membre",
         "Mode",
         "Montant (DH)",
         "Justificatif",
@@ -2986,6 +3006,7 @@ def export_bilan_csv(report: dict[str, Any], ledger_rows: list[dict[str, Any]]) 
             safe_spreadsheet_cell(row["category_name"]),
             safe_spreadsheet_cell(row["label"]),
             safe_spreadsheet_cell(row.get("counterparty") or ""),
+            safe_spreadsheet_cell(row.get("member_code") or ""),
             PAYMENT_METHOD_MAP.get(row["payment_method"], row["payment_method"]),
             format_dh(row["amount_cents"], with_unit=False),
             "Oui" if row.get("receipt_filename") else "Non",
@@ -3119,6 +3140,7 @@ def export_bilan_xlsx(report: dict[str, Any], ledger_rows: list[dict[str, Any]])
         "Catégorie",
         "Libellé",
         "Tiers",
+        "ID Membre",
         "Mode",
         "Montant (DH)",
         "Justificatif",
@@ -3135,6 +3157,7 @@ def export_bilan_xlsx(report: dict[str, Any], ledger_rows: list[dict[str, Any]])
             r["category_name"],
             r["label"],
             r.get("counterparty") or "",
+            r.get("member_code") or "",
             PAYMENT_METHOD_MAP.get(r["payment_method"], r["payment_method"]),
             round(int(r["amount_cents"]) / 100.0, 2),
             "Oui" if r.get("receipt_filename") else "Non",
@@ -3145,10 +3168,11 @@ def export_bilan_xlsx(report: dict[str, Any], ledger_rows: list[dict[str, Any]])
 
     # Feuille 4 : Cotisations (synthèse + nominatif bureau)
     s4_rows: list[list[Any]] = [
-        ["Nom complet", "Profil", "Quartier", "École / Entreprise", "Statut", "Attendu (DH)", "Versé (DH)", "Reste (DH)", "Dernier reçu"],
+        ["ID Membre", "Nom complet", "Profil", "Quartier", "École / Entreprise", "Statut", "Attendu (DH)", "Versé (DH)", "Reste (DH)", "Dernier reçu"],
     ]
     for m in report["dues_members"]:
         s4_rows.append([
+            m.get("member_code") or "",
             m["full_name"],
             m["profile_status"],
             m.get("district") or "",
@@ -3163,8 +3187,8 @@ def export_bilan_xlsx(report: dict[str, Any], ledger_rows: list[dict[str, Any]])
     sheets = [
         ("Synthese", _build_worksheet_xml(s1_rows, header_rows={1, 7, pm_header_row}, currency_cols={2, 3, 4})),
         ("Budget_vs_Reel", _build_worksheet_xml(s2_rows, header_rows={1}, currency_cols={3, 4, 5})),
-        ("Grand_Livre", _build_worksheet_xml(s3_rows, header_rows={1}, currency_cols={9})),
-        ("Cotisations", _build_worksheet_xml(s4_rows, header_rows={1}, currency_cols={6, 7, 8})),
+        ("Grand_Livre", _build_worksheet_xml(s3_rows, header_rows={1}, currency_cols={10})),
+        ("Cotisations", _build_worksheet_xml(s4_rows, header_rows={1}, currency_cols={7, 8, 9})),
     ]
 
     content_types = (

@@ -52,6 +52,7 @@ from models import (
     list_gallery_albums_filter,
     list_gallery_media_paginated,
     list_gallery_years,
+    get_member_code,
     list_mandates_with_members,
     record_security_failure,
     register_member_to_event,
@@ -1276,7 +1277,7 @@ def register_event(
         if not ev:
             raise HTTPException(status_code=404, detail="Événement introuvable.")
         try:
-            already_registered, _ = register_member_to_event(
+            already_registered, _, member_code = register_member_to_event(
                 conn,
                 event_id=event_id,
                 full_name=full_name,
@@ -1291,13 +1292,13 @@ def register_event(
     if already_registered:
         flash(
             request,
-            f"Vous étiez déjà inscrit(e) à « {ev['title']} ». Vos coordonnées ont été mises à jour.",
+            f"Vous étiez déjà inscrit(e) à « {ev['title']} » (ID : {member_code}). Vos coordonnées ont été mises à jour.",
             "info",
         )
     else:
         flash(
             request,
-            f"Inscription confirmée pour « {ev['title']} » ! Pensez à l'ajouter à votre agenda.",
+            f"Inscription confirmée pour « {ev['title']} » ! Votre identifiant ANEM : {member_code}.",
             "success",
         )
     return RedirectResponse("/evenements", status_code=303)
@@ -1490,12 +1491,17 @@ def recensement_page(request: Request, ok: str = Query(default="")):
         "Salam ! Le Bureau ANEM Rabat recense les étudiants, stagiaires et travailleurs nigériens "
         f"à Rabat, Salé et Témara. Inscris-toi en 30 secondes ici : {rec_url}"
     )
+    done = ok == "1"
+    member_code = str(request.session.get("last_member_code") or "") if done else ""
+    member_name = str(request.session.get("last_member_name") or "") if done else ""
     return render_page(
         request,
         "recensement.html",
         {
             "statuses": MEMBER_PROFILE_STATUSES,
-            "done": ok == "1",
+            "done": done,
+            "member_code": member_code,
+            "member_name": member_name,
             "share_text": share_text,
         },
         active_nav="recensement",
@@ -1539,7 +1545,7 @@ def recensement_submit(
             if not check_and_record_submission(conn, client_ip, "recensement", max_per_hour=5):
                 flash(request, "Trop d'inscriptions envoyées récemment depuis cet appareil. Réessayez plus tard.", "warning")
                 return RedirectResponse("/recensement", status_code=303)
-            _, is_new = upsert_member(
+            member_id, is_new = upsert_member(
                 conn,
                 full_name=full_name,
                 whatsapp=whatsapp,
@@ -1549,14 +1555,17 @@ def recensement_submit(
                 district=district,
                 profile_status=profile_status,
             )
+            member_code = get_member_code(conn, member_id)
     except ValueError as exc:
         flash(request, str(exc), "error")
         return RedirectResponse("/recensement", status_code=303)
 
+    request.session["last_member_code"] = member_code
+    request.session["last_member_name"] = fn
     if is_new:
-        flash(request, f"Merci {fn} ! Vous êtes bien recensé(e) auprès de l'ANEM Rabat.", "success")
+        flash(request, f"Merci {fn} ! Vous êtes bien recensé(e) — votre ID ANEM : {member_code}.", "success")
     else:
-        flash(request, f"Merci {fn} ! Vos informations de recensement ont été mises à jour.", "success")
+        flash(request, f"Merci {fn} ! Vos informations ont été mises à jour (ID : {member_code}).", "success")
     return RedirectResponse("/recensement?ok=1", status_code=303)
 
 

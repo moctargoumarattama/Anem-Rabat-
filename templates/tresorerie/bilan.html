@@ -204,6 +204,7 @@
     <table class="fin-table fin-table--stack">
       <thead>
         <tr>
+          <th>ID</th>
           <th>Membre</th>
           <th>État</th>
           <th class="fin-num">Payé</th>
@@ -214,6 +215,7 @@
       <tbody>
         {% for m in report.dues_members %}
         <tr>
+          <td data-label="ID"><span class="fin-id-badge">{{ m.member_code }}</span></td>
           <td data-label="Membre"><strong>{{ m.full_name }}</strong> <span class="muted">({{ m.profile_status }})</span></td>
           <td data-label="État">{{ 'Dispensé' if m.dues_status == 'Exonéré' else m.dues_status }}</td>
           <td data-label="Payé" class="fin-num">{{ format_dh(m.paid_cents) }}</td>

@@ -104,7 +104,7 @@
       {% if filters.entry_type %}<input type="hidden" name="entry_type" value="{{ filters.entry_type }}">{% endif %}
       {% if filters.has_receipt %}<input type="hidden" name="has_receipt" value="{{ filters.has_receipt }}">{% endif %}
       {% if show_cancelled %}<input type="hidden" name="show_cancelled" value="1">{% endif %}
-      <input type="search" name="q" value="{{ filters.q }}" placeholder="Rechercher une opération..." aria-label="Rechercher une opération">
+      <input type="search" name="q" value="{{ filters.q }}" placeholder="Rechercher opération ou ID ANEM-..." aria-label="Rechercher une opération">
       {% if filters.q %}
       <a href="/tresorerie?year_id={{ active_year.id }}#liste-operations" class="btn btn-outline btn-sm">Effacer</a>
       {% endif %}
@@ -151,6 +151,9 @@
             <div class="fin-row-title">
               <strong>{{ e.label }}</strong>
               <span class="fin-badge fin-badge--muted" style="margin-left:.3rem;">{{ e.category_name }}</span>
+              {% if e.member_code %}
+              <span class="fin-id-badge" style="margin-left:.2rem;">{{ e.member_code }}</span>
+              {% endif %}
               {% if e.dues_receipt_number %}
               <a href="/tresorerie/recus/{{ e.dues_receipt_number }}" class="fin-badge fin-badge--info" style="margin-left:.2rem;">{{ e.dues_receipt_number }}</a>
               {% endif %}

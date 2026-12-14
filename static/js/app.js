@@ -2779,6 +2779,11 @@
         btn.addEventListener('click', () => {
           if (!editForm) return;
           editForm.action = `/admin/members/${btn.dataset.editMember}/update`;
+          const titleEl = editMemberDialog.querySelector('#edit-member-title');
+          if (titleEl) {
+            const code = btn.dataset.memberCode || '';
+            titleEl.textContent = code ? `Modifier la fiche · ${code}` : 'Modifier la fiche';
+          }
           const setVal = (sel, val) => {
             const el = editForm.querySelector(sel);
             if (el) el.value = val || '';

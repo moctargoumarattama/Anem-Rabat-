@@ -71,7 +71,7 @@
     <form method="GET" action="/tresorerie/cotisations" class="fin-inline-search">
       <input type="hidden" name="year_id" value="{{ active_year.id }}">
       {% if filters.status %}<input type="hidden" name="status" value="{{ filters.status }}">{% endif %}
-      <input type="search" name="q" value="{{ filters.q }}" placeholder="Chercher un nom, école, WhatsApp..." aria-label="Rechercher un membre">
+      <input type="search" name="q" value="{{ filters.q }}" placeholder="Chercher ID ANEM-..., nom, école, WhatsApp..." aria-label="Rechercher un membre">
       {% if filters.q %}
       <a href="/tresorerie/cotisations?year_id={{ active_year.id }}{% if filters.status %}&status={{ filters.status|urlencode }}{% endif %}" class="btn btn-outline btn-sm">Effacer</a>
       {% endif %}
@@ -111,8 +111,11 @@
         {% for m in overview.rows %}
         <tr>
           <td data-label="Membre">
-            <strong>{{ m.full_name }}</strong>
-            <div style="font-size:.78rem;color:var(--ink-muted);margin-top:.12rem;">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;">
+              <span class="fin-id-badge">{{ m.member_code }}</span>
+              <strong>{{ m.full_name }}</strong>
+            </div>
+            <div style="font-size:.78rem;color:var(--ink-muted);margin-top:.15rem;">
               {{ m.profile_status }}{% if m.school %} · {{ m.school }}{% endif %}{% if m.whatsapp_display %} · {{ m.whatsapp_display }}{% endif %}
             </div>
           </td>
@@ -165,6 +168,7 @@
                   class="btn btn-primary btn-sm"
                   data-fin-open="modal-dues-pay"
                   data-member-id="{{ m.id }}"
+                  data-member-code="{{ m.member_code }}"
                   data-member-name="{{ m.full_name }}"
                   data-remaining="{{ cents_to_input(m.remaining_cents if m.remaining_cents > 0 else m.expected_cents) }}"
                 >Encaisser</button>
@@ -174,6 +178,7 @@
                   class="btn btn-ghost-dark btn-sm"
                   data-fin-open="modal-dues-exempt"
                   data-member-id="{{ m.id }}"
+                  data-member-code="{{ m.member_code }}"
                   data-member-name="{{ m.full_name }}"
                 >Dispenser</button>
                 {% endif %}
@@ -369,13 +374,15 @@
 <script>
 window.prefillDuesPay = function (dlg, btn) {
   document.getElementById('pay-member-id').value = btn.dataset.memberId || '';
-  document.getElementById('pay-member-name').textContent = btn.dataset.memberName || '';
+  const code = btn.dataset.memberCode ? btn.dataset.memberCode + ' · ' : '';
+  document.getElementById('pay-member-name').textContent = code + (btn.dataset.memberName || '');
   const amt = document.getElementById('pay-amount');
   if (amt) amt.value = (btn.dataset.remaining && Number(btn.dataset.remaining) > 0) ? btn.dataset.remaining : '';
 };
 window.prefillDuesExempt = function (dlg, btn) {
   document.getElementById('ex-member-id').value = btn.dataset.memberId || '';
-  document.getElementById('ex-member-name').textContent = btn.dataset.memberName || '';
+  const code = btn.dataset.memberCode ? btn.dataset.memberCode + ' · ' : '';
+  document.getElementById('ex-member-name').textContent = code + (btn.dataset.memberName || '');
   const r = document.getElementById('ex-reason');
   if (r) r.value = '';
 };

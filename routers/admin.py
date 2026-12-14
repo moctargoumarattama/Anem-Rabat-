@@ -74,6 +74,7 @@ from models import (
     get_admin_password_hash,
     get_event_by_id,
     get_lock_remaining_seconds,
+    get_member_code,
     get_member_stats,
     get_reported_counts,
     get_settings_rows,
@@ -332,10 +333,10 @@ def admin_members(
         if clean_q:
             like = f"%{clean_q}%"
             conds.append(
-                "(m.full_name LIKE ? OR m.school LIKE ? OR m.field_of_study LIKE ? "
+                "(m.member_code LIKE ? OR m.full_name LIKE ? OR m.school LIKE ? OR m.field_of_study LIKE ? "
                 "OR m.whatsapp LIKE ? OR m.email LIKE ? OR m.district LIKE ? OR m.profile_status LIKE ?)"
             )
-            params.extend([like, like, like, like, like, like, like])
+            params.extend([like, like, like, like, like, like, like, like])
         where = f"WHERE {' AND '.join(conds)}" if conds else ""
 
         total = conn.execute(f"SELECT COUNT(*) FROM members m {where}", params).fetchone()[0]
@@ -344,6 +345,7 @@ def admin_members(
         rows = conn.execute(
             f"""
             SELECT m.*,
+                   COALESCE(NULLIF(TRIM(m.member_code), ''), 'ANEM-' || printf('%04d', m.id)) AS member_code,
                    (SELECT COUNT(*) FROM event_registrations er WHERE er.member_id = m.id) AS events_count
             FROM members m
             {where}
@@ -392,7 +394,8 @@ def admin_members_export_csv(request: Request):
     with db_session() as conn:
         rows = conn.execute(
             """
-            SELECT m.id, m.full_name, m.profile_status, m.district, m.school, m.field_of_study,
+            SELECT COALESCE(NULLIF(TRIM(m.member_code), ''), 'ANEM-' || printf('%04d', m.id)) AS member_code,
+                   m.full_name, m.profile_status, m.district, m.school, m.field_of_study,
                    m.email, m.whatsapp_display, m.created_at,
                    (SELECT COUNT(*) FROM event_registrations er WHERE er.member_id = m.id) AS events_count
             FROM members m
@@ -404,7 +407,7 @@ def admin_members_export_csv(request: Request):
     buf.write("\ufeff")
     writer = csv.writer(buf, delimiter=";")
     writer.writerow([
-        "ID",
+        "ID Membre",
         "Nom complet",
         "Statut",
         "Quartier",
@@ -417,7 +420,7 @@ def admin_members_export_csv(request: Request):
     ])
     for r in rows:
         writer.writerow([
-            r["id"],
+            _safe_csv_cell(r["member_code"]),
             _safe_csv_cell(r["full_name"]),
             _safe_csv_cell(r["profile_status"] or "Étudiant"),
             _safe_csv_cell(r["district"] or ""),
@@ -458,7 +461,7 @@ def admin_member_create(
     _check_csrf(request, csrf_token)
     with db_session() as conn:
         try:
-            _, is_new = upsert_member(
+            member_id, is_new = upsert_member(
                 conn,
                 full_name=full_name,
                 school=school,
@@ -468,10 +471,15 @@ def admin_member_create(
                 district=district,
                 profile_status=profile_status,
             )
+            member_code = get_member_code(conn, member_id)
         except ValueError as exc:
             flash(request, str(exc), "error")
             return RedirectResponse("/admin/members", status_code=303)
-    msg = f"{full_name.strip()} ajouté(e) au recensement." if is_new else f"Fiche existante de {full_name.strip()} mise à jour."
+    msg = (
+        f"{full_name.strip()} ajouté(e) — ID : {member_code}."
+        if is_new
+        else f"Fiche existante de {full_name.strip()} ({member_code}) mise à jour."
+    )
     flash(request, msg, "success")
     return RedirectResponse("/admin/members", status_code=303)
 
@@ -627,7 +635,9 @@ def admin_events(
             placeholders = ",".join("?" for _ in event_ids)
             regs_rows = conn.execute(
                 f"""
-                SELECT er.event_id, m.full_name, m.school, m.field_of_study, m.whatsapp_display
+                SELECT er.event_id,
+                       COALESCE(NULLIF(TRIM(m.member_code), ''), 'ANEM-' || printf('%04d', m.id)) AS member_code,
+                       m.full_name, m.school, m.field_of_study, m.whatsapp_display
                 FROM event_registrations er
                 JOIN members m ON m.id = er.member_id
                 WHERE er.event_id IN ({placeholders})
@@ -780,7 +790,8 @@ def admin_event_registrations_csv(request: Request, event_id: int):
             raise HTTPException(status_code=404)
         rows = conn.execute(
             """
-            SELECT m.full_name, m.school, m.field_of_study, m.whatsapp_display, er.registered_at
+            SELECT COALESCE(NULLIF(TRIM(m.member_code), ''), 'ANEM-' || printf('%04d', m.id)) AS member_code,
+                   m.full_name, m.school, m.field_of_study, m.whatsapp_display, er.registered_at
             FROM event_registrations er
             JOIN members m ON m.id = er.member_id
             WHERE er.event_id = ?
@@ -794,9 +805,10 @@ def admin_event_registrations_csv(request: Request, event_id: int):
     writer = csv.writer(buf, delimiter=";")
     writer.writerow(["Événement", _safe_csv_cell(ev["title"]), "Date", ev["event_date"]])
     writer.writerow([])
-    writer.writerow(["Nom complet", "École / Faculté", "Filière", "WhatsApp", "Date inscription", "Présence (émargement)"])
+    writer.writerow(["ID Membre", "Nom complet", "École / Faculté", "Filière", "WhatsApp", "Date inscription", "Présence (émargement)"])
     for r in rows:
         writer.writerow([
+            _safe_csv_cell(r["member_code"]),
             _safe_csv_cell(r["full_name"]),
             _safe_csv_cell(r["school"]),
             _safe_csv_cell(r["field_of_study"]),

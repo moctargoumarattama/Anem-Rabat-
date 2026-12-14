@@ -162,6 +162,7 @@ CREATE INDEX IF NOT EXISTS idx_events_date ON events (event_date);
 
 CREATE TABLE IF NOT EXISTS members (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    member_code TEXT NOT NULL DEFAULT '',
     full_name TEXT NOT NULL,
     school TEXT NOT NULL DEFAULT '',
     field_of_study TEXT NOT NULL DEFAULT '',
@@ -638,14 +639,43 @@ def init_db() -> None:
                     f"ALTER TABLE {ad_table} ADD COLUMN manage_token_hash TEXT NOT NULL DEFAULT ''"
                 )
 
-        # Colonnes recensement communauté Rabat (email, quartier, statut étudiant/stagiaire/travailleur)
+        # Colonnes recensement communauté Rabat (ID dédié, email, quartier, statut étudiant/stagiaire/travailleur)
         mem_cols = {row["name"] for row in conn.execute("PRAGMA table_info(members)").fetchall()}
+        if "member_code" not in mem_cols:
+            conn.execute("ALTER TABLE members ADD COLUMN member_code TEXT NOT NULL DEFAULT ''")
         if "email" not in mem_cols:
             conn.execute("ALTER TABLE members ADD COLUMN email TEXT NOT NULL DEFAULT ''")
         if "district" not in mem_cols:
             conn.execute("ALTER TABLE members ADD COLUMN district TEXT NOT NULL DEFAULT ''")
         if "profile_status" not in mem_cols:
             conn.execute("ALTER TABLE members ADD COLUMN profile_status TEXT NOT NULL DEFAULT 'Étudiant'")
+        # Attribue un ID permanent ANEM-0001, ANEM-0002... à tout membre existant sans code
+        conn.execute(
+            """
+            UPDATE members
+            SET member_code = 'ANEM-' || printf('%04d', id)
+            WHERE COALESCE(TRIM(member_code), '') = ''
+            """
+        )
+        conn.execute(
+            """
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_members_code
+            ON members (member_code)
+            WHERE member_code != ''
+            """
+        )
+        conn.execute(
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_members_assign_code
+            AFTER INSERT ON members
+            WHEN COALESCE(TRIM(NEW.member_code), '') = ''
+            BEGIN
+                UPDATE members
+                SET member_code = 'ANEM-' || printf('%04d', NEW.id)
+                WHERE id = NEW.id;
+            END;
+            """
+        )
         conn.execute("CREATE INDEX IF NOT EXISTS idx_members_district ON members (district)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_members_status ON members (profile_status)")
 

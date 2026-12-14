@@ -61,7 +61,7 @@
           value="{{ search_query }}"
           class="search-strip-input"
           enterkeyhint="search"
-          placeholder="Rechercher nom, quartier, école, filière, email ou numéro…"
+          placeholder="Rechercher ID ANEM-..., nom, quartier, école, filière, email ou numéro…"
           autocomplete="off"
         >
         <span class="search-strip-count">{{ pagination.total }} membre{% if pagination.total > 1 %}s{% endif %}</span>
@@ -76,6 +76,7 @@
       <caption id="members-caption">Personnes recensées (page {{ pagination.page }} / {{ pagination.total_pages }})</caption>
       <thead>
         <tr>
+          <th>ID</th>
           <th>Nom &amp; Statut</th>
           <th>Quartier</th>
           <th>École / Filière ou Métier</th>
@@ -86,6 +87,9 @@
       <tbody>
         {% for m in members %}
         <tr>
+          <td data-label="ID">
+            <span class="chip chip--xs" style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:700;background:#E8F4EE;color:#0F4C3A;border:1px solid #C2DFD1;">{{ m.member_code }}</span>
+          </td>
           <th>
             <div>{{ m.full_name }}</div>
             <span class="chip chip--xs" style="margin-top:0.2rem;">{{ m.profile_status or 'Étudiant' }}</span>
@@ -107,6 +111,7 @@
                 type="button"
                 class="btn btn-outline btn-xs"
                 data-edit-member="{{ m.id }}"
+                data-member-code="{{ m.member_code }}"
                 data-member-name="{{ m.full_name }}"
                 data-member-status="{{ m.profile_status or 'Étudiant' }}"
                 data-member-district="{{ m.district or '' }}"
