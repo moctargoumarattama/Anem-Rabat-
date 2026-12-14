@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ico %}
+
+{% block content %}
+<section class="page-hero page-hero--compact">
+  <div class="container">
+    <span class="badge-pill">Vie de l'association</span>
+    <h1>Agenda &amp; Événements</h1>
+    <p class="page-lead">
+      Inscrivez-vous aux prochaines activités et ajoutez-les à votre agenda.
+    </p>
+
+    <div class="tab-bar" role="navigation" aria-label="Filtrer les événements">
+      <a href="/evenements?tab=upcoming" class="tab-btn {% if active_tab == 'upcoming' %}is-active{% endif %}">
+        À venir ({{ upcoming_total }})
+      </a>
+      <a href="/evenements?tab=archives" class="tab-btn {% if active_tab == 'archives' %}is-active{% endif %}">
+        Archives ({{ archives_total }})
+      </a>
+    </div>
+  </div>
+</section>
+
+<section class="section section--tight">
+  <div class="container">
+    {% if events %}
+      {% set show_featured = (active_tab == 'upcoming' and pagination.page == 1) %}
+      {% if show_featured %}
+        {% set feat = events[0] %}
+        <!-- Prochain rendez-vous mis en avant (« À la une ») -->
+        <article class="event-card event-featured" id="event-{{ feat.id }}">
+          {% if feat.image_path %}
+          <button
+            type="button"
+            class="event-thumb event-featured-media media-expand-wrap"
+            data-lightbox-src="{{ feat.image_path }}"
+            data-lightbox-caption="{{ feat.title }} — {{ feat.date_fr }}"
+            data-lightbox-group="events"
+            aria-label="Agrandir l'affiche : {{ feat.title }}"
+          >
+            <img src="{{ feat.image_path }}" alt="{{ feat.title }}" width="800" height="500" loading="eager" fetchpriority="high" decoding="async">
+            {% if feat.countdown_label %}
+            <span class="countdown-pill">{{ feat.countdown_label }}</span>
+            {% endif %}
+            <span class="expand-pill">{{ ico.expand() }} Agrandir</span>
+          </button>
+          {% endif %}
+          <div class="event-body event-featured-body">
+            <div class="event-badges">
+              <span class="feature-tag" style="margin-bottom:0;">Prochain rendez-vous</span>
+              <span class="date-badge">{{ feat.date_fr }}</span>
+              <span class="chip chip--soft">{{ feat.registered_count }} inscrit{% if feat.registered_count > 1 %}s{% endif %}</span>
+              <span class="chip chip--ok" data-registered-badge="{{ feat.id }}" hidden>Inscrit ✓</span>
+            </div>
+            <button
+              type="button"
+              class="event-text-trigger"
+              data-open-event="{{ feat.id }}"
+              data-can-register="1"
+            >
+              <h2 class="event-featured-title">{{ feat.title }}</h2>
+              <p class="card-excerpt event-desc-clear">{{ feat.description }}</p>
+            </button>
+            <p class="meta-line"><strong>Horaire :</strong> {{ feat.start_time }} – {{ feat.end_time }}</p>
+            <p class="meta-line"><strong>Lieu :</strong> {{ feat.location }}</p>
+            <div class="card-actions">
+              <button
+                type="button"
+                class="btn btn-hero btn-sm"
+                data-open-event="{{ feat.id }}"
+                data-can-register="1"
+                data-register-cta="{{ feat.id }}"
+              >
+                S'inscrire
+              </button>
+              <a href="{{ feat.maps_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
+                {{ ico.map_pin() }} Itinéraire
+              </a>
+              <button type="button" class="btn btn-ghost-dark btn-sm" data-share-event="{{ feat.id }}">
+                {{ ico.share() }} Partager
+              </button>
+            </div>
+          </div>
+        </article>
+      {% endif %}
+
+      {% set grid_events = events[1:] if show_featured else events %}
+      {% if grid_events %}
+      {% set grid_count = grid_events | length %}
+      <div class="events-grid {% if grid_count == 1 %}events-grid--1{% elif grid_count == 2 %}events-grid--2{% elif grid_count == 3 %}events-grid--3{% else %}events-grid--4{% endif %}">
+        {% for ev in grid_events %}
+        <article class="event-card {% if grid_count == 1 %}event-card--horizontal{% endif %} {% if active_tab == 'archives' %}event-card--archive{% endif %}" id="event-{{ ev.id }}">
+          {% if ev.image_path %}
+          <button
+            type="button"
+            class="event-thumb media-expand-wrap"
+            data-lightbox-src="{{ ev.image_path }}"
+            data-lightbox-caption="{{ ev.title }} — {{ ev.date_fr }}"
+            data-lightbox-group="events"
+            aria-label="Agrandir l'image : {{ ev.title }}"
+          >
+            <img src="{{ ev.image_path }}" alt="{{ ev.title }}" width="640" height="360" loading="lazy" decoding="async">
+            {% if active_tab == 'upcoming' and ev.countdown_label %}
+            <span class="countdown-pill">{{ ev.countdown_label }}</span>
+            {% endif %}
+            <span class="expand-pill">{{ ico.expand() }} Agrandir</span>
+          </button>
+          {% endif %}
+          <div class="event-body">
+            <div class="event-badges">
+              {% if active_tab == 'upcoming' %}
+              <span class="date-badge">{{ ev.date_fr }}</span>
+              {% if not ev.image_path and ev.countdown_label %}
+              <span class="chip chip--soft">{{ ev.countdown_label }}</span>
+              {% endif %}
+              <span class="chip chip--soft">{{ ev.registered_count }} inscrit{% if ev.registered_count > 1 %}s{% endif %}</span>
+              <span class="chip chip--ok" data-registered-badge="{{ ev.id }}" hidden>Inscrit ✓</span>
+              {% else %}
+              <span class="chip">Archive</span>
+              <span class="muted-small">{{ ev.date_fr }}</span>
+              {% endif %}
+            </div>
+            <button
+              type="button"
+              class="event-text-trigger"
+              data-open-event="{{ ev.id }}"
+              data-can-register="{{ '1' if active_tab == 'upcoming' else '0' }}"
+            >
+              <h3>{{ ev.title }}</h3>
+              <p class="card-excerpt event-desc-clear">{{ ev.description }}</p>
+            </button>
+            {% if active_tab == 'upcoming' %}
+            <p class="meta-line"><strong>Horaire :</strong> {{ ev.start_time }} – {{ ev.end_time }}</p>
+            {% endif %}
+            <p class="meta-line"><strong>Lieu :</strong> {{ ev.location }}</p>
+
+            <div class="card-actions">
+              {% if active_tab == 'upcoming' %}
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                data-open-event="{{ ev.id }}"
+                data-can-register="1"
+                data-register-cta="{{ ev.id }}"
+              >
+                S'inscrire
+              </button>
+              <a href="{{ ev.maps_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
+                {{ ico.map_pin() }} Itinéraire
+              </a>
+              <button type="button" class="btn btn-ghost-dark btn-sm" data-share-event="{{ ev.id }}">
+                {{ ico.share() }} Partager
+              </button>
+              {% else %}
+              <button type="button" class="btn btn-outline btn-sm" data-open-event="{{ ev.id }}" data-can-register="0">
+                Voir les détails
+              </button>
+              <a href="/galerie" class="btn btn-ghost-dark btn-sm">Photos</a>
+              <button type="button" class="btn btn-ghost-dark btn-sm" data-share-event="{{ ev.id }}">
+                {{ ico.share() }} Partager
+              </button>
+              {% endif %}
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% include "_pagination.html" %}
+    {% else %}
+    <div class="empty-box">
+      {% if active_tab == 'upcoming' %}
+      <p>Aucun événement n'est prévu pour les prochains jours.</p>
+      <div class="card-actions" style="justify-content:center;">
+        <a href="/evenements?tab=archives" class="btn btn-outline btn-sm">Voir les archives</a>
+        <a href="/contact#boite-idees" class="btn btn-primary btn-sm">Proposer une activité</a>
+      </div>
+      {% else %}
+      <p>Aucune archive disponible pour le moment.</p>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if events %}
+    <div class="callout-strip">
+      <div>
+        <strong>Une idée d'activité ou de sortie ?</strong>
+        <p>Proposez-la directement au bureau.</p>
+      </div>
+      <a href="/contact#boite-idees" class="btn btn-outline btn-sm">Proposer une activité</a>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<!-- Modale native <dialog> détails + calendrier + inscription rapide pré-remplie -->
+<dialog id="event-modal" class="app-dialog" closedby="any" aria-labelledby="event-modal-title">
+  <div class="dialog-ribbon" aria-hidden="true">
+    <span class="ribbon-orange"></span>
+    <span class="ribbon-white"></span>
+    <span class="ribbon-green"></span>
+  </div>
+  <div class="dialog-header">
+    <h1 id="event-modal-title" class="dialog-title">Détails de l'événement</h1>
+    <form method="dialog">
+      <button type="submit" class="dialog-close" aria-label="Fermer">&times;</button>
+    </form>
+  </div>
+  <div class="dialog-body">
+    <div id="event-modal-img-wrap" class="dialog-media" hidden>
+      <button type="button" id="event-modal-img-btn" class="media-expand-wrap dialog-media-btn" data-lightbox-src="" data-lightbox-caption="" aria-label="Agrandir l'image de l'événement">
+        <img id="event-modal-img" src="" alt="">
+        <span class="expand-pill">{{ ico.expand() }} Agrandir</span>
+      </button>
+    </div>
+
+    <div class="event-modal-summary">
+      <p class="dialog-meta" id="event-modal-date"></p>
+      <p class="dialog-meta">
+        <strong>Lieu :</strong>
+        <a id="event-modal-maps" href="#" target="_blank" rel="noopener noreferrer" class="inline-link"></a>
+      </p>
+      <p id="event-modal-desc" class="dialog-desc"></p>
+    </div>
+
+    <div class="dialog-calendar-bar" id="event-modal-cal-bar">
+      <a id="event-modal-gcal" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
+        {{ ico.calendar() }} Ajouter à Google
+      </a>
+      <a id="event-modal-ics" href="#" class="btn btn-outline btn-sm">
+        {{ ico.download() }} iPhone / Autre agenda
+      </a>
+      <button type="button" id="event-modal-share" class="btn btn-wa btn-sm dialog-cal-share" data-share-event="">
+        {{ ico.share() }} Partager
+      </button>
+    </div>
+
+    <div id="event-modal-register-wrap" class="dialog-form-section">
+      <h2>Inscription rapide</h2>
+      <p class="muted-small" id="event-modal-reg-hint">Remplissez ces 4 champs pour vous inscrire.</p>
+      <form id="event-register-form" method="POST" action="" class="modal-form">
+        <div class="hp-field" aria-hidden="true">
+          <label for="ev-website">Ne pas remplir</label>
+          <input type="text" id="ev-website" name="website" tabindex="-1" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="ev-fullname">Nom complet <span aria-hidden="true">*</span></label>
+          <input type="text" id="ev-fullname" name="full_name" required minlength="2" autocomplete="name" placeholder="Ex : Abdoulaye Moussa">
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="ev-school">École / Faculté <span aria-hidden="true">*</span></label>
+            <input type="text" id="ev-school" name="school" list="rabat-schools" required placeholder="FSR, ENSIAS, Sup MTI...">
+            <datalist id="rabat-schools">
+              <option value="FSR — Faculté des Sciences Rabat"></option>
+              <option value="FSJES Agdal"></option>
+              <option value="FSJES Souissi"></option>
+              <option value="ENSIAS"></option>
+              <option value="EMI"></option>
+              <option value="INPT"></option>
+              <option value="INSEA"></option>
+              <option value="FMP — Faculté de Médecine"></option>
+              <option value="ENSET Rabat"></option>
+              <option value="ESI Rabat"></option>
+              <option value="IAV Hassan II"></option>
+              <option value="UIR — Université Internationale de Rabat"></option>
+              <option value="Sup MTI"></option>
+              <option value="HEM Rabat"></option>
+              <option value="EMSI Rabat"></option>
+              <option value="IGA Rabat"></option>
+              <option value="ISCAE Rabat"></option>
+            </datalist>
+          </div>
+          <div class="field">
+            <label for="ev-field">Filière <span aria-hidden="true">*</span></label>
+            <input type="text" id="ev-field" name="field_of_study" required placeholder="Informatique, Droit...">
+          </div>
+        </div>
+        <div class="field">
+          <label for="ev-wa">Numéro WhatsApp <span aria-hidden="true">*</span></label>
+          <input
+            type="tel"
+            id="ev-wa"
+            name="whatsapp"
+            required
+            autocomplete="tel"
+            inputmode="tel"
+            data-validate-wa
+            aria-describedby="ev-wa-error"
+            placeholder="+212 6XX XXX XXX ou +227 XX XX XX XX"
+          >
+          <span class="field-error" id="ev-wa-error" role="alert" hidden></span>
+          <span class="field-hint">Retenu sur votre téléphone pour aller plus vite la prochaine fois.</span>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Confirmer mon inscription</button>
+      </form>
+    </div>
+  </div>
+</dialog>
+
+<script id="events-data" type="application/json">{{ events | tojson }}</script>
+{% endblock %}

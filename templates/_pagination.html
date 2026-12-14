@@ -1,0 +1,25 @@
+{% if pagination and pagination.total_pages > 1 %}
+<nav class="pagination" aria-label="Pagination">
+  {% if pagination.has_prev %}
+  <a class="page-btn" href="{{ page_url(pagination.prev_page) }}" rel="prev">&larr; Précédent</a>
+  {% else %}
+  <span class="page-btn is-disabled" aria-disabled="true">&larr; Précédent</span>
+  {% endif %}
+
+  <div class="page-numbers">
+    {% for p in pagination.pages %}
+      {% if p == pagination.page %}
+      <span class="page-num is-current" aria-current="page">{{ p }}</span>
+      {% else %}
+      <a class="page-num" href="{{ page_url(p) }}">{{ p }}</a>
+      {% endif %}
+    {% endfor %}
+  </div>
+
+  {% if pagination.has_next %}
+  <a class="page-btn" href="{{ page_url(pagination.next_page) }}" rel="next">Suivant &rarr;</a>
+  {% else %}
+  <span class="page-btn is-disabled" aria-disabled="true">Suivant &rarr;</span>
+  {% endif %}
+</nav>
+{% endif %}

@@ -1,0 +1,516 @@
+{% import "_icons.html" as ico %}<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+  <title>{{ page_title }}</title>
+  <meta name="description" content="{{ page_description }}">
+  <meta name="theme-color" content="#0F4C3A">
+
+  <!-- Favicon & PWA (Android, iPhone/iPad, Ordinateur) -->
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/static/uploads/brand/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/uploads/brand/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="{{ settings.org_name or 'ANEM Rabat' }}">
+
+  <!-- Open Graph & WhatsApp / Facebook / LinkedIn -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:site_name" content="{{ settings.org_name or 'ANEM Rabat' }}">
+  <meta property="og:title" content="{{ page_title }}">
+  <meta property="og:description" content="{{ page_description }}">
+  <meta property="og:url" content="{{ canonical_url }}">
+  <meta property="og:image" content="{{ og_image_url }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ page_title }}">
+  <meta name="twitter:description" content="{{ page_description }}">
+  <meta name="twitter:image" content="{{ og_image_url }}">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"></noscript>
+  <link rel="stylesheet" href="/static/css/main.css?v=43">
+  <noscript><style>#anem-preloader{display:none!important}</style></noscript>
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  <!-- Splash Preloader ANEM Rabat (2,5s au premier chargement, puis ultra-rapide) -->
+  <div id="anem-preloader" class="anem-preloader" role="status" aria-live="polite" aria-label="Chargement ANEM Rabat">
+    <div class="preloader-card">
+      <div class="preloader-logo-wrap">
+        <span class="preloader-ring" aria-hidden="true"></span>
+        <img
+          src="/static/uploads/brand/logo-anem.webp"
+          alt="Logo ANEM Rabat"
+          width="88"
+          height="88"
+          fetchpriority="high"
+          decoding="async"
+          class="preloader-logo"
+        >
+      </div>
+      <strong class="preloader-title">{{ settings.org_name or 'ANEM Rabat' }}</strong>
+      <div class="preloader-bar" aria-hidden="true"><span class="preloader-bar-fill"></span></div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var el = document.getElementById('anem-preloader');
+      if (!el) return;
+      var first = true;
+      try { first = !sessionStorage.getItem('anem_preloader_seen'); } catch (e) {}
+      var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var ms = reduced ? 120 : (first ? 2500 : 380);
+      el.style.setProperty('--preloader-duration', ms + 'ms');
+      try { sessionStorage.setItem('anem_preloader_seen', '1'); } catch (e) {}
+      el.dataset.duration = String(ms);
+    })();
+  </script>
+
+  <!-- Barre de progression fine (navigation instantanée sans rechargement) -->
+  <div id="anem-top-progress" class="top-progress" aria-hidden="true"></div>
+
+  <a class="skip-link" href="#contenu-principal">Aller directement au contenu</a>
+
+  <!-- Bandeau tricolore discret aux couleurs du Niger -->
+  <div class="niger-ribbon" aria-hidden="true">
+    <span class="ribbon-orange"></span>
+    <span class="ribbon-white"></span>
+    <span class="ribbon-green"></span>
+  </div>
+
+  <!-- Header Sticky -->
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <img
+          src="/static/uploads/brand/logo-anem.webp"
+          alt="Logo ANEM Rabat"
+          width="44"
+          height="44"
+          class="brand-logo"
+        >
+        <span class="brand-text">
+          <strong>{{ settings.org_name or 'ANEM Rabat' }}</strong>
+          <small>Sous-section Rabat</small>
+        </span>
+      </a>
+
+      <div class="header-controls">
+        <nav class="site-nav" aria-label="Navigation principale">
+          <button
+            type="button"
+            class="nav-toggle"
+            id="nav-toggle"
+            aria-expanded="false"
+            aria-haspopup="dialog"
+            aria-controls="mobile-nav-drawer"
+            aria-label="Ouvrir le menu de navigation"
+          >
+            <span class="nav-toggle-bars" aria-hidden="true">
+              <span></span>
+              <span></span>
+              <span></span>
+            </span>
+          </button>
+
+          <ul class="nav-list" id="primary-menu">
+            <li><a href="/" {% if active_nav == 'accueil' %}aria-current="page"{% endif %}>Accueil</a></li>
+            <li><a href="/guide" {% if active_nav == 'guide' %}aria-current="page"{% endif %}>Nouvel arrivant</a></li>
+            <li><a href="/carte-sejour" {% if active_nav == 'carte_sejour' %}aria-current="page"{% endif %}>Carte de séjour</a></li>
+            <li><a href="/logement" {% if active_nav == 'logement' %}aria-current="page"{% endif %}>Logement</a></li>
+            <li><a href="/colis" {% if active_nav == 'colis' %}aria-current="page"{% endif %}>Colis</a></li>
+            <li><a href="/services" {% if active_nav == 'services' %}aria-current="page"{% endif %}>Services</a></li>
+            <li><a href="/evenements" {% if active_nav == 'evenements' %}aria-current="page"{% endif %}>Événements</a></li>
+            <li><a href="/galerie" {% if active_nav == 'galerie' %}aria-current="page"{% endif %}>Galerie</a></li>
+            <li><a href="/bureau" {% if active_nav == 'bureau' %}aria-current="page"{% endif %}>Bureau</a></li>
+            <li><a href="/contact" {% if active_nav == 'contact' %}aria-current="page"{% endif %}>Contact</a></li>
+          </ul>
+        </nav>
+
+        <button
+          type="button"
+          class="header-ai-btn"
+          id="open-ai-assistant"
+          aria-haspopup="dialog"
+          aria-controls="ai-assistant-modal"
+          aria-label="Ouvrir l'Assistant IA ANEM Rabat"
+        >
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/>
+          </svg>
+          <span class="header-ai-label-short">IA</span>
+          <span class="header-ai-label-full">Assistant IA</span>
+          <kbd class="header-ai-kbd" aria-hidden="true">/</kbd>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div id="flash-container">
+    {% if flashes %}
+    <div class="container flash-stack" role="status" aria-live="polite">
+      {% for item in flashes %}
+      <div class="flash flash--{{ item.category }}">
+        <span>{{ item.message }}</span>
+        <button type="button" class="flash-close" aria-label="Fermer ce message">&times;</button>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if manage_notice %}
+    <script id="manage-notice-data" type="application/json">{{ manage_notice | tojson }}</script>
+    {% endif %}
+  </div>
+
+  <main id="contenu-principal" tabindex="-1">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <div class="footer-brand">
+          <img
+            src="/static/uploads/brand/logo-anem.webp"
+            alt=""
+            width="36"
+            height="36"
+            loading="lazy"
+            decoding="async"
+          >
+          <div>
+            <strong>{{ settings.org_name or 'ANEM Rabat' }}</strong>
+            <p class="footer-motto">{{ settings.org_motto or 'Responsabilité • Entraide • Réussite' }}</p>
+          </div>
+        </div>
+
+        <div class="footer-actions">
+          <a href="/contact" class="footer-nav-link">Contact</a>
+          <a href="/contact#boite-idees" class="footer-nav-link">Boîte à idées</a>
+          <div class="footer-socials">
+            {% if settings.social_instagram %}
+            <a href="{{ settings.social_instagram }}" target="_blank" rel="noopener noreferrer">Instagram</a>
+            {% endif %}
+            {% if settings.social_facebook %}
+            <a href="{{ settings.social_facebook }}" target="_blank" rel="noopener noreferrer">Facebook</a>
+            {% endif %}
+            {% if settings.social_linkedin %}
+            <a href="{{ settings.social_linkedin }}" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <p>&copy; {{ now_year() }} {{ settings.org_name or 'ANEM Rabat' }} — {{ settings.org_city or 'Rabat, Maroc' }}</p>
+        <a class="footer-admin-link" href="/admin">Espace Bureau</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Bannière discrète d'installation PWA (masquée si déjà installée ou fermée) -->
+  <aside id="pwa-banner" class="pwa-banner" aria-label="Installer l'application ANEM Rabat" hidden>
+    <div class="pwa-banner-inner">
+      <img src="/static/uploads/brand/icon-192.png" alt="" width="40" height="40" loading="lazy" fetchpriority="low" decoding="async" class="pwa-banner-icon">
+      <div class="pwa-banner-copy">
+        <strong>Installer ANEM Rabat</strong>
+        <span>Accès direct sur votre écran d'accueil</span>
+      </div>
+      <div class="pwa-banner-actions">
+        <button type="button" class="btn btn-hero btn-xs" id="pwa-banner-action">Installer</button>
+        <button type="button" class="pwa-banner-close" id="pwa-banner-close" aria-label="Fermer">&times;</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Affiche d'installation PWA : 1 clic natif sur Android/PC, guide visuel dédié sur iPhone -->
+  <dialog id="pwa-install-modal" class="app-dialog pwa-dialog" closedby="any" aria-labelledby="pwa-modal-title">
+    <div class="pwa-poster-head">
+      <div class="pwa-poster-ribbon" aria-hidden="true">
+        <span class="ribbon-orange"></span>
+        <span class="ribbon-white"></span>
+        <span class="ribbon-green"></span>
+      </div>
+      <form method="dialog" class="pwa-close-form">
+        <button type="submit" class="dialog-close dialog-close--dark" aria-label="Fermer">&times;</button>
+      </form>
+
+      <div class="pwa-hero-showcase">
+        <div class="pwa-phone-badge" aria-hidden="true">
+          <img src="/static/uploads/brand/icon-192.png" alt="" width="64" height="64" loading="lazy" fetchpriority="low" decoding="async">
+          <span>ANEM Rabat</span>
+        </div>
+        <div class="pwa-hero-text">
+          <h1 id="pwa-modal-title">Ajouter sur l'écran d'accueil</h1>
+          <p>Ajoutez <strong>ANEM Rabat</strong> sur votre écran d'accueil pour l'ouvrir en un clic.</p>
+          <div class="pwa-perks">
+            <span>Écran d'accueil</span>
+            <span>Plein écran</span>
+            <span>Hors-ligne</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pwa-poster-body">
+      <!-- Guide visuel affiché UNIQUEMENT sur iPhone / iPad (Safari bloque l'installation auto) -->
+      <div id="pwa-guide-ios" hidden>
+        <p class="pwa-os-label">Sur iPhone / iPad (Safari)</p>
+        <ol class="pwa-steps">
+          <li class="pwa-step">
+            <span class="pwa-step-num">1</span>
+            <div class="pwa-step-body">
+              <strong>Appuyez sur Partager</strong>
+              <p>L'icône carré avec une flèche vers le haut en bas de Safari.</p>
+            </div>
+            <span class="pwa-step-glyph pwa-step-glyph--ios" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0-12 4 4m-4-4-4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
+            </span>
+          </li>
+          <li class="pwa-step">
+            <span class="pwa-step-num">2</span>
+            <div class="pwa-step-body">
+              <strong>Touchez « Sur l'écran d'accueil »</strong>
+              <p>Faites défiler légèrement le menu jusqu'au bouton <strong>+</strong>.</p>
+            </div>
+            <span class="pwa-step-glyph" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 8v8M8 12h8"/></svg>
+            </span>
+          </li>
+          <li class="pwa-step">
+            <span class="pwa-step-num">3</span>
+            <div class="pwa-step-body">
+              <strong>Validez sur « Ajouter »</strong>
+              <p>En haut à droite : l'icône ANEM Rabat s'ajoute immédiatement.</p>
+            </div>
+            <span class="pwa-step-glyph pwa-step-glyph--ok" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7"/></svg>
+            </span>
+          </li>
+        </ol>
+      </div>
+
+      <!-- Secours court uniquement si un navigateur Android/PC ne propose pas le bouton natif -->
+      <div id="pwa-guide-fallback" hidden>
+        <p id="pwa-fallback-text" class="pwa-fallback-note"></p>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Modale légère « Signaler une annonce » (Logement, Colis, Services) -->
+  <dialog id="report-ad-modal" class="app-dialog app-dialog--sm" closedby="any" aria-labelledby="report-modal-title">
+    <div class="dialog-ribbon" aria-hidden="true">
+      <span class="ribbon-orange"></span>
+      <span class="ribbon-white"></span>
+      <span class="ribbon-green"></span>
+    </div>
+    <div class="dialog-header">
+      <div>
+        <h1 id="report-modal-title" class="dialog-title">Signaler cette annonce</h1>
+        <p id="report-modal-sub" class="dialog-subtitle"></p>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="dialog-close" aria-label="Fermer">&times;</button>
+      </form>
+    </div>
+    <div class="dialog-body">
+      <form id="report-ad-form" method="POST" action="" class="modal-form">
+        <div class="report-quick-chips" role="group" aria-label="Motifs fréquents">
+          <button type="button" class="report-chip" data-report-preset="Déjà pris / plus disponible">Déjà pris / expiré</button>
+          <button type="button" class="report-chip" data-report-preset="Numéro WhatsApp injoignable">Numéro injoignable</button>
+          <button type="button" class="report-chip" data-report-preset="Annonce douteuse ou inappropriée">Annonce douteuse</button>
+        </div>
+        <div class="field">
+          <label for="report-reason">Précision (optionnel)</label>
+          <textarea
+            id="report-reason"
+            name="reason"
+            rows="2"
+            maxlength="300"
+            placeholder="Ajoutez un détail si nécessaire..."
+          ></textarea>
+          <span class="field-hint">Le bureau recevra immédiatement ce signalement pour vérifier ou retirer l'annonce.</span>
+        </div>
+        <div class="inline-actions" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-outline btn-sm" id="report-cancel-btn">Annuler</button>
+          <button type="submit" class="btn btn-danger btn-sm">Envoyer le signalement</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Modale post-publication : lien secret de suppression (bloquée jusqu'à copie/WhatsApp) -->
+  <dialog id="manage-link-modal" class="app-dialog app-dialog--sm" aria-labelledby="manage-modal-title">
+    <div class="dialog-ribbon" aria-hidden="true">
+      <span class="ribbon-orange"></span>
+      <span class="ribbon-white"></span>
+      <span class="ribbon-green"></span>
+    </div>
+    <div class="dialog-header">
+      <div>
+        <h1 id="manage-modal-title" class="dialog-title">Gardez votre lien privé</h1>
+        <p id="manage-modal-sub" class="dialog-subtitle"></p>
+      </div>
+    </div>
+    <div class="dialog-body">
+      <p class="muted-small" style="margin-bottom:0.75rem;">
+        Ce lien privé vous permet de modifier votre annonce, changer ses photos ou la retirer à tout moment :
+      </p>
+      <div class="manage-link-box">
+        <input type="text" id="manage-link-input" readonly aria-label="Lien secret de gestion">
+      </div>
+      <div class="manage-modal-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="manage-copy-btn">Copier le lien</button>
+        <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-sm" id="manage-wa-btn">M'envoyer sur WhatsApp</a>
+      </div>
+      <p class="field-hint" id="manage-saved-hint" style="margin-top:0.65rem;">
+        Astuce : ce lien reste aussi accessible sur ce téléphone dans « Mes annonces ».
+      </p>
+      <div class="manage-modal-foot">
+        <button type="button" class="btn btn-hero btn-block" id="manage-done-btn" disabled>Terminer</button>
+        <button type="button" class="manage-skip-link" id="manage-skip-btn">Fermer (sans copier)</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Modale globale « Assistant IA ANEM Rabat » accessible depuis toutes les pages -->
+  <dialog id="ai-assistant-modal" class="app-dialog ai-dialog" closedby="any" aria-labelledby="ai-modal-title">
+    <div class="dialog-ribbon" aria-hidden="true">
+      <span class="ribbon-orange"></span>
+      <span class="ribbon-white"></span>
+      <span class="ribbon-green"></span>
+    </div>
+    <div class="dialog-header">
+      <div>
+        <h1 id="ai-modal-title" class="dialog-title ai-modal-heading">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/>
+          </svg>
+          Assistant IA ANEM Rabat
+        </h1>
+        <p class="dialog-subtitle">Cherchez un logement, un colis, un service, une démarche ou posez une question.</p>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="dialog-close" aria-label="Fermer">&times;</button>
+      </form>
+    </div>
+    <div class="dialog-body" id="global-ai-search">
+      <form class="search-strip-form home-ai-form" data-ai-form data-no-spa>
+        <label for="global-ai-input" class="visually-hidden">Votre question pour l'assistant IA</label>
+        <input
+          type="search"
+          id="global-ai-input"
+          name="q"
+          class="search-strip-input"
+          data-ai-input
+          autocomplete="off"
+          enterkeyhint="search"
+          maxlength="160"
+          placeholder="Ex : colocation Agdal, carte de séjour privé, kilos Niamey..."
+        >
+        <button type="submit" class="btn btn-primary btn-sm" data-ai-submit>Demander</button>
+      </form>
+
+      <div class="home-ai-suggestions" aria-label="Questions rapides">
+        <button type="button" class="ai-suggestion-chip" data-ai-query="Carte de séjour privé">Carte de séjour privé</button>
+        <button type="button" class="ai-suggestion-chip" data-ai-query="Colocation Agdal">Colocation Agdal</button>
+        <button type="button" class="ai-suggestion-chip" data-ai-query="Kilos vers Niamey">Kilos vers Niamey</button>
+        <button type="button" class="ai-suggestion-chip" data-ai-query="Urgences et Ambassade du Niger">Urgences &amp; Ambassade</button>
+      </div>
+
+      <div class="home-ai-results" data-ai-results aria-live="polite" hidden>
+        <div class="home-ai-answer-bar">
+          <p class="home-ai-answer" data-ai-answer></p>
+          <button type="button" class="btn btn-ghost-dark btn-xs" data-ai-clear>Effacer</button>
+        </div>
+        <div class="home-ai-cards" data-ai-cards></div>
+      </div>
+
+      <div class="ai-kbd-footer" aria-hidden="true">
+        <span><kbd>↑</kbd><kbd>↓</kbd> naviguer</span>
+        <span><kbd>Entrée</kbd> ouvrir</span>
+        <span><kbd>Échap</kbd> fermer</span>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Tiroir de navigation mobile moderne (Option 1 : glissement natif, fond flouté, swipe) -->
+  <dialog id="mobile-nav-drawer" class="nav-drawer" aria-label="Menu de navigation ANEM Rabat">
+    <div class="nav-drawer-scroller">
+      <nav class="nav-drawer-sheet" aria-label="Navigation mobile">
+        <div class="dialog-ribbon" aria-hidden="true">
+          <span class="ribbon-orange"></span>
+          <span class="ribbon-white"></span>
+          <span class="ribbon-green"></span>
+        </div>
+
+        <div class="nav-drawer-head">
+          <a class="nav-drawer-brand" href="/">
+            <img src="/static/uploads/brand/logo-anem.webp" alt="" width="36" height="36" class="brand-logo">
+            <span>
+              <strong>{{ settings.org_name or 'ANEM Rabat' }}</strong>
+              <small>Sous-section Rabat</small>
+            </span>
+          </a>
+          <button type="button" class="nav-drawer-close" id="drawer-close" aria-label="Fermer le menu" autofocus>&times;</button>
+        </div>
+
+        <div class="nav-drawer-body">
+          <div class="nav-drawer-group">
+            <p class="nav-drawer-group-title">Vie pratique</p>
+            <ul class="nav-drawer-links">
+              <li><a href="/" {% if active_nav == 'accueil' %}aria-current="page"{% endif %}><span class="drawer-ico">{{ ico.home() }}</span><span>Accueil</span></a></li>
+              <li><a href="/guide" {% if active_nav == 'guide' %}aria-current="page"{% endif %}><span class="drawer-ico">{{ ico.compass() }}</span><span>Nouvel arrivant</span></a></li>
+              <li><a href="/carte-sejour" {% if active_nav == 'carte_sejour' %}aria-current="page"{% endif %}><span class="drawer-ico">{{ ico.check_doc() }}</span><span>Carte de séjour</span></a></li>
+              <li><a href="/logement" {% if active_nav == 'logement' %}aria-current="page"{% endif %}><span class="drawer-ico">{{ ico.home() }}</span><span>Logement &amp; Colocation</span></a></li>
+              <li><a href="/colis" {% if active_nav == 'colis' %}aria-current="page"{% endif %}><span class="drawer-ico">{{ ico.package_box() }}</span><span>Colis, Kilos &amp; Valises</span></a></li>
+              <li><a href="/services" {% if active_nav == 'services' %}aria-current="page"{% endif %}><span class="drawer-ico">{{ ico.briefcase() }}</span><span>Services étudiants</span></a></li>
+            </ul>
+          </div>
+
+          <div class="nav-drawer-group">
+            <p class="nav-drawer-group-title">Association</p>
+            <ul class="nav-drawer-links">
+              <li><a href="/evenements" {% if active_nav == 'evenements' %}aria-current="page"{% endif %}><span class="drawer-ico">{{ ico.calendar() }}</span><span>Événements</span></a></li>
+              <li><a href="/galerie" {% if active_nav == 'galerie' %}aria-current="page"{% endif %}><span class="drawer-ico">{{ ico.camera() }}</span><span>Galerie Photos &amp; Vidéos</span></a></li>
+              <li><a href="/bureau" {% if active_nav == 'bureau' %}aria-current="page"{% endif %}><span class="drawer-ico">{{ ico.users() }}</span><span>Bureau Exécutif</span></a></li>
+              <li><a href="/contact" {% if active_nav == 'contact' %}aria-current="page"{% endif %}><span class="drawer-ico">{{ ico.mail() }}</span><span>Contact &amp; Boîte à idées</span></a></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="nav-drawer-footer">
+          <button type="button" class="btn btn-primary btn-sm nav-drawer-ai-btn" id="drawer-ai-btn">
+            {{ ico.sparkle() }} Assistant IA
+          </button>
+          {% if settings.whatsapp_sg %}
+          <a
+            href="{{ wa_url(settings.whatsapp_sg, 'Bonjour ANEM Rabat, je suis étudiant(e) à Rabat et je souhaite des renseignements.') }}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-wa btn-sm nav-drawer-wa-btn"
+            aria-label="Écrire au bureau sur WhatsApp"
+          >
+            {{ ico.wa() }} Bureau
+          </a>
+          {% endif %}
+        </div>
+      </nav>
+    </div>
+  </dialog>
+
+  {% include "_media_viewer.html" %}
+  {% include "_ui_overlays.html" %}
+
+  <script src="/static/js/checklist.js?v=11" defer></script>
+  <script src="/static/js/app.js?v=40" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

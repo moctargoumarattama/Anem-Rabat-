@@ -1,0 +1,188 @@
+{% extends "admin/base_admin.html" %}
+
+{% block admin_content %}
+<div class="admin-head">
+  <div>
+    <h1>Annonces Services</h1>
+    <p>Publication directe pour 60 jours. Masquez, prolongez (+60 j) ou supprimez un service.</p>
+  </div>
+</div>
+
+<!-- Ajout direct par le bureau -->
+<section class="admin-card">
+  <details class="admin-details">
+    <summary class="btn btn-primary btn-sm">+ Ajouter un service</summary>
+    <div class="admin-details-body">
+      <form method="POST" action="/admin/services/create" enctype="multipart/form-data" class="admin-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-row-2">
+          <div class="field"><label>Nom du service *</label><input type="text" name="business_name" required placeholder="Ex : Plats nigériens d'Aïcha"></div>
+          <div class="field">
+            <label>Catégorie *</label>
+            <select name="category" required>
+              {% for cat in categories %}
+              <option value="{{ cat }}">{{ cat }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="form-row-3">
+          <div class="field"><label>Quartier *</label><input type="text" name="district" required placeholder="Agdal, Al Irfane..."></div>
+          <div class="field"><label>Prix indicatif</label><input type="text" name="price_hint" placeholder="Ex : Dès 40 DH"></div>
+          <div class="field"><label>WhatsApp *</label><input type="tel" name="whatsapp" required placeholder="+212 6XX XXX XXX"></div>
+        </div>
+        <div class="field"><label>Photo (optionnelle)</label><input type="file" name="photo" accept="image/*"></div>
+        <div class="field"><label>Description *</label><textarea name="description" rows="2" required></textarea></div>
+        <button type="submit" class="btn btn-primary btn-sm">Publier maintenant</button>
+      </form>
+    </div>
+  </details>
+</section>
+
+<section class="admin-card">
+  <div class="admin-card-head">
+    <div class="tab-bar tab-bar--surface" role="navigation" aria-label="Filtrer par statut">
+      <a href="/admin/services" class="tab-btn-surface {% if status_filter == 'approved' %}is-active{% endif %}">Publiées ({{ counts.active_services }})</a>
+      <a href="/admin/services?status=archived" class="tab-btn-surface {% if status_filter == 'archived' %}is-active{% endif %}">Expirées / Refusées</a>
+      {% if counts.pending_services > 0 or status_filter == 'pending' %}
+      <a href="/admin/services?status=pending" class="tab-btn-surface {% if status_filter == 'pending' %}is-active{% endif %}">En attente ({{ counts.pending_services }})</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if services %}
+  <div class="admin-list">
+    {% for svc in services %}
+    <div class="admin-list-item admin-list-item--stack">
+      <div>
+        <div class="event-badges">
+          {% if svc.status == 'pending' %}
+            <span class="chip chip--warn">En attente</span>
+          {% elif svc.status == 'rejected' %}
+            <span class="chip chip--danger">Masqué / Refusé</span>
+          {% elif svc.is_expired %}
+            <span class="chip">Expiré (&gt; 60 j)</span>
+          {% else %}
+            <span class="chip chip--ok">Publié ({{ svc.days_remaining }} j restants)</span>
+          {% endif %}
+          {% if svc.report_count %}
+            <span class="chip chip--danger">Signalé ({{ svc.report_count }})</span>
+          {% endif %}
+          <span class="chip">{{ svc.category }}</span>
+          <span class="chip">{{ svc.district }}</span>
+          {% if svc.price_hint %}<strong>{{ svc.price_hint }}</strong>{% endif %}
+        </div>
+        <h3>{{ svc.business_name }}</h3>
+        <p class="muted-small">
+          WhatsApp : <a href="{{ svc.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="inline-link">{{ svc.whatsapp_display }}</a>
+        </p>
+        <p>{{ svc.description }}</p>
+
+        {% if svc.image_path %}
+        <div class="admin-housing-thumbs">
+          <button
+            type="button"
+            class="admin-thumb-btn"
+            data-lightbox-src="{{ svc.image_path }}"
+            data-lightbox-type="image"
+            data-lightbox-caption="{{ svc.business_name }} ({{ svc.category }})"
+            data-lightbox-group="admin-services"
+            aria-label="Agrandir la photo de {{ svc.business_name }}"
+          >
+            <img src="{{ svc.image_path }}" alt="" width="88" height="62" loading="lazy" class="admin-thumb">
+          </button>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="inline-actions">
+        {% if svc.status != 'approved' %}
+        <form method="POST" action="/admin/services/{{ svc.id }}/status">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="action" value="approve">
+          <button type="submit" class="btn btn-primary btn-sm">Réactiver</button>
+        </form>
+        {% endif %}
+
+        <form method="POST" action="/admin/services/{{ svc.id }}/status">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="action" value="renew">
+          <button type="submit" class="btn btn-outline btn-sm">Prolonger +60 j</button>
+        </form>
+
+        {% if svc.status != 'rejected' %}
+        <form method="POST" action="/admin/services/{{ svc.id }}/status">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="action" value="reject">
+          <button type="submit" class="btn btn-outline btn-sm">Masquer</button>
+        </form>
+        {% endif %}
+
+        <details class="admin-details">
+          <summary class="btn btn-outline btn-sm">Modifier</summary>
+          <div class="admin-details-body">
+            <form method="POST" action="/admin/services/{{ svc.id }}/update" enctype="multipart/form-data" class="admin-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <div class="form-row-2">
+                <div class="field"><label>Nom du service *</label><input type="text" name="business_name" value="{{ svc.business_name }}" required></div>
+                <div class="field">
+                  <label>Catégorie *</label>
+                  <select name="category">
+                    {% for cat in categories %}
+                    <option value="{{ cat }}" {% if svc.category == cat %}selected{% endif %}>{{ cat }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+              </div>
+              <div class="form-row-3">
+                <div class="field"><label>Quartier *</label><input type="text" name="district" value="{{ svc.district }}" required></div>
+                <div class="field"><label>Prix indicatif</label><input type="text" name="price_hint" value="{{ svc.price_hint or '' }}" placeholder="Ex : Dès 40 DH"></div>
+                <div class="field"><label>WhatsApp *</label><input type="tel" name="whatsapp" value="{{ svc.whatsapp_display }}" required></div>
+              </div>
+              {% if svc.image_path %}
+              <div class="existing-media-box">
+                <p class="existing-media-title">Photo actuelle</p>
+                <div class="existing-media-grid existing-media-grid--single">
+                  <div class="existing-media-card">
+                    <div class="existing-media-thumb-wrap">
+                      <button
+                        type="button"
+                        data-lightbox-src="{{ svc.image_path }}"
+                        data-lightbox-type="image"
+                        data-lightbox-caption="{{ svc.business_name }}"
+                        aria-label="Agrandir la photo de {{ svc.business_name }}"
+                      >
+                        <img src="{{ svc.image_path }}" alt="" loading="lazy">
+                      </button>
+                      <span class="existing-media-removed-tag">Sera retirée</span>
+                    </div>
+                    <label class="existing-media-toggle">
+                      <input type="checkbox" name="remove_photo" value="1" class="visually-hidden" data-remove-existing data-remove-existing-single>
+                      <span data-toggle-label>Retirer</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+              {% endif %}
+              <div class="field"><label>{% if svc.image_path %}Changer la photo{% else %}Ajouter une photo{% endif %}</label><input type="file" name="photo" accept="image/*"></div>
+              <div class="field"><label>Description *</label><textarea name="description" rows="2" required>{{ svc.description }}</textarea></div>
+              <button type="submit" class="btn btn-primary btn-sm">Enregistrer les modifications</button>
+            </form>
+          </div>
+        </details>
+
+        <form method="POST" action="/admin/services/{{ svc.id }}/delete" data-confirm="Supprimer définitivement ce service et sa photo ?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-danger btn-sm">Supprimer</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% include "_pagination.html" %}
+  {% else %}
+  <p class="muted-small">Aucun service dans cette catégorie.</p>
+  {% endif %}
+</section>
+{% endblock %}

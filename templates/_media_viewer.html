@@ -1,0 +1,41 @@
+{% import "_icons.html" as ico %}
+<!-- Visionneuse universelle Photos & Vidéos (zoom, plein écran, navigation clavier/tactile) -->
+<dialog id="media-viewer-dialog" class="app-dialog app-dialog--lightbox" closedby="any" aria-labelledby="mv-title">
+  <div class="lightbox-bar">
+    <div class="lightbox-meta">
+      <p id="mv-title" class="lightbox-title"></p>
+      <span id="mv-counter" class="hv-counter" hidden></span>
+    </div>
+    <div class="lightbox-actions">
+      <a id="mv-wa" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-xs" hidden>
+        {{ ico.wa() }} <span id="mv-wa-label">Contacter</span>
+      </a>
+      <button type="button" id="mv-zoom" class="btn btn-ghost btn-xs" aria-pressed="false" title="Zoomer / Dézoomer">
+        {{ ico.zoom_in() }} <span class="mv-btn-label" id="mv-zoom-label">Zoom</span>
+      </button>
+      <button type="button" id="mv-rotate" class="btn btn-ghost btn-xs" title="Pivoter la vidéo de 90°" hidden>
+        {{ ico.rotate() }} <span class="mv-btn-label">Pivoter</span>
+      </button>
+      <button type="button" id="mv-fullscreen" class="btn btn-ghost btn-xs" title="Plein écran">
+        {{ ico.expand() }} <span class="mv-btn-label">Plein écran</span>
+      </button>
+      <button type="button" id="mv-share" class="btn btn-ghost btn-xs" title="Partager sur WhatsApp">
+        {{ ico.share() }} <span class="mv-btn-label">Partager</span>
+      </button>
+      <a id="mv-download" href="#" download class="btn btn-hero btn-xs" title="Télécharger">
+        {{ ico.download() }} <span class="mv-btn-label">Télécharger</span>
+      </a>
+      <form method="dialog">
+        <button type="submit" class="dialog-close dialog-close--dark" aria-label="Fermer">&times;</button>
+      </form>
+    </div>
+  </div>
+  <div class="lightbox-stage" id="mv-stage">
+    <div class="lightbox-ambient" id="mv-ambient" aria-hidden="true" hidden></div>
+    <button type="button" class="lightbox-nav lightbox-nav--prev" id="mv-prev" aria-label="Média précédent" hidden>&#10094;</button>
+    <img id="mv-img" src="" alt="" hidden>
+    <video id="mv-video" controls playsinline preload="metadata" hidden></video>
+    <button type="button" class="lightbox-nav lightbox-nav--next" id="mv-next" aria-label="Média suivant" hidden>&#10095;</button>
+  </div>
+  <p id="mv-caption-full" class="lightbox-caption-full" hidden></p>
+</dialog>

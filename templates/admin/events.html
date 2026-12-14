@@ -1,0 +1,167 @@
+{% extends "admin/base_admin.html" %}
+
+{% block admin_content %}
+<div class="admin-head">
+  <div>
+    <h1>Gestion des Événements</h1>
+    <p>Ajoutez, modifiez et suivez les inscrits aux activités de l'association.</p>
+  </div>
+</div>
+
+<!-- Formulaire repliable pour éviter le scroll avant la liste -->
+<section class="admin-card">
+  <details class="admin-details">
+    <summary class="btn btn-primary btn-sm">+ Ajouter un nouvel événement</summary>
+    <div class="admin-details-body">
+      <form method="POST" action="/admin/events/create" enctype="multipart/form-data" class="admin-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-row-2">
+          <div class="field">
+            <label for="ev-title">Titre *</label>
+            <input type="text" id="ev-title" name="title" required placeholder="Ex : Journée d'intégration 2026">
+          </div>
+          <div class="field">
+            <label for="ev-date">Date *</label>
+            <input type="date" id="ev-date" name="event_date" required>
+          </div>
+        </div>
+        <div class="form-row-3">
+          <div class="field">
+            <label for="ev-start">Heure début</label>
+            <input type="time" id="ev-start" name="start_time" value="10:00">
+          </div>
+          <div class="field">
+            <label for="ev-end">Heure fin</label>
+            <input type="time" id="ev-end" name="end_time" value="14:00">
+          </div>
+          <div class="field">
+            <label for="ev-img">Affiche / Photo (JPG, PNG)</label>
+            <input type="file" id="ev-img" name="image" accept="image/*">
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="ev-loc">Lieu *</label>
+            <input type="text" id="ev-loc" name="location" required placeholder="Faculté des Sciences de Rabat">
+          </div>
+          <div class="field">
+            <label for="ev-maps">Lien Google Maps (optionnel)</label>
+            <input type="url" id="ev-maps" name="maps_url" placeholder="https://maps.google.com/...">
+          </div>
+        </div>
+        <div class="field">
+          <label for="ev-desc">Description *</label>
+          <textarea id="ev-desc" name="description" rows="3" required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Publier l'événement</button>
+      </form>
+    </div>
+  </details>
+</section>
+
+<!-- Onglets À venir / Archives + pagination -->
+<section class="admin-card">
+  <div class="admin-card-head">
+    <div class="tab-bar tab-bar--surface" role="navigation" aria-label="Filtrer les événements">
+      <a href="/admin/events?tab=upcoming" class="tab-btn-surface {% if active_tab == 'upcoming' %}is-active{% endif %}">
+        À venir ({{ upcoming_total }})
+      </a>
+      <a href="/admin/events?tab=archives" class="tab-btn-surface {% if active_tab == 'archives' %}is-active{% endif %}">
+        Archives ({{ archives_total }})
+      </a>
+    </div>
+  </div>
+
+  {% if events %}
+  <div class="admin-list">
+    {% for ev in events %}
+    <div class="admin-event-row">
+      <div class="admin-event-main">
+        {% if ev.image_path %}
+        <img src="{{ ev.image_path }}" alt="" width="96" height="64" loading="lazy" class="admin-thumb">
+        {% endif %}
+        <div>
+          <strong>{{ ev.title }}</strong>
+          <p class="muted-small">{{ ev.date_fr }} ({{ ev.start_time }}–{{ ev.end_time }}) • {{ ev.location }}</p>
+          <p class="muted-small"><strong>{{ ev.registered_count }} inscrit(s)</strong></p>
+        </div>
+      </div>
+
+      <div class="inline-actions">
+        <a href="/admin/events/{{ ev.id }}/registrations.csv" class="btn btn-outline btn-sm" download>Feuille inscrits (CSV)</a>
+        <details class="admin-details">
+          <summary class="btn btn-outline btn-sm">Modifier / Inscrits</summary>
+          <div class="admin-details-body">
+            <form method="POST" action="/admin/events/{{ ev.id }}/update" enctype="multipart/form-data" class="admin-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <div class="form-row-2">
+                <div class="field"><label>Titre</label><input type="text" name="title" value="{{ ev.title }}" required></div>
+                <div class="field"><label>Date</label><input type="date" name="event_date" value="{{ ev.event_date }}" required></div>
+              </div>
+              <div class="form-row-3">
+                <div class="field"><label>Début</label><input type="time" name="start_time" value="{{ ev.start_time }}"></div>
+                <div class="field"><label>Fin</label><input type="time" name="end_time" value="{{ ev.end_time }}"></div>
+                <div class="field"><label>{% if ev.image_path %}Changer la photo{% else %}Ajouter une photo{% endif %}</label><input type="file" name="image" accept="image/*"></div>
+              </div>
+              {% if ev.image_path %}
+              <div class="existing-media-box">
+                <p class="existing-media-title">Photo actuelle</p>
+                <div class="existing-media-grid existing-media-grid--single">
+                  <div class="existing-media-card">
+                    <div class="existing-media-thumb-wrap">
+                      <button
+                        type="button"
+                        data-lightbox-src="{{ ev.image_path }}"
+                        data-lightbox-type="image"
+                        data-lightbox-caption="{{ ev.title }}"
+                        aria-label="Agrandir la photo de {{ ev.title }}"
+                      >
+                        <img src="{{ ev.image_path }}" alt="" loading="lazy">
+                      </button>
+                      <span class="existing-media-removed-tag">Sera retirée</span>
+                    </div>
+                    <label class="existing-media-toggle">
+                      <input type="checkbox" name="remove_image" value="1" class="visually-hidden" data-remove-existing data-remove-existing-single>
+                      <span data-toggle-label>Retirer</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+              {% endif %}
+              <div class="form-row-2">
+                <div class="field"><label>Lieu</label><input type="text" name="location" value="{{ ev.location }}" required></div>
+                <div class="field"><label>Google Maps</label><input type="url" name="maps_url" value="{{ ev.maps_url }}"></div>
+              </div>
+              <div class="field"><label>Description</label><textarea name="description" rows="2" required>{{ ev.description }}</textarea></div>
+              <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+            </form>
+
+            {% set regs = regs_by_event.get(ev.id, []) %}
+            {% if regs %}
+            <div class="regs-box">
+              <strong>Inscrits ({{ regs|length }}) :</strong>
+              <ul>
+                {% for r in regs %}
+                <li>{{ r.full_name }} — {{ r.school }} ({{ r.field_of_study }}) — {{ r.whatsapp_display }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+            {% endif %}
+          </div>
+        </details>
+
+        <form method="POST" action="/admin/events/{{ ev.id }}/delete" data-confirm="Supprimer cet événement ?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-danger btn-sm">Supprimer</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% include "_pagination.html" %}
+  {% else %}
+  <p class="muted-small">Aucun événement dans cet onglet.</p>
+  {% endif %}
+</section>
+{% endblock %}

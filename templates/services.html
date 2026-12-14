@@ -1,0 +1,288 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ico %}
+
+{% block content %}
+<section class="page-hero page-hero--compact">
+  <div class="container">
+    <span class="badge-pill">Entre étudiants</span>
+    <h1>Services entre étudiants</h1>
+    <p class="page-lead">
+      Coiffure, plats nigériens, couture, réparation PC/téléphone ou cours à Rabat.
+    </p>
+    <div class="hero-disclaimer safety-alert" role="note">
+      <span class="safety-alert-ico" aria-hidden="true">{{ ico.shield_alert() }}</span>
+      <div class="safety-alert-body">
+        <span class="safety-alert-tag"><span class="safety-pulse-dot" aria-hidden="true"></span>Prudence</span>
+        <p>Annonces publiées par des étudiants. Mettez-vous toujours d'accord sur le prix et les conditions directement entre vous.</p>
+      </div>
+    </div>
+    <div class="hero-actions">
+      <button type="button" class="btn btn-hero" data-open-dialog="service-modal">
+        {{ ico.plus() }} Ajouter mon service
+      </button>
+    </div>
+  </div>
+</section>
+
+<section class="section section--tight">
+  <div class="container">
+    <!-- Accès discret aux annonces publiées depuis cet appareil (localStorage) -->
+    <div class="my-ads-bar" data-my-ads-bar="services" hidden></div>
+
+    <!-- Barre de recherche instantanée unique -->
+    <search class="search-strip">
+      <form method="GET" action="/services" class="search-strip-form" data-live-search="1">
+        <span class="search-strip-ico" aria-hidden="true">{{ ico.search() }}</span>
+        <label for="search-services" class="visually-hidden">Rechercher un service</label>
+        <input
+          type="search"
+          id="search-services"
+          name="q"
+          value="{{ q }}"
+          class="search-strip-input"
+          autocomplete="off"
+          enterkeyhint="search"
+          placeholder="Rechercher : coiffure, plats nigériens, couture, PC, Agdal..."
+        >
+        <span class="search-strip-count">{{ pagination.total }} service{% if pagination.total > 1 %}s{% endif %}</span>
+        {% if has_active_filters %}
+        <a href="/services" class="btn btn-outline btn-xs">Effacer</a>
+        {% endif %}
+        <noscript><button type="submit" class="btn btn-primary btn-xs">Chercher</button></noscript>
+      </form>
+    </search>
+
+    <div class="search-quick-chips" aria-label="Recherches rapides services">
+      {% for chip_label, chip_q in [('Coiffure', 'Coiffure'), ('Plats nigériens', 'Plats'), ('Couture', 'Couture'), ('Cours', 'Cours'), ('PC / Téléphone', 'PC')] %}
+      <a href="/services?q={{ chip_q | urlencode }}" class="ai-suggestion-chip {% if q | lower == chip_q | lower %}is-active{% endif %}">{{ chip_label }}</a>
+      {% endfor %}
+    </div>
+
+    <!-- Grille paginée (9 cartes par page = 3 rangées de 3 sur PC) -->
+    {% if services %}
+    {% set s_count = services | length %}
+    <div class="housing-grid {% if s_count == 1 %}housing-grid--1{% elif s_count == 2 %}housing-grid--2{% else %}housing-grid--3{% endif %}">
+      {% for svc in services %}
+      <article class="housing-card housing-card--media service-card" id="service-{{ svc.id }}">
+        {% if svc.image_path %}
+        <button
+          type="button"
+          class="housing-cover housing-cover--clickable"
+          data-lightbox-src="{{ svc.image_path }}"
+          data-lightbox-type="image"
+          data-lightbox-caption="{{ svc.business_name }} — {{ svc.category }} ({{ svc.district }})"
+          data-lightbox-group="services"
+          aria-label="Agrandir la photo de {{ svc.business_name }}"
+        >
+          <img
+            src="{{ svc.image_path }}"
+            alt="{{ svc.business_name }}"
+            width="640"
+            height="400"
+            {% if loop.index <= 2 %}loading="eager" fetchpriority="high"{% else %}loading="lazy"{% endif %}
+            decoding="async"
+          >
+          <span class="expand-pill expand-pill--tl">{{ ico.expand() }} Agrandir</span>
+          {% if svc.price_hint %}
+          <strong class="cover-price">{{ svc.price_hint }}</strong>
+          {% endif %}
+        </button>
+        {% else %}
+        <div class="housing-no-media-head">
+          <span class="housing-no-media-loc">
+            <span class="housing-no-media-ico" aria-hidden="true">{{ ico.briefcase() }}</span>
+            <span>{{ svc.category }} • {{ svc.district }}</span>
+          </span>
+          {% if svc.price_hint %}
+          <strong class="housing-price-pill">{{ svc.price_hint }}</strong>
+          {% endif %}
+        </div>
+        {% endif %}
+
+        <div class="housing-body">
+          {% if svc.image_path %}
+          <div class="event-badges">
+            <span class="chip chip--ok">{{ svc.category }}</span>
+            <span class="chip">{{ svc.district }}</span>
+          </div>
+          {% endif %}
+
+          <h3>{{ svc.business_name }}</h3>
+          <p class="card-excerpt">{{ svc.description }}</p>
+
+          <div class="card-actions">
+            <a
+              href="{{ svc.whatsapp_url }}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-wa btn-sm"
+              title="Contacter {{ svc.business_name }} sur WhatsApp ({{ svc.whatsapp_display }})"
+            >
+              {{ ico.wa() }} Contacter sur WhatsApp
+            </a>
+            <button
+              type="button"
+              class="btn btn-ghost-dark btn-sm"
+              data-share-service="{{ svc.id }}"
+              data-share-title="{{ svc.business_name }}"
+              data-share-cat="{{ svc.category }}"
+              data-share-district="{{ svc.district }}"
+              data-share-price="{{ svc.price_hint }}"
+              aria-label="Partager {{ svc.business_name }} sur WhatsApp"
+            >
+              {{ ico.share() }} Partager
+            </button>
+          </div>
+
+          <div class="housing-card-foot">
+            <span class="muted-small">Active encore {{ svc.days_remaining }} j</span>
+            <button
+              type="button"
+              class="housing-report-link"
+              data-report-action="/services/{{ svc.id }}/signaler"
+              data-report-title="{{ svc.business_name }}"
+              data-report-hint="Ex : activité arrêtée, numéro injoignable, annonce douteuse..."
+            >
+              {{ ico.flag() }} Signaler
+            </button>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    {% include "_pagination.html" %}
+    {% else %}
+    <div class="empty-box">
+      {% if q %}
+      <p>Aucun service trouvé pour « {{ q }} ». Essayez un autre mot (ex : coiffure, plats, couture, cours).</p>
+      {% else %}
+      <p>Aucun service publié pour le moment. Vous proposez coiffure, plats, couture ou cours ? Ajoutez-le ici.</p>
+      {% endif %}
+      <div class="card-actions" style="justify-content:center;">
+        {% if has_active_filters %}
+        <a href="/services" class="btn btn-outline btn-sm">Tout afficher</a>
+        {% endif %}
+        <button type="button" class="btn btn-primary btn-sm" data-open-dialog="service-modal">
+          {{ ico.plus() }} Ajouter mon service
+        </button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<!-- Modale Ajouter mon service -->
+<dialog id="service-modal" class="app-dialog" closedby="any" aria-labelledby="service-modal-title">
+  <div class="dialog-ribbon" aria-hidden="true">
+    <span class="ribbon-orange"></span>
+    <span class="ribbon-white"></span>
+    <span class="ribbon-green"></span>
+  </div>
+  <div class="dialog-header">
+    <div>
+      <h1 id="service-modal-title" class="dialog-title">Ajouter mon service</h1>
+      <p class="dialog-subtitle">
+        {% if auto_publish %}Publication directe et gratuite (visible pendant 60 jours).{% else %}Transmis au bureau avant mise en ligne (durée 60 jours).{% endif %}
+      </p>
+    </div>
+    <form method="dialog">
+      <button type="submit" class="dialog-close" aria-label="Fermer">&times;</button>
+    </form>
+  </div>
+  <div class="dialog-body">
+    <form method="POST" action="/services" enctype="multipart/form-data" class="modal-form">
+      <div class="hp-field" aria-hidden="true">
+        <label for="service-website">Ne pas remplir</label>
+        <input type="text" id="service-website" name="website" tabindex="-1" autocomplete="off">
+      </div>
+
+      <div class="form-step-group">
+        <div class="form-step-head">
+          <span class="form-step-num">1</span>
+          <strong>Votre activité</strong>
+        </div>
+
+        <div class="form-row-2">
+          <div class="field">
+            <label for="s-name">Nom du service ou activité <span aria-hidden="true">*</span></label>
+            <input type="text" id="s-name" name="business_name" required minlength="2" maxlength="100" placeholder="Ex : Plats nigériens d'Aïcha, Coiffure Afro...">
+          </div>
+          <div class="field">
+            <label for="s-cat">Catégorie <span aria-hidden="true">*</span></label>
+            <select id="s-cat" name="category" required>
+              {% for cat in categories %}
+              <option value="{{ cat }}">{{ cat }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="field">
+            <label for="s-district">Quartier <span aria-hidden="true">*</span></label>
+            <input type="text" id="s-district" name="district" list="service-districts" required minlength="2" maxlength="60" placeholder="Agdal, Al Irfane, Salé...">
+            <datalist id="service-districts">
+              <option value="Agdal"></option>
+              <option value="Al Irfane"></option>
+              <option value="Hassan"></option>
+              <option value="Océan"></option>
+              <option value="Akkari"></option>
+              <option value="Takaddoum"></option>
+              <option value="Salé Tabriquet"></option>
+              <option value="Salé Bettana"></option>
+            </datalist>
+          </div>
+          <div class="field">
+            <label for="s-price">Prix indicatif (optionnel)</label>
+            <input type="text" id="s-price" name="price_hint" maxlength="60" placeholder="Ex : Dès 40 DH, Sur devis...">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="s-desc">Description <span aria-hidden="true">*</span></label>
+          <textarea id="s-desc" name="description" rows="3" required minlength="10" maxlength="800" placeholder="Ce que vous proposez, disponibilités, livraison ou déplacement..."></textarea>
+        </div>
+      </div>
+
+      <div class="form-step-group">
+        <div class="form-step-head">
+          <span class="form-step-num">2</span>
+          <strong>Photo &amp; WhatsApp direct</strong>
+        </div>
+
+        <label class="upload-dropzone" for="s-photo" style="margin-bottom:0.75rem;">
+          <input type="file" id="s-photo" name="photo" accept="image/*" class="visually-hidden" data-preview-target="service-photo-preview" data-upload-status="s-photo-status" data-upload-kind="photos">
+          <span class="upload-dropzone-ico" aria-hidden="true">{{ ico.camera() }}</span>
+          <span class="upload-dropzone-text">
+            <strong>Ajouter une photo (facultatif)</strong>
+            <small id="s-photo-status">Depuis votre téléphone</small>
+          </span>
+        </label>
+        <div id="service-photo-preview" class="photo-preview-strip" hidden></div>
+
+        <div class="field">
+          <label for="s-wa">Numéro WhatsApp <span aria-hidden="true">*</span></label>
+          <input
+            type="tel"
+            id="s-wa"
+            name="whatsapp"
+            required
+            autocomplete="tel"
+            inputmode="tel"
+            data-validate-wa
+            aria-describedby="s-wa-error"
+            placeholder="+212 6XX XXX XXX ou +227 XX XX XX XX"
+          >
+          <span class="field-error" id="s-wa-error" role="alert" hidden></span>
+          <span class="field-hint">Les étudiants vous contacteront sur ce numéro.</span>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block">
+        {% if auto_publish %}Publier mon service maintenant{% else %}Envoyer mon service pour validation{% endif %}
+      </button>
+    </form>
+  </div>
+</dialog>
+{% endblock %}

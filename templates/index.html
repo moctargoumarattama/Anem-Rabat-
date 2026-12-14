@@ -1,0 +1,288 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ico %}
+
+{% block head_extra %}
+<link rel="preload" as="image" href="/static/uploads/gallery/integration-2025.webp" fetchpriority="high" type="image/webp">
+{% endblock %}
+
+{% block content %}
+<!-- 1. Hero épuré : message clair + 2 actions essentielles + lien WhatsApp discret -->
+<section class="hero hero--compact hero--photo hero--clean">
+  <div class="container">
+    <div class="hero-clean-inner">
+      <span class="badge-pill">ANEM Rabat • {{ settings.org_motto or 'Responsabilité • Entraide • Réussite' }}</span>
+      <h1>La communauté étudiante nigérienne à Rabat</h1>
+      <p class="hero-lead">
+        Carte de séjour, logement, colis, activités et contacts du bureau à Rabat.
+      </p>
+      <div class="hero-actions">
+        <a href="/carte-sejour" class="btn btn-hero">{{ ico.check_doc() }} Préparer ma Carte de séjour</a>
+        <a href="/guide" class="btn btn-hero-light">Guide nouvel arrivant</a>
+      </div>
+      {% if settings.whatsapp_sg %}
+      <div class="hero-wa-bar">
+        <a
+          href="{{ wa_url(settings.whatsapp_sg, 'Bonjour ANEM Rabat, je suis étudiant(e) à Rabat et je souhaite des renseignements.') }}"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="hero-wa-inline"
+        >
+          {{ ico.wa() }} <span>Écrire au bureau sur WhatsApp</span>
+        </a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<!-- 2. Bandeau Accès rapides ultra-compact (zéro doublon avec le Hero) -->
+<section class="section section--tight quick-rail-section" aria-label="Accès rapides">
+  <div class="container">
+    <div class="quick-rail">
+      <a href="/logement" class="quick-rail-item">
+        <span class="quick-rail-ico" aria-hidden="true">{{ ico.home() }}</span>
+        <span class="quick-rail-copy">
+          <strong>Logement</strong>
+          <small>Chambres &amp; colocs</small>
+        </span>
+      </a>
+
+      <a href="/colis" class="quick-rail-item">
+        <span class="quick-rail-ico" aria-hidden="true">{{ ico.package_box() }}</span>
+        <span class="quick-rail-copy">
+          <strong>Colis &amp; Kilos</strong>
+          <small>Maroc – Niger</small>
+        </span>
+      </a>
+
+      <a href="/services" class="quick-rail-item">
+        <span class="quick-rail-ico" aria-hidden="true">{{ ico.briefcase() }}</span>
+        <span class="quick-rail-copy">
+          <strong>Services</strong>
+          <small>Coiffure, plats, cours…</small>
+        </span>
+      </a>
+
+      <a href="/bureau" class="quick-rail-item">
+        <span class="quick-rail-ico" aria-hidden="true">{{ ico.users() }}</span>
+        <span class="quick-rail-copy">
+          <strong>Bureau</strong>
+          <small>{{ active_mandate.label if active_mandate else 'Contacts directs' }}</small>
+        </span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- 3. À la une : onglets Événements & Logements (carrousel horizontal auto-défilant sur mobile) -->
+<section class="section section--tinted section--tight">
+  <div class="container">
+    <div class="section-head section-head--row">
+      <div class="tab-bar tab-bar--surface" role="tablist" aria-label="Actualités de l'association">
+        <button
+          type="button"
+          role="tab"
+          class="tab-btn-surface is-active"
+          id="home-tab-events"
+          aria-selected="true"
+          aria-controls="home-panel-events"
+          data-more-target="home-tab-more-link"
+          data-more-href="/evenements"
+          data-more-label="Tout l'agenda"
+        >
+          Prochains événements ({{ stats.upcoming_events }})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="tab-btn-surface"
+          id="home-tab-housing"
+          aria-selected="false"
+          aria-controls="home-panel-housing"
+          data-more-target="home-tab-more-link"
+          data-more-href="/logement"
+          data-more-label="Tous les logements"
+        >
+          Logements récents ({{ stats.housing_active }})
+        </button>
+      </div>
+      <a href="/evenements" id="home-tab-more-link" class="section-more-link">
+        <span>Tout l'agenda</span> {{ ico.arrow_right() }}
+      </a>
+    </div>
+
+    <div id="home-panel-events" role="tabpanel" aria-labelledby="home-tab-events">
+      {% if upcoming_events %}
+      {% set home_ev_count = upcoming_events | length %}
+      <div
+        class="events-grid home-carousel-track {% if home_ev_count == 1 %}events-grid--1{% elif home_ev_count == 2 %}events-grid--2{% else %}events-grid--3{% endif %}"
+        data-mobile-carousel="4500"
+        role="region"
+        aria-label="Prochains événements ANEM Rabat"
+        tabindex="0"
+      >
+        {% for ev in upcoming_events %}
+        <article class="event-card {% if home_ev_count == 1 %}event-card--horizontal{% endif %}">
+          {% if ev.image_path %}
+          <button
+            type="button"
+            class="event-thumb media-expand-wrap"
+            data-lightbox-src="{{ ev.image_path }}"
+            data-lightbox-caption="{{ ev.title }} — {{ ev.date_fr }}"
+            data-lightbox-group="home-events"
+            aria-label="Agrandir la photo : {{ ev.title }}"
+          >
+            <img src="{{ ev.image_path }}" alt="{{ ev.title }}" width="640" height="360" loading="eager" decoding="async">
+            {% if ev.countdown_label %}
+            <span class="countdown-pill">{{ ev.countdown_label }}</span>
+            {% endif %}
+            <span class="expand-pill">{{ ico.expand() }} Agrandir</span>
+          </button>
+          {% endif %}
+          <div class="event-body">
+            <div class="event-badges">
+              <span class="date-badge">{{ ev.date_fr }}</span>
+              {% if not ev.image_path and ev.countdown_label %}
+              <span class="chip chip--soft">{{ ev.countdown_label }}</span>
+              {% endif %}
+            </div>
+            <h3><a href="/evenements#event-{{ ev.id }}" class="event-title-link">{{ ev.title }}</a></h3>
+            <p class="meta-line"><strong>Heure :</strong> {{ ev.start_time }} – {{ ev.end_time }}</p>
+            <p class="meta-line"><strong>Lieu :</strong> {{ ev.location }}</p>
+            <div class="card-actions">
+              <a href="/evenements#event-{{ ev.id }}" class="btn btn-primary btn-sm">S'inscrire</a>
+              <a href="/evenements/{{ ev.id }}/calendar.ics" class="btn btn-outline btn-sm">{{ ico.calendar() }} Agenda</a>
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% if home_ev_count > 1 %}
+      <div class="carousel-dots" data-carousel-dots aria-label="Navigation des événements"></div>
+      {% endif %}
+      {% else %}
+      <div class="empty-box">
+        <p>Aucun événement prévu pour les prochains jours.</p>
+        <a href="/evenements?tab=archives" class="btn btn-outline btn-sm">Voir les archives</a>
+      </div>
+      {% endif %}
+    </div>
+
+    <div id="home-panel-housing" role="tabpanel" aria-labelledby="home-tab-housing" hidden>
+      {% if housing_preview %}
+      {% set home_h_count = housing_preview | length %}
+      <div
+        class="housing-grid home-carousel-track {% if home_h_count == 1 %}housing-grid--1{% elif home_h_count == 2 %}housing-grid--2{% elif home_h_count == 3 %}housing-grid--3{% else %}housing-grid--4{% endif %}"
+        data-mobile-carousel="5000"
+        role="region"
+        aria-label="Logements récents à Rabat"
+        tabindex="0"
+      >
+        {% for item in housing_preview %}
+        <article class="housing-card housing-card--media">
+          {% if item.media %}
+          <button
+            type="button"
+            class="housing-cover housing-cover--clickable"
+            data-open-housing-media="{{ item.id }}"
+            aria-label="Agrandir les photos et vidéos de {{ item.title }}"
+          >
+            {% if item.cover_image %}
+            <img src="{{ item.cover_image }}" alt="{{ item.title }}" width="640" height="400" loading="lazy" decoding="async">
+            {% else %}
+            <span class="housing-video-placeholder">{{ ico.video() }} Vidéo de visite disponible</span>
+            {% endif %}
+            <span class="expand-pill expand-pill--tl">{{ ico.expand() }} Agrandir</span>
+            <strong class="cover-price">{{ item.price_dh }} DH / mois</strong>
+            <span class="cover-media-badges">
+              {% if item.photo_count %}<span>{{ ico.camera() }} {{ item.photo_count }}</span>{% endif %}
+              {% if item.has_video %}<span>{{ ico.video() }} Vidéo</span>{% endif %}
+            </span>
+          </button>
+          {% else %}
+          <div class="housing-no-media-head">
+            <span class="housing-no-media-loc">
+              <span class="housing-no-media-ico" aria-hidden="true">{{ ico.home() }}</span>
+              <span>{{ item.housing_type }} • {{ item.district }}</span>
+            </span>
+            <strong class="housing-price-pill">{{ item.price_dh }} DH / mois</strong>
+          </div>
+          {% endif %}
+          <div class="housing-body">
+            <div class="event-badges">
+              <span class="chip">{{ item.housing_type }}</span>
+              <span class="chip">{{ item.public_cible or 'Mixte' }}</span>
+              {% if item.bail_legalisable %}<span class="chip chip--ok">Bail légalisable</span>{% endif %}
+            </div>
+            <h3>{{ item.title }}</h3>
+            <p class="meta-line"><strong>Quartier :</strong> {{ item.district }}{% if item.contact_name %} • {{ item.contact_name }}{% endif %}</p>
+            <div class="card-actions">
+              <a href="{{ item.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-sm">{{ ico.wa() }} Contacter {{ item.contact_name or "l'annonceur" }}</a>
+              <a href="/logement#logement-{{ item.id }}" class="btn btn-outline btn-sm">Voir l'annonce</a>
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% if home_h_count > 1 %}
+      <div class="carousel-dots" data-carousel-dots aria-label="Navigation des logements"></div>
+      {% endif %}
+      {% else %}
+      <div class="empty-box">
+        <p>Aucune annonce de logement active pour le moment.</p>
+        <a href="/logement" class="btn btn-primary btn-sm">Proposer un logement</a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<!-- 4. Bande visuelle « Vie de la communauté » (carrousel horizontal sur mobile, 4 colonnes sur PC) -->
+{% if community_photos %}
+<section class="section section--tight" aria-labelledby="community-heading">
+  <div class="container">
+    <div class="section-head section-head--row">
+      <h2 id="community-heading" style="margin:0;">Vie de la communauté</h2>
+      <a href="/galerie" class="section-more-link">
+        <span>Voir la galerie</span> {{ ico.arrow_right() }}
+      </a>
+    </div>
+    <div
+      class="community-strip home-carousel-track home-carousel-track--photos"
+      data-mobile-carousel="5500"
+      role="region"
+      aria-label="Souvenirs photo de la communauté"
+      tabindex="0"
+    >
+      {% for photo in community_photos %}
+      <button
+        type="button"
+        class="community-photo media-expand-wrap"
+        data-lightbox-src="{{ photo.file_path }}"
+        data-lightbox-type="image"
+        data-lightbox-caption="{{ photo.caption or photo.album_title }} ({{ photo.album_year }})"
+        data-lightbox-group="home-community"
+        aria-label="Agrandir : {{ photo.caption or photo.album_title }}"
+      >
+        <img
+          src="{{ photo.file_path }}"
+          alt="{{ photo.caption or photo.album_title }}"
+          width="{{ photo.width or 640 }}"
+          height="{{ photo.height or 480 }}"
+          loading="eager"
+          decoding="async"
+        >
+        <span class="community-photo-cap">{{ photo.caption or photo.album_title }}</span>
+        <span class="expand-pill">{{ ico.expand() }}</span>
+      </button>
+      {% endfor %}
+    </div>
+    {% if community_photos | length > 1 %}
+    <div class="carousel-dots" data-carousel-dots aria-label="Navigation des souvenirs photo"></div>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+<script id="housing-listings-data" type="application/json">{{ housing_preview | tojson }}</script>
+{% endblock %}

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ page_title }}</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="/static/uploads/brand/favicon.ico" sizes="any">
+  <link rel="stylesheet" href="/static/css/main.css?v=43">
+  <link rel="stylesheet" href="/static/css/admin.css?v=12">
+</head>
+<body class="admin-login-body">
+  <main class="login-shell">
+    <div class="login-card">
+      <div class="login-head">
+        <img src="/static/uploads/brand/logo-anem.webp" alt="ANEM Rabat" width="64" height="64">
+        <h1>Espace Bureau ANEM Rabat</h1>
+        <p>Administration du site de l'association</p>
+      </div>
+
+      <div id="flash-container">
+        {% if flashes %}
+        <div class="flash-stack" role="status" aria-live="polite">
+          {% for item in flashes %}
+          <div class="flash flash--{{ item.category }}">
+            <span>{{ item.message }}</span>
+            <button type="button" class="flash-close" aria-label="Fermer ce message">&times;</button>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+
+      <form method="POST" action="/admin/login" class="login-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+        <div class="field">
+          <label for="login-user">Identifiant</label>
+          <input
+            type="text"
+            id="login-user"
+            name="username"
+            required
+            autocomplete="username"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            autofocus
+          >
+        </div>
+
+        <div class="field">
+          <label for="login-pass">Mot de passe</label>
+          <div class="password-wrap">
+            <input
+              type="password"
+              id="login-pass"
+              name="password"
+              required
+              autocomplete="current-password"
+            >
+            <button
+              type="button"
+              class="password-toggle"
+              id="toggle-password"
+              aria-pressed="false"
+              aria-label="Afficher le mot de passe"
+            >
+              Afficher
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">Se connecter</button>
+      </form>
+
+      <div class="login-footer">
+        <a href="/">&larr; Retour au site public</a>
+      </div>
+    </div>
+  </main>
+  {% include "_ui_overlays.html" %}
+  <script src="/static/js/app.js?v=40" defer></script>
+</body>
+</html>

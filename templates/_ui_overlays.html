@@ -1,0 +1,44 @@
+{# Couche partagée (site public + admin) : notifications toast, progression d'upload photo/vidéo et modale de confirmation #}
+
+<!-- Région de notifications flottantes non intrusives (Top Layer via popover="manual") -->
+<div id="toast-region" class="toast-region" popover="manual" role="region" aria-label="Notifications"></div>
+<div id="anem-live-region" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+<!-- Modale de progression réelle d'upload (photos / vidéos) + confirmation d'enregistrement -->
+<dialog id="upload-progress-dialog" class="app-dialog upload-progress-dialog" aria-labelledby="upload-progress-title" aria-describedby="upload-progress-sub" data-state="uploading">
+  <div class="upload-progress-card">
+    <div class="upload-progress-visual" aria-hidden="true">
+      <progress class="loading-spinner upload-spinner" aria-label="Traitement en cours"></progress>
+      <span class="upload-state-badge upload-state-badge--success">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+      </span>
+      <span class="upload-state-badge upload-state-badge--error">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M7 7l10 10M17 7L7 17"/></svg>
+      </span>
+    </div>
+
+    <div class="upload-progress-head">
+      <h2 id="upload-progress-title">Envoi en cours…</h2>
+      <span class="upload-progress-pct" id="upload-progress-pct">0 %</span>
+    </div>
+
+    <progress id="upload-progress-bar" class="upload-progress-bar" max="100" value="0" aria-labelledby="upload-progress-title"></progress>
+
+    <p class="upload-progress-sub" id="upload-progress-sub">Préparation des fichiers…</p>
+  </div>
+</dialog>
+
+<!-- Modale de confirmation moderne (remplace window.confirm) -->
+<dialog id="anem-confirm-dialog" class="app-dialog confirm-dialog" aria-labelledby="anem-confirm-title" aria-describedby="anem-confirm-message">
+  <div class="confirm-dialog-card">
+    <div class="confirm-dialog-ico" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.3 3.8 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.8a2 2 0 0 0-3.4 0Z"/></svg>
+    </div>
+    <h2 id="anem-confirm-title">Confirmer cette action</h2>
+    <p id="anem-confirm-message" class="confirm-dialog-msg"></p>
+    <div class="confirm-dialog-actions">
+      <button type="button" class="btn btn-outline btn-sm" id="anem-confirm-cancel">Annuler</button>
+      <button type="button" class="btn btn-danger btn-sm" id="anem-confirm-ok">Confirmer</button>
+    </div>
+  </div>
+</dialog>

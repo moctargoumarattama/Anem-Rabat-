@@ -1,0 +1,104 @@
+{% extends "admin/base_admin.html" %}
+
+{% block admin_content %}
+<div class="admin-head">
+  <div>
+    <h1>Pièces Carte de Séjour</h1>
+    <p>Modifiez les pièces demandées par la préfecture pour les dossiers Privé et Public.</p>
+  </div>
+</div>
+
+<!-- Formulaire ajout repliable -->
+<section class="admin-card">
+  <details class="admin-details">
+    <summary class="btn btn-primary btn-sm">+ Ajouter une pièce</summary>
+    <div class="admin-details-body">
+      <form method="POST" action="/admin/checklist/create" class="admin-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-row-3">
+          <div class="field">
+            <label>Profil *</label>
+            <select name="profile">
+              <option value="prive" {% if active_profile == 'prive' %}selected{% endif %}>Étudiant Privé</option>
+              <option value="public" {% if active_profile == 'public' %}selected{% endif %}>Étudiant Public / Boursier</option>
+            </select>
+          </div>
+          <div class="field"><label>Intitulé de la pièce *</label><input type="text" name="title" required></div>
+          <div class="field"><label>Ordre</label><input type="number" name="sort_order" value="15"></div>
+        </div>
+        <div class="field"><label>Précisions utiles</label><input type="text" name="details"></div>
+        <div class="form-row-2">
+          <div class="field"><label>Note 1ère demande (optionnel)</label><input type="text" name="first_request_note"></div>
+          <div class="field"><label>Note Renouvellement (optionnel)</label><input type="text" name="renewal_note"></div>
+        </div>
+        <div class="inline-actions">
+          <label class="checkbox-inline"><input type="checkbox" name="is_fee" value="1"> <span>Frais de timbre</span></label>
+          <label class="checkbox-inline"><input type="checkbox" name="replaceable_by_cite" value="1"> <span>Remplacé si cité universitaire</span></label>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Ajouter</button>
+      </form>
+    </div>
+  </details>
+</section>
+
+<!-- Onglets Privé / Public + édition directe -->
+<section class="admin-card">
+  <div class="admin-card-head">
+    <div class="tab-bar tab-bar--surface" role="navigation" aria-label="Filtrer par profil">
+      <a href="/admin/checklist?profile=prive" class="tab-btn-surface {% if active_profile == 'prive' %}is-active{% endif %}">Étudiant Privé ({{ prive_count }})</a>
+      <a href="/admin/checklist?profile=public" class="tab-btn-surface {% if active_profile == 'public' %}is-active{% endif %}">Public / Boursier ({{ public_count }})</a>
+      <a href="/admin/checklist?profile=all" class="tab-btn-surface {% if active_profile == 'all' %}is-active{% endif %}">Tout ({{ prive_count + public_count }})</a>
+    </div>
+  </div>
+
+  <div class="admin-list">
+    {% for it in items %}
+    <div class="admin-list-item admin-list-item--stack">
+      <div class="admin-card-head" style="margin-bottom:0;">
+        <div>
+          <span class="chip">{{ 'Privé' if it.profile == 'prive' else 'Public' }}</span>
+          <span class="chip chip--xs">#{{ it.sort_order }}</span>
+          {% if it.replaceable_by_cite %}<span class="chip chip--soft">Hors cité</span>{% endif %}
+          <strong>{{ it.title }}</strong>
+          {% if it.details %}<p class="muted-small">{{ it.details }}</p>{% endif %}
+        </div>
+        <form method="POST" action="/admin/checklist/{{ it.id }}/delete" data-confirm="Supprimer cette pièce ?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-danger btn-xs">Suppr.</button>
+        </form>
+      </div>
+
+      <details class="admin-details">
+        <summary class="btn btn-outline btn-xs">Modifier cette pièce</summary>
+        <div class="admin-details-body">
+          <form method="POST" action="/admin/checklist/{{ it.id }}/update" class="admin-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="form-row-3">
+              <div class="field">
+                <label>Profil *</label>
+                <select name="profile">
+                  <option value="prive" {% if it.profile == 'prive' %}selected{% endif %}>Étudiant Privé</option>
+                  <option value="public" {% if it.profile == 'public' %}selected{% endif %}>Public / Boursier</option>
+                </select>
+              </div>
+              <div class="field"><label>Intitulé *</label><input type="text" name="title" value="{{ it.title }}" required></div>
+              <div class="field"><label>Ordre</label><input type="number" name="sort_order" value="{{ it.sort_order }}"></div>
+            </div>
+            <div class="field"><label>Précisions</label><input type="text" name="details" value="{{ it.details }}"></div>
+            <div class="form-row-2">
+              <div class="field"><label>Note 1ère demande</label><input type="text" name="first_request_note" value="{{ it.first_request_note }}"></div>
+              <div class="field"><label>Note Renouvellement</label><input type="text" name="renewal_note" value="{{ it.renewal_note }}"></div>
+            </div>
+            <div class="inline-actions">
+              <label class="checkbox-inline"><input type="checkbox" name="is_fee" value="1" {% if it.is_fee %}checked{% endif %}> <span>Frais de timbre</span></label>
+              <label class="checkbox-inline"><input type="checkbox" name="replaceable_by_cite" value="1" {% if it.replaceable_by_cite %}checked{% endif %}> <span>Remplacé si cité universitaire</span></label>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+          </form>
+        </div>
+      </details>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

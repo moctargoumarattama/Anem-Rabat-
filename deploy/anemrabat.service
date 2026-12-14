@@ -1,0 +1,20 @@
+[Unit]
+Description=ANEM Rabat — Application Web FastAPI (Uvicorn)
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/anemrabat
+EnvironmentFile=/var/www/anemrabat/.env
+ExecStart=/var/www/anemrabat/.venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips='127.0.0.1'
+Restart=always
+RestartSec=3
+
+# Durcissement léger compatible Linux/ARM
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

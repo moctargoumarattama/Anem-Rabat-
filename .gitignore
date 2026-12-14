@@ -1,0 +1,27 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.env
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# Médias uploadés dynamiquement par les utilisateurs / tests locaux
+static/uploads/housing/*
+static/uploads/events/*
+static/uploads/services/*
+static/uploads/videos/*
+!static/uploads/.gitkeep
+!static/uploads/videos/aes.mp4
+!static/uploads/videos/aes.poster.webp
+!static/uploads/videos/atelier.mp4
+!static/uploads/videos/atelier.poster.webp
+!static/uploads/videos/fada.mp4
+!static/uploads/videos/fada.poster.webp
+!static/uploads/videos/gateau.mp4
+!static/uploads/videos/gateau.poster.webp
+
+.DS_Store
+Thumbs.db

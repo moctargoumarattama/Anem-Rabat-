@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ico %}
+
+{% block content %}
+<section class="page-hero page-hero--compact">
+  <div class="container">
+    <span class="badge-pill">Souvenirs &amp; Vie associative</span>
+    <h1>Galerie Photos &amp; Vidéos</h1>
+    <p class="page-lead">
+      Revivez les moments forts de l'ANEM Rabat. Touchez une photo ou une vidéo pour l'agrandir en plein écran.
+    </p>
+
+    <div class="gallery-filters">
+      <div class="year-pills" role="navigation" aria-label="Filtrer par année">
+        <a href="/galerie{% if selected_type != 'all' %}?media_type={{ selected_type }}{% endif %}" class="year-pill {% if selected_year is none %}is-active{% endif %}">Toutes</a>
+        {% for y in all_years %}
+        <a href="/galerie?year={{ y }}{% if selected_type != 'all' %}&media_type={{ selected_type }}{% endif %}" class="year-pill {% if selected_year == y %}is-active{% endif %}">{{ y }}</a>
+        {% endfor %}
+      </div>
+
+      <div class="year-pills" role="navigation" aria-label="Filtrer par type">
+        <a href="/galerie{% if selected_year is not none or selected_album is not none %}?{% if selected_year is not none %}year={{ selected_year }}{% endif %}{% if selected_year is not none and selected_album is not none %}&{% endif %}{% if selected_album is not none %}album_id={{ selected_album }}{% endif %}{% endif %}" class="year-pill {% if selected_type == 'all' %}is-active{% endif %}">Tout ({{ media_counts.total }})</a>
+        <a href="/galerie?{% if selected_year is not none %}year={{ selected_year }}&{% endif %}{% if selected_album is not none %}album_id={{ selected_album }}&{% endif %}media_type=image" class="year-pill {% if selected_type == 'image' %}is-active{% endif %}">Photos ({{ media_counts.photos }})</a>
+        <a href="/galerie?{% if selected_year is not none %}year={{ selected_year }}&{% endif %}{% if selected_album is not none %}album_id={{ selected_album }}&{% endif %}media_type=video" class="year-pill {% if selected_type == 'video' %}is-active{% endif %}">Vidéos ({{ media_counts.videos }})</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section--tight">
+  <div class="container">
+    <!-- Barre d'album compacte + compteur -->
+    <div class="gallery-toolbar">
+      <div class="gallery-summary">
+        <strong>{{ pagination.total }} souvenir{% if pagination.total > 1 %}s{% endif %}</strong>
+        <span>• {{ media_counts.photos }} photo{% if media_counts.photos > 1 %}s{% endif %}, {{ media_counts.videos }} vidéo{% if media_counts.videos > 1 %}s{% endif %}</span>
+      </div>
+
+      <form method="GET" action="/galerie" class="filter-form gallery-album-form">
+        {% if selected_year is not none %}
+        <input type="hidden" name="year" value="{{ selected_year }}">
+        {% endif %}
+        {% if selected_type != 'all' %}
+        <input type="hidden" name="media_type" value="{{ selected_type }}">
+        {% endif %}
+        <label for="gallery-album-select" class="visually-hidden">Filtrer par album</label>
+        <select id="gallery-album-select" name="album_id" class="gallery-album-select">
+          <option value="">Tous les albums</option>
+          {% for alb in albums %}
+          <option value="{{ alb.id }}" {% if selected_album == alb.id %}selected{% endif %}>
+            {{ alb.title }} ({{ alb.year }}) — {{ alb.media_count }}
+          </option>
+          {% endfor %}
+        </select>
+        {% if has_filters %}
+        <a href="/galerie" class="btn btn-outline btn-xs">Effacer</a>
+        {% endif %}
+      </form>
+    </div>
+
+    {% if media_items %}
+    <div class="gallery-grid">
+      {% for m in media_items %}
+        {% set display_title = m.caption or m.album_title %}
+        {% if m.media_type == 'image' %}
+        <figure class="media-card">
+          <button
+            type="button"
+            class="media-thumb-btn"
+            data-lightbox-src="{{ m.file_path }}"
+            data-lightbox-type="image"
+            data-lightbox-caption="{{ display_title }} ({{ m.album_year }})"
+            data-lightbox-group="gallery"
+            aria-label="Agrandir : {{ display_title }}"
+          >
+            <img
+              src="{{ m.file_path }}"
+              alt="{{ display_title }}"
+              width="{{ m.width or 800 }}"
+              height="{{ m.height or 600 }}"
+              {% if loop.index <= 2 %}loading="eager" fetchpriority="high"{% elif loop.index <= 8 %}loading="eager"{% else %}loading="lazy"{% endif %}
+              decoding="async"
+            >
+            <span class="media-year-badge">{{ m.album_year }}</span>
+            <span class="expand-pill">{{ ico.expand() }} <span class="expand-pill-text">Agrandir</span></span>
+          </button>
+          <figcaption class="media-caption">
+            <button
+              type="button"
+              class="media-caption-body media-caption-trigger"
+              data-lightbox-src="{{ m.file_path }}"
+              data-lightbox-type="image"
+              data-lightbox-caption="{{ display_title }} ({{ m.album_year }})"
+              data-lightbox-group="gallery"
+            >
+              <strong class="media-caption-title" title="{{ display_title }}">{{ display_title }}</strong>
+              <span class="media-caption-album">{{ m.album_title }}</span>
+            </button>
+            <div class="media-caption-actions">
+              <button
+                type="button"
+                class="media-icon-btn"
+                data-share-media="{{ display_title }} ({{ m.album_year }})"
+                title="Partager sur WhatsApp"
+                aria-label="Partager {{ display_title }} sur WhatsApp"
+              >
+                {{ ico.share() }}
+              </button>
+              <a
+                href="{{ m.file_path }}"
+                download
+                class="media-icon-btn"
+                title="Télécharger la photo"
+                aria-label="Télécharger {{ display_title }}"
+              >
+                {{ ico.download() }}
+              </a>
+            </div>
+          </figcaption>
+        </figure>
+        {% else %}
+        <figure class="media-card media-card--video">
+          <button
+            type="button"
+            class="media-thumb-btn media-video-poster {% if m.poster_path %}has-poster{% endif %}"
+            data-lightbox-src="{{ m.file_path }}"
+            data-lightbox-type="video"
+            data-lightbox-poster="{{ m.poster_path or '' }}"
+            data-lightbox-caption="{{ display_title }} ({{ m.album_year }})"
+            data-lightbox-group="gallery"
+            aria-label="Lire la vidéo en grand : {{ display_title }}"
+          >
+            {% if m.poster_path %}
+            <img
+              src="{{ m.poster_path }}"
+              alt="Aperçu vidéo : {{ display_title }}"
+              width="{{ m.width or 800 }}"
+              height="{{ m.height or 600 }}"
+              {% if loop.index <= 2 %}loading="eager" fetchpriority="high"{% elif loop.index <= 8 %}loading="eager"{% else %}loading="lazy"{% endif %}
+              decoding="async"
+              class="video-poster-img"
+            >
+            <span class="video-poster-scrim" aria-hidden="true"></span>
+            {% endif %}
+            <span class="media-year-badge media-year-badge--video">{{ ico.video() }} Vidéo • {{ m.album_year }}</span>
+            <span class="video-play-circle" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>
+            </span>
+            {% if m.duration_label %}
+            <span class="video-duration-pill">{{ m.duration_label }}</span>
+            {% elif not m.poster_path %}
+            <span class="video-poster-hint">Lire en plein écran</span>
+            {% endif %}
+          </button>
+          <figcaption class="media-caption">
+            <button
+              type="button"
+              class="media-caption-body media-caption-trigger"
+              data-lightbox-src="{{ m.file_path }}"
+              data-lightbox-type="video"
+              data-lightbox-poster="{{ m.poster_path or '' }}"
+              data-lightbox-caption="{{ display_title }} ({{ m.album_year }})"
+              data-lightbox-group="gallery"
+            >
+              <strong class="media-caption-title" title="{{ display_title }}">{{ display_title }}</strong>
+              <span class="media-caption-album">{{ m.album_title }}</span>
+            </button>
+            <div class="media-caption-actions">
+              <button
+                type="button"
+                class="media-icon-btn"
+                data-share-media="Vidéo : {{ display_title }} ({{ m.album_year }})"
+                title="Partager sur WhatsApp"
+                aria-label="Partager la vidéo {{ display_title }} sur WhatsApp"
+              >
+                {{ ico.share() }}
+              </button>
+              <a
+                href="{{ m.file_path }}"
+                download
+                class="media-icon-btn"
+                title="Télécharger la vidéo MP4"
+                aria-label="Télécharger la vidéo {{ display_title }}"
+              >
+                {{ ico.download() }}
+              </a>
+            </div>
+          </figcaption>
+        </figure>
+        {% endif %}
+      {% endfor %}
+    </div>
+
+    {% include "_pagination.html" %}
+    {% else %}
+    <div class="empty-box">
+      <p>Aucun souvenir ne correspond à ces filtres pour le moment.</p>
+      <a href="/galerie" class="btn btn-outline btn-sm">Afficher toute la galerie</a>
+    </div>
+    {% endif %}
+
+    {% if settings.social_drive_album %}
+    <div class="callout-strip">
+      <div>
+        <strong>Besoin des albums complets ?</strong>
+        <p>Retrouvez toutes les photos en haute qualité sur l'album partagé Google Drive.</p>
+      </div>
+      <a href="{{ settings.social_drive_album }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">
+        Ouvrir Google Drive
+      </a>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

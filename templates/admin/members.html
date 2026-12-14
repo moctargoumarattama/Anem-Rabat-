@@ -1,0 +1,134 @@
+{% extends "admin/base_admin.html" %}
+
+{% block admin_content %}
+<div class="admin-head">
+  <div>
+    <h1>Membres recensés ({{ member_stats.total }})</h1>
+    <p>Annuaire des étudiants inscrits aux événements ou ajoutés manuellement par le bureau.</p>
+  </div>
+  <a href="/admin/members/export.csv" class="btn btn-primary btn-sm" download>Exporter en CSV (Excel)</a>
+</div>
+
+<!-- Ajout manuel d'un étudiant (repliable) -->
+<section class="admin-card">
+  <details class="admin-details">
+    <summary class="btn btn-primary btn-sm">+ Ajouter un étudiant manuellement</summary>
+    <div class="admin-details-body">
+      <form method="POST" action="/admin/members/create" class="admin-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-row-2">
+          <div class="field"><label for="m-name">Nom complet *</label><input type="text" id="m-name" name="full_name" required placeholder="Ex : Ibrahim Seydou"></div>
+          <div class="field"><label for="m-wa">Numéro WhatsApp *</label><input type="tel" id="m-wa" name="whatsapp" required placeholder="+212 6XX XXX XXX"></div>
+        </div>
+        <div class="form-row-2">
+          <div class="field"><label for="m-school">École / Faculté *</label><input type="text" id="m-school" name="school" required placeholder="FSR, ENSIAS, Sup MTI..."></div>
+          <div class="field"><label for="m-field">Filière *</label><input type="text" id="m-field" name="field_of_study" required placeholder="Informatique, Médecine..."></div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Enregistrer le membre</button>
+      </form>
+    </div>
+  </details>
+</section>
+
+<section class="admin-card">
+  <search>
+    <form method="GET" action="/admin/members" class="search-row" data-live-search="1">
+      <label for="member-q" class="visually-hidden">Rechercher un étudiant</label>
+      <input type="search" id="member-q" name="q" value="{{ search_query }}" placeholder="Tapez un nom, une école, une filière ou un numéro…" autocomplete="off">
+      <button type="submit" class="btn btn-primary btn-sm">Rechercher</button>
+      {% if search_query %}<a href="/admin/members" class="btn btn-outline btn-sm">Effacer</a>{% endif %}
+    </form>
+  </search>
+
+  {% if members %}
+  <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="members-caption">
+    <table class="data-table">
+      <caption id="members-caption">Étudiants recensés (page {{ pagination.page }} / {{ pagination.total_pages }})</caption>
+      <thead>
+        <tr>
+          <th>Nom complet</th>
+          <th>École / Faculté</th>
+          <th>Filière</th>
+          <th>WhatsApp</th>
+          <th>Participations</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in members %}
+        <tr>
+          <th>{{ m.full_name }}</th>
+          <td data-label="École">{{ m.school }}</td>
+          <td data-label="Filière">{{ m.field_of_study }}</td>
+          <td data-label="WhatsApp">
+            <a href="{{ wa_url(m.whatsapp) }}" target="_blank" rel="noopener noreferrer" class="inline-link">{{ m.whatsapp_display }}</a>
+          </td>
+          <td data-label="Participations">{{ m.events_count }}</td>
+          <td data-label="Action">
+            <div class="inline-actions">
+              <button
+                type="button"
+                class="btn btn-outline btn-xs"
+                data-edit-member="{{ m.id }}"
+                data-member-name="{{ m.full_name }}"
+                data-member-school="{{ m.school }}"
+                data-member-field="{{ m.field_of_study }}"
+                data-member-wa="{{ m.whatsapp_display }}"
+              >Modifier</button>
+              <form method="POST" action="/admin/members/{{ m.id }}/delete" class="inline-form" data-confirm="Supprimer cette fiche membre ?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn btn-danger btn-xs">Supprimer</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% include "_pagination.html" %}
+  {% else %}
+  <p class="muted-small">Aucun membre trouvé.</p>
+  {% endif %}
+</section>
+
+<!-- Modale d'édition rapide d'un membre -->
+<dialog id="edit-member-modal" class="app-dialog app-dialog--sm" closedby="any" aria-labelledby="edit-member-title">
+  <div class="dialog-ribbon" aria-hidden="true">
+    <span class="ribbon-orange"></span>
+    <span class="ribbon-white"></span>
+    <span class="ribbon-green"></span>
+  </div>
+  <div class="dialog-header">
+    <div>
+      <h2 id="edit-member-title" class="dialog-title">Modifier le membre</h2>
+    </div>
+    <form method="dialog">
+      <button type="submit" class="dialog-close" aria-label="Fermer">&times;</button>
+    </form>
+  </div>
+  <div class="dialog-body">
+    <form id="edit-member-form" method="POST" action="/admin/members/0/update" class="admin-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field">
+        <label for="em-name">Nom complet *</label>
+        <input type="text" id="em-name" name="full_name" required>
+      </div>
+      <div class="field">
+        <label for="em-school">École / Faculté *</label>
+        <input type="text" id="em-school" name="school" required>
+      </div>
+      <div class="field">
+        <label for="em-field">Filière *</label>
+        <input type="text" id="em-field" name="field_of_study" required>
+      </div>
+      <div class="field">
+        <label for="em-wa">Numéro WhatsApp *</label>
+        <input type="tel" id="em-wa" name="whatsapp" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Enregistrer</button>
+    </form>
+  </div>
+</dialog>
+{% endblock %}

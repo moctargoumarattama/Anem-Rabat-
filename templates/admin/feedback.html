@@ -1,0 +1,99 @@
+{% extends "admin/base_admin.html" %}
+
+{% block admin_content %}
+<div class="admin-head">
+  <div>
+    <h1>Boîte à idées &amp; Signalements</h1>
+    <p>Suggestions de la page Contact et signalements d'annonces (Logement, Colis, Services) avec modération en 1 clic.</p>
+  </div>
+</div>
+
+<section class="admin-card">
+  <div class="admin-card-head">
+    <div class="tab-bar tab-bar--surface" role="navigation" aria-label="Filtrer les messages">
+      <a href="/admin/feedback" class="tab-btn-surface {% if only_filter == 'all' %}is-active{% endif %}">Tous</a>
+      <a href="/admin/feedback?only=reports" class="tab-btn-surface {% if only_filter == 'reports' %}is-active{% endif %}">Signalements ({{ counts.unread_reports }} non lus)</a>
+      <a href="/admin/feedback?only=unread" class="tab-btn-surface {% if only_filter == 'unread' %}is-active{% endif %}">Non lus ({{ counts.unread_feedback }})</a>
+    </div>
+  </div>
+
+  {% if messages %}
+  <div class="admin-list">
+    {% for m in messages %}
+    <article class="admin-list-item admin-list-item--stack {% if not m.is_read %}is-unread{% endif %}">
+      <div>
+        <div class="event-badges">
+          <span class="chip {% if m.category == 'signalement' %}chip--warn{% endif %}">
+            {{ 'Signalement' if m.category == 'signalement' else 'Idée' }}
+          </span>
+          {% if m.target_info %}
+          <span class="chip">{{ m.target_info.module_label }}</span>
+          {% if not m.target_info.exists %}
+            <span class="chip">Annonce supprimée</span>
+          {% elif m.target_info.status == 'rejected' %}
+            <span class="chip chip--danger">Annonce masquée</span>
+          {% else %}
+            <span class="chip chip--ok">Annonce en ligne</span>
+          {% endif %}
+          {% endif %}
+          {% if not m.is_read %}<span class="chip chip--new">Non lu</span>{% else %}<span class="chip">Lu</span>{% endif %}
+          <span class="muted-small">{{ m.created_at }}</span>
+        </div>
+        <p style="margin:.55rem 0;white-space:pre-line;">{{ m.message }}</p>
+        <p class="muted-small">
+          <strong>Auteur :</strong> {{ m.author_name or 'Anonyme' }}
+          {% if m.contact %}
+            • <strong>Contact :</strong>
+            {% if m.contact_href %}
+              <a
+                href="{{ m.contact_href }}"
+                {% if m.contact_kind == 'whatsapp' %}target="_blank" rel="noopener noreferrer"{% endif %}
+                class="inline-link"
+              >{{ m.contact }}</a>
+            {% else %}
+              {{ m.contact }}
+            {% endif %}
+          {% endif %}
+          {% if m.target_info and m.target_info.exists %}
+            • <a href="{{ m.target_info.admin_url }}" class="inline-link">Ouvrir dans {{ m.target_info.module_label }}</a>
+          {% endif %}
+        </p>
+      </div>
+
+      <div class="inline-actions">
+        {% if m.target_info and m.target_info.exists %}
+          {% if m.target_info.status != 'rejected' %}
+          <form method="POST" action="/admin/feedback/{{ m.id }}/moderate-target">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="action" value="hide">
+            <button type="submit" class="btn btn-primary btn-sm">Masquer l'annonce</button>
+          </form>
+          {% endif %}
+          <form method="POST" action="/admin/feedback/{{ m.id }}/moderate-target" data-confirm="Supprimer définitivement l'annonce signalée ?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="action" value="delete">
+            <button type="submit" class="btn btn-danger btn-sm">Supprimer l'annonce</button>
+          </form>
+        {% endif %}
+
+        <form method="POST" action="/admin/feedback/{{ m.id }}/toggle-read">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-outline btn-sm">
+            {{ 'Marquer non lu' if m.is_read else 'Marquer comme lu' }}
+          </button>
+        </form>
+        <form method="POST" action="/admin/feedback/{{ m.id }}/delete" data-confirm="Supprimer ce message ?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-outline btn-sm">Supprimer le message</button>
+        </form>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+
+  {% include "_pagination.html" %}
+  {% else %}
+  <p class="muted-small">Aucun message dans cette vue.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ico %}
+
+{% block content %}
+<section class="page-hero page-hero--compact">
+  <div class="container">
+    <span class="badge-pill">Installation à Rabat</span>
+    <h1>Guide du nouvel arrivant</h1>
+    <p class="page-lead">
+      Les numéros d'urgence et l'essentiel pour vos premiers jours : carte SIM, banque, tramway et quartiers étudiants.
+    </p>
+  </div>
+</section>
+
+<!-- Bandeau compact TOUJOURS VISIBLE : Urgences (19, 15, 177) + Ambassade du Niger -->
+<section class="section section--tight" aria-labelledby="urgences-heading">
+  <div class="container">
+    <h2 id="urgences-heading" class="visually-hidden">Numéros d'urgence et Ambassade du Niger</h2>
+
+    <div class="urgent-strip">
+      <div class="urgent-numbers">
+        <a class="urgent-pill" href="tel:19"><strong>19</strong><span>Police</span></a>
+        <a class="urgent-pill" href="tel:15"><strong>15</strong><span>Pompiers / Ambulance</span></a>
+        <a class="urgent-pill" href="tel:177"><strong>177</strong><span>Gendarmerie</span></a>
+        <a class="urgent-pill urgent-pill--soft" href="tel:+212537686464"><strong>05 37 68 64 64</strong><span>Antipoison</span></a>
+      </div>
+
+      <div class="embassy-compact">
+        <div>
+          <strong>Ambassade de la République du Niger au Maroc</strong>
+          <p class="muted-small">
+            {{ settings.ambassade_adresse or 'Rue 17, Sidi Larbi Essayeh, Villa n° 19, Souissi, Rabat' }} • {{ settings.ambassade_horaires or 'Lun–Ven : 09h00–15h30' }}
+            {% if settings.ambassade_tel %} • <a href="tel:{{ settings.ambassade_tel | replace(' ', '') }}" class="inline-link">{{ settings.ambassade_tel }}</a>{% endif %}
+          </p>
+        </div>
+        <div class="inline-actions">
+          {% if settings.ambassade_tel %}
+          <button type="button" class="btn btn-outline btn-sm" data-copy="{{ settings.ambassade_tel }}">
+            {{ ico.copy() }} <span>Copier tél.</span>
+          </button>
+          {% endif %}
+          <a href="{{ settings.ambassade_maps_url or 'https://www.google.com/maps/search/?api=1&query=Ambassade+du+Niger+Sidi+Larbi+Essayeh+Rabat' }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">
+            {{ ico.map_pin() }} Localisation
+          </a>
+        </div>
+      </div>
+
+      <!-- Lieux clés de Rabat en 1 clic -->
+      <div class="places-strip" aria-label="Lieux clés à Rabat">
+        <span class="places-label">Lieux clés :</span>
+        <a href="{{ settings.ambassade_maps_url or 'https://www.google.com/maps/search/?api=1&query=Ambassade+du+Niger+Sidi+Larbi+Essayeh+Rabat' }}" target="_blank" rel="noopener noreferrer" class="place-chip">{{ ico.map_pin() }} Ambassade du Niger</a>
+        <a href="https://www.google.com/maps/search/?api=1&query=AMCI+Rabat+Maroc" target="_blank" rel="noopener noreferrer" class="place-chip">{{ ico.map_pin() }} AMCI</a>
+        <a href="https://www.google.com/maps/search/?api=1&query=Cite+Universitaire+Internationale+Rabat" target="_blank" rel="noopener noreferrer" class="place-chip">{{ ico.map_pin() }} Cité Internationale</a>
+        <a href="https://www.google.com/maps/search/?api=1&query=Prefecture+de+Police+Rabat" target="_blank" rel="noopener noreferrer" class="place-chip">{{ ico.map_pin() }} Préfecture de Police</a>
+        <a href="https://www.google.com/maps/search/?api=1&query=Gare+Rabat+Agdal" target="_blank" rel="noopener noreferrer" class="place-chip">{{ ico.map_pin() }} Gare Rabat-Agdal</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Onglets thématiques pour le reste (SIM & Banque, Transports, Quartiers) -->
+<section class="section section--tinted section--tight">
+  <div class="container">
+    <div class="tab-bar tab-bar--surface" role="tablist" aria-label="Rubriques du guide">
+      <button type="button" role="tab" class="tab-btn-surface is-active" id="guide-tab-sim" aria-selected="true" aria-controls="guide-panel-sim">
+        Carte SIM &amp; Banque
+      </button>
+      <button type="button" role="tab" class="tab-btn-surface" id="guide-tab-transports" aria-selected="false" aria-controls="guide-panel-transports">
+        Tramway &amp; Transports
+      </button>
+      <button type="button" role="tab" class="tab-btn-surface" id="guide-tab-quartiers" aria-selected="false" aria-controls="guide-panel-quartiers">
+        Quartiers étudiants
+      </button>
+    </div>
+
+    <!-- Panneau 1 : SIM & Banque -->
+    <div id="guide-panel-sim" role="tabpanel" aria-labelledby="guide-tab-sim" class="tab-panel">
+      <div class="card-grid card-grid--2">
+        <article class="guide-card">
+          <span class="feature-tag">Carte SIM</span>
+          <h2>Acheter une carte SIM marocaine</h2>
+          <p><strong>Maroc Telecom</strong>, <strong>Orange</strong> et <strong>Inwi</strong> (à l'aéroport ou en agence).</p>
+          <ul class="clean-list">
+            <li><strong>Pièce requise :</strong> passeport original pour l'enregistrement de la ligne.</li>
+            <li><strong>Forfaits internet :</strong> recharges à partir de 10 à 50 DH selon votre besoin.</li>
+            <li><strong>Conseil :</strong> privilégiez une agence officielle afin de conserver le numéro à votre nom.</li>
+          </ul>
+        </article>
+
+        <article class="guide-card">
+          <span class="feature-tag">Banque</span>
+          <h2>Ouvrir un compte bancaire étudiant</h2>
+          <p>Comptes étudiants gratuits ou à petits frais : <strong>CIH (Code 30)</strong>, <strong>Attijariwafa Bank</strong>, <strong>Bank of Africa</strong>, <strong>Al Barid Bank</strong>.</p>
+          <ul class="clean-list">
+            <li><strong>Pièces habituelles :</strong> passeport, attestation d'inscription/scolarité, justificatif de domicile (bail ou cité universitaire) et carte de séjour/récépissé dès réception.</li>
+            <li><strong>Boursiers AMCI :</strong> suivez les indications de l'agence partenaire AMCI avant d'ouvrir un second compte.</li>
+            <li><strong>Étudiants en privé :</strong> gardez vos reçus de virements bancaires comme justificatif pour la carte de séjour.</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+
+    <!-- Panneau 2 : Transports -->
+    <div id="guide-panel-transports" role="tabpanel" aria-labelledby="guide-tab-transports" class="tab-panel" hidden>
+      <div class="card-grid card-grid--3">
+        <article class="guide-card">
+          <span class="feature-tag">Tramway</span>
+          <h3>Lignes T1 &amp; T2 (Rabat–Salé)</h3>
+          <ul class="clean-list">
+            <li><strong>Ticket simple :</strong> 6 DH en station (à valider à bord).</li>
+            <li><strong>Carte étudiant Irtiyah :</strong> abonnement mensuel préférentiel (~150 DH/mois) à faire en agence avec attestation de scolarité, photo et passeport/carte de séjour.</li>
+            <li><strong>Axes clés :</strong> Madinat Al Irfane, Agdal, Rabat-Ville, Hassan, Salé Tabriquet.</li>
+          </ul>
+        </article>
+
+        <article class="guide-card">
+          <span class="feature-tag">Bus &amp; Taxis</span>
+          <h3>Bus ALSA &amp; Petits taxis</h3>
+          <ul class="clean-list">
+            <li><strong>Bus ALSA :</strong> 5 DH le trajet (Témara, Takaddoum, Kamra, Salé…) avec abonnement étudiant disponible.</li>
+            <li><strong>Petits taxis bleus (Rabat) :</strong> demandez toujours le <strong>compteur</strong> (~7 DH minimum le jour). Taxis jaunes à Salé.</li>
+          </ul>
+        </article>
+
+        <article class="guide-card">
+          <span class="feature-tag">Train</span>
+          <h3>Trains ONCF (inter-villes)</h3>
+          <ul class="clean-list">
+            <li><strong>Gares :</strong> Rabat-Agdal (Al Boraq &amp; TNR) et Rabat-Ville (centre).</li>
+            <li><strong>Carte Jeune / Étudiant :</strong> réductions sur Casablanca, Kénitra, Fès, Marrakech et Tanger.</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+
+    <!-- Panneau 3 : Quartiers -->
+    <div id="guide-panel-quartiers" role="tabpanel" aria-labelledby="guide-tab-quartiers" class="tab-panel" hidden>
+      <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="quartiers-caption">
+        <table class="data-table">
+          <caption id="quartiers-caption">Quartiers étudiants (loyer moyen en colocation)</caption>
+          <thead>
+            <tr>
+              <th>Quartier</th>
+              <th>Écoles proches &amp; cadre</th>
+              <th>Transports</th>
+              <th>Budget coloc</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th>Agdal</th>
+              <td data-label="Cadre">FSR, FSJES Agdal, écoles privées, commerces et bibliothèques.</td>
+              <td data-label="Transports">Tram T1, gare Rabat-Agdal</td>
+              <td data-label="Budget">1 200 – 1 800 DH</td>
+            </tr>
+            <tr>
+              <th>Madinat Al Irfane</th>
+              <td data-label="Cadre">ENSIAS, EMI, INPT, Médecine (FMP), INSEA, Cité Internationale.</td>
+              <td data-label="Transports">Terminus Tram T1</td>
+              <td data-label="Budget">1 300 – 1 900 DH</td>
+            </tr>
+            <tr>
+              <th>Hassan / Centre</th>
+              <td data-label="Cadre">Centre-ville, administrations, accès rapide T1 &amp; T2.</td>
+              <td data-label="Transports">Tram T1 &amp; T2, Rabat-Ville</td>
+              <td data-label="Budget">1 000 – 1 600 DH</td>
+            </tr>
+            <tr>
+              <th>Océan / Akkari</th>
+              <td data-label="Cadre">Abordable, proche du centre et de la mer.</td>
+              <td data-label="Transports">Bus ALSA, Tram à 10–15 min</td>
+              <td data-label="Budget">900 – 1 350 DH</td>
+            </tr>
+            <tr>
+              <th>Takaddoum / Kamra</th>
+              <td data-label="Cadre">Petits budgets, bus directs vers les facultés.</td>
+              <td data-label="Transports">Bus ALSA, grands taxis</td>
+              <td data-label="Budget">800 – 1 200 DH</td>
+            </tr>
+            <tr>
+              <th>Salé (Tabriquet, Bettana)</th>
+              <td data-label="Cadre">Grands appartements, loyers moins chers, beaucoup d'étudiants.</td>
+              <td data-label="Transports">Tram T1 &amp; T2 direct Rabat</td>
+              <td data-label="Budget">800 – 1 250 DH</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout-strip">
+        <div>
+          <strong>Vous cherchez un logement à Rabat ?</strong>
+          <p>Consultez les colocations et chambres publiées par les étudiants.</p>
+        </div>
+        <div class="card-actions" style="margin-top:0;">
+          <a href="/logement" class="btn btn-primary btn-sm">Voir les logements</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

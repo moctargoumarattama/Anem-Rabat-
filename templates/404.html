@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section">
+  <div class="container empty-box empty-box--large">
+    <span class="badge-pill">Erreur {{ error_code or 404 }}</span>
+    <h1>{{ error_title or "Page introuvable" }}</h1>
+    <p>{{ error_detail or "La page demandée n'existe pas ou a été déplacée." }}</p>
+    <div class="hero-actions" style="justify-content:center;">
+      <a href="/" class="btn btn-primary">Retour à l'accueil</a>
+      <a href="/carte-sejour" class="btn btn-outline">Pièces Carte de séjour</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

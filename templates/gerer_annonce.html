@@ -1,0 +1,350 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ico %}
+
+{% block content %}
+<section class="page-hero page-hero--compact">
+  <div class="container">
+    <span class="badge-pill">Lien privé</span>
+    <h1>Gérer mon annonce</h1>
+    <p class="page-lead">
+      Modifiez vos informations ou photos, ou retirez votre annonce dès qu'elle n'est plus disponible.
+    </p>
+  </div>
+</section>
+
+<section class="section section--tight">
+  <div class="container">
+    <div
+      class="manage-ad-card manage-ad-card--wide"
+      {% if ad %}
+      data-manage-sync
+      data-ad-module="{{ ad.module }}"
+      data-ad-id="{{ ad.id }}"
+      data-ad-title="{{ ad.title }}"
+      {% endif %}
+    >
+      {% if ad %}
+        <div class="manage-section-head">
+          <div>
+            <div class="event-badges">
+              <span class="chip chip--ok">{{ ad.module_label }}</span>
+              {% if ad.status == 'approved' %}
+                <span class="chip">En ligne</span>
+              {% elif ad.status == 'rejected' %}
+                <span class="chip chip--danger">Masquée</span>
+              {% else %}
+                <span class="chip chip--warn">En attente</span>
+              {% endif %}
+            </div>
+            <h2>{{ ad.title }}</h2>
+            <p class="meta-line" style="margin-bottom:0;">{{ ad.subtitle }}</p>
+          </div>
+          <a href="{{ ad.back_url }}" class="btn btn-outline btn-sm">Retour aux annonces</a>
+        </div>
+
+        <!-- Formulaire de modification directe (sécurisé par le lien privé) -->
+        <form
+          method="POST"
+          action="/annonce/{{ ad.module }}/{{ ad.id }}/modifier"
+          {% if ad.module in ('logement', 'services') %}enctype="multipart/form-data"{% endif %}
+          class="modal-form"
+          aria-labelledby="manage-edit-heading"
+        >
+          <input type="hidden" name="token" value="{{ token }}">
+
+          <div class="form-step-group">
+            <div class="form-step-head">
+              <span class="form-step-num">1</span>
+              <strong id="manage-edit-heading">Modifier les informations</strong>
+            </div>
+
+            {% if ad.module == 'logement' %}
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="mg-h-title">Titre de l'annonce <span aria-hidden="true">*</span></label>
+                  <input type="text" id="mg-h-title" name="title" value="{{ ad.title }}" required minlength="4" maxlength="120">
+                </div>
+                <div class="field">
+                  <label for="mg-h-district">Quartier <span aria-hidden="true">*</span></label>
+                  <input type="text" id="mg-h-district" name="district" value="{{ ad.district }}" required minlength="2" maxlength="60">
+                </div>
+              </div>
+
+              <div class="form-row-3">
+                <div class="field">
+                  <label for="mg-h-price">Loyer (DH/mois) <span aria-hidden="true">*</span></label>
+                  <input type="number" id="mg-h-price" name="price_dh" value="{{ ad.price_dh }}" required min="200" max="20000" step="50" inputmode="numeric">
+                </div>
+                <div class="field">
+                  <label for="mg-h-type">Type <span aria-hidden="true">*</span></label>
+                  <select id="mg-h-type" name="housing_type" required>
+                    {% for t in ['Colocation', 'Chambre', 'Studio', 'Appartement'] %}
+                    <option value="{{ t }}" {% if ad.housing_type == t %}selected{% endif %}>{{ t }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="mg-h-cible">Pour qui ?</label>
+                  <select id="mg-h-cible" name="public_cible">
+                    {% for c in ['Mixte', 'Filles', 'Garçons'] %}
+                    <option value="{{ c }}" {% if ad.public_cible == c %}selected{% endif %}>{{ c }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+              </div>
+
+              <div class="inline-checks">
+                <label class="checkbox-inline"><input type="checkbox" name="bail_legalisable" value="1" {% if ad.bail_legalisable %}checked{% endif %}> <span>Bail légalisable</span></label>
+                <label class="checkbox-inline"><input type="checkbox" name="charges_incluses" value="1" {% if ad.charges_incluses %}checked{% endif %}> <span>Charges incluses</span></label>
+              </div>
+
+              <div class="field">
+                <label for="mg-h-desc">Description <span aria-hidden="true">*</span></label>
+                <textarea id="mg-h-desc" name="description" rows="3" required minlength="10" maxlength="800">{{ ad.description }}</textarea>
+              </div>
+
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="mg-h-name">Votre nom / prénom <span aria-hidden="true">*</span></label>
+                  <input type="text" id="mg-h-name" name="contact_name" value="{{ ad.contact_name }}" required minlength="2" maxlength="80">
+                </div>
+                <div class="field">
+                  <label for="mg-h-wa">Numéro WhatsApp <span aria-hidden="true">*</span></label>
+                  <input type="tel" id="mg-h-wa" name="whatsapp" value="{{ ad.whatsapp_display }}" required data-validate-wa aria-describedby="mg-h-wa-err">
+                  <span class="field-error" id="mg-h-wa-err" role="alert" hidden></span>
+                </div>
+              </div>
+            {% elif ad.module == 'colis' %}
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="mg-c-type">Type d'annonce <span aria-hidden="true">*</span></label>
+                  <select id="mg-c-type" name="ad_type" required>
+                    {% for code, label in ad_types.items() %}
+                    <option value="{{ code }}" {% if ad.ad_type == code %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="mg-c-date">Date du voyage <span aria-hidden="true">*</span></label>
+                  <input type="date" id="mg-c-date" name="travel_date" value="{{ ad.travel_date }}" required>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="mg-c-title">Titre court <span aria-hidden="true">*</span></label>
+                <input type="text" id="mg-c-title" name="title" value="{{ ad.title }}" required minlength="4" maxlength="120">
+              </div>
+
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="mg-c-dep">Ville de départ <span aria-hidden="true">*</span></label>
+                  <input type="text" id="mg-c-dep" name="departure_city" value="{{ ad.departure_city }}" required minlength="2" maxlength="60">
+                </div>
+                <div class="field">
+                  <label for="mg-c-arr">Ville d'arrivée <span aria-hidden="true">*</span></label>
+                  <input type="text" id="mg-c-arr" name="arrival_city" value="{{ ad.arrival_city }}" required minlength="2" maxlength="60">
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="mg-c-cap">Poids / capacité</label>
+                  <input type="text" id="mg-c-cap" name="capacity_or_weight" value="{{ ad.capacity_or_weight }}" maxlength="80">
+                </div>
+                <div class="field">
+                  <label for="mg-c-price">Tarif</label>
+                  <input type="text" id="mg-c-price" name="price_text" value="{{ ad.price_text }}" maxlength="60">
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="mg-c-desc">Précisions <span aria-hidden="true">*</span></label>
+                <textarea id="mg-c-desc" name="description" rows="3" required minlength="10" maxlength="800">{{ ad.description }}</textarea>
+              </div>
+
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="mg-c-name">Votre nom / prénom <span aria-hidden="true">*</span></label>
+                  <input type="text" id="mg-c-name" name="contact_name" value="{{ ad.contact_name }}" required minlength="2" maxlength="80">
+                </div>
+                <div class="field">
+                  <label for="mg-c-wa">Numéro WhatsApp <span aria-hidden="true">*</span></label>
+                  <input type="tel" id="mg-c-wa" name="whatsapp" value="{{ ad.whatsapp_display }}" required data-validate-wa aria-describedby="mg-c-wa-err">
+                  <span class="field-error" id="mg-c-wa-err" role="alert" hidden></span>
+                </div>
+              </div>
+            {% elif ad.module == 'services' %}
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="mg-s-name">Nom du service <span aria-hidden="true">*</span></label>
+                  <input type="text" id="mg-s-name" name="business_name" value="{{ ad.business_name }}" required minlength="2" maxlength="100">
+                </div>
+                <div class="field">
+                  <label for="mg-s-cat">Catégorie <span aria-hidden="true">*</span></label>
+                  <select id="mg-s-cat" name="category" required>
+                    {% for cat in categories %}
+                    <option value="{{ cat }}" {% if ad.category == cat %}selected{% endif %}>{{ cat }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-row-3">
+                <div class="field">
+                  <label for="mg-s-district">Quartier <span aria-hidden="true">*</span></label>
+                  <input type="text" id="mg-s-district" name="district" value="{{ ad.district }}" required minlength="2" maxlength="60">
+                </div>
+                <div class="field">
+                  <label for="mg-s-price">Prix indicatif</label>
+                  <input type="text" id="mg-s-price" name="price_hint" value="{{ ad.price_hint }}" maxlength="60">
+                </div>
+                <div class="field">
+                  <label for="mg-s-wa">Numéro WhatsApp <span aria-hidden="true">*</span></label>
+                  <input type="tel" id="mg-s-wa" name="whatsapp" value="{{ ad.whatsapp_display }}" required data-validate-wa aria-describedby="mg-s-wa-err">
+                  <span class="field-error" id="mg-s-wa-err" role="alert" hidden></span>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="mg-s-desc">Description <span aria-hidden="true">*</span></label>
+                <textarea id="mg-s-desc" name="description" rows="3" required minlength="10" maxlength="800">{{ ad.description }}</textarea>
+              </div>
+            {% endif %}
+          </div>
+
+          {% if ad.module == 'logement' %}
+          <div class="form-step-group">
+            <div class="form-step-head">
+              <span class="form-step-num">2</span>
+              <strong>Photos &amp; vidéo</strong>
+            </div>
+
+            {% if ad.media %}
+            <div class="existing-media-box">
+              <p class="existing-media-title">Médias publiés (cliquez « Retirer » sur ceux à enlever)</p>
+              <div class="existing-media-grid">
+                {% for m in ad.media %}
+                <div class="existing-media-card">
+                  <div class="existing-media-thumb-wrap">
+                    <button
+                      type="button"
+                      data-lightbox-src="{{ m.file_path }}"
+                      data-lightbox-type="{{ 'video' if m.media_type == 'video' else 'image' }}"
+                      data-lightbox-caption="{{ ad.title }}"
+                      data-lightbox-group="manage-housing-{{ ad.id }}"
+                      aria-label="Agrandir ce média"
+                    >
+                      {% if m.media_type == 'video' %}
+                        {% if m.poster_path %}
+                        <img src="{{ m.poster_path }}" alt="" loading="lazy">
+                        {% else %}
+                        <span class="existing-media-video-badge">▶ Vidéo</span>
+                        {% endif %}
+                      {% else %}
+                        <img src="{{ m.file_path }}" alt="" loading="lazy">
+                      {% endif %}
+                    </button>
+                    <span class="existing-media-removed-tag">Sera retiré</span>
+                  </div>
+                  <label class="existing-media-toggle">
+                    <input type="checkbox" name="remove_media_ids" value="{{ m.id }}" class="visually-hidden" data-remove-existing>
+                    <span data-toggle-label>Retirer</span>
+                  </label>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+            {% endif %}
+
+            <div class="form-row-2">
+              <label class="upload-dropzone" for="mg-h-photos">
+                <input type="file" id="mg-h-photos" name="photos" multiple accept="image/*" class="visually-hidden" data-preview-target="mg-photo-preview" data-upload-status="mg-photos-status" data-upload-kind="photos">
+                <span class="upload-dropzone-ico" aria-hidden="true">{{ ico.camera() }}</span>
+                <span class="upload-dropzone-text">
+                  <strong>Ajouter des photos</strong>
+                  <small id="mg-photos-status">5 photos max au total</small>
+                </span>
+              </label>
+
+              <label class="upload-dropzone" for="mg-h-video">
+                <input type="file" id="mg-h-video" name="video" accept="video/mp4,video/webm" class="visually-hidden" data-preview-target="mg-video-preview" data-upload-status="mg-video-status" data-upload-kind="video">
+                <span class="upload-dropzone-ico" aria-hidden="true">{{ ico.video() }}</span>
+                <span class="upload-dropzone-text">
+                  <strong>{% if ad.media | selectattr('media_type', 'equalto', 'video') | list %}Remplacer la vidéo{% else %}Ajouter une vidéo{% endif %}</strong>
+                  <small id="mg-video-status">1 courte vidéo (facultatif)</small>
+                </span>
+              </label>
+            </div>
+            <div id="mg-photo-preview" class="photo-preview-strip" hidden></div>
+            <div id="mg-video-preview" class="photo-preview-strip" hidden></div>
+          </div>
+          {% elif ad.module == 'services' %}
+          <div class="form-step-group">
+            <div class="form-step-head">
+              <span class="form-step-num">2</span>
+              <strong>Photo du service</strong>
+            </div>
+
+            {% if ad.image_path %}
+            <div class="existing-media-box">
+              <p class="existing-media-title">Photo publiée</p>
+              <div class="existing-media-grid existing-media-grid--single">
+                <div class="existing-media-card">
+                  <div class="existing-media-thumb-wrap">
+                    <button
+                      type="button"
+                      data-lightbox-src="{{ ad.image_path }}"
+                      data-lightbox-type="image"
+                      data-lightbox-caption="{{ ad.business_name }}"
+                      aria-label="Agrandir la photo de {{ ad.business_name }}"
+                    >
+                      <img src="{{ ad.image_path }}" alt="" loading="lazy">
+                    </button>
+                    <span class="existing-media-removed-tag">Sera retirée</span>
+                  </div>
+                  <label class="existing-media-toggle">
+                    <input type="checkbox" name="remove_photo" value="1" class="visually-hidden" data-remove-existing data-remove-existing-single>
+                    <span data-toggle-label>Retirer</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+            {% endif %}
+
+            <label class="upload-dropzone" for="mg-s-photo">
+              <input type="file" id="mg-s-photo" name="photo" accept="image/*" class="visually-hidden" data-preview-target="mg-svc-photo-preview" data-upload-status="mg-s-photo-status" data-upload-kind="photos">
+              <span class="upload-dropzone-ico" aria-hidden="true">{{ ico.camera() }}</span>
+              <span class="upload-dropzone-text">
+                <strong>{% if ad.image_path %}Changer la photo{% else %}Ajouter une photo{% endif %}</strong>
+                <small id="mg-s-photo-status">Depuis votre téléphone</small>
+              </span>
+            </label>
+            <div id="mg-svc-photo-preview" class="photo-preview-strip" hidden></div>
+          </div>
+          {% endif %}
+
+          <button type="submit" class="btn btn-primary btn-block">Enregistrer mes modifications</button>
+        </form>
+
+        <!-- Zone de suppression définitive -->
+        <div class="manage-danger-zone">
+          <div>
+            <strong>Annonce terminée ou plus disponible ?</strong>
+            <p>Retirez-la définitivement du site ainsi que ses photos.</p>
+          </div>
+          <form method="POST" action="/annonce/{{ ad.module }}/{{ ad.id }}/gerer" data-confirm="Retirer définitivement cette annonce du site ?">
+            <input type="hidden" name="token" value="{{ token }}">
+            <button type="submit" class="btn btn-danger btn-sm">Retirer mon annonce</button>
+          </form>
+        </div>
+      {% else %}
+        <h2>Lien invalide ou annonce déjà retirée</h2>
+        <p class="muted-small" style="margin-bottom:1.1rem;">
+          Ce lien ne correspond plus à une annonce active (elle a peut-être déjà été supprimée ou le lien est incomplet).
+        </p>
+        <a href="{{ back_url }}" class="btn btn-primary btn-sm">Retour aux annonces</a>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,158 @@
+{% extends "admin/base_admin.html" %}
+
+{% block admin_content %}
+<div class="admin-head">
+  <div>
+    <h1>Annonces Colis, Kilos &amp; Valises</h1>
+    <p>Publication directe, masquage automatique après le voyage. Retirez en 1 clic toute annonce douteuse.</p>
+  </div>
+</div>
+
+<!-- Ajout direct par le bureau -->
+<section class="admin-card">
+  <details class="admin-details">
+    <summary class="btn btn-primary btn-sm">+ Publier une annonce colis / kilos</summary>
+    <div class="admin-details-body">
+      <form method="POST" action="/admin/colis/create" class="admin-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-row-2">
+          <div class="field">
+            <label>Type *</label>
+            <select name="ad_type" required>
+              {% for code, label in ad_types.items() %}
+              <option value="{{ code }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field"><label>Date du voyage *</label><input type="date" name="travel_date" required min="{{ today_iso }}"></div>
+        </div>
+        <div class="field"><label>Titre *</label><input type="text" name="title" required placeholder="Ex : Vol Casablanca → Niamey, 10 kg disponibles"></div>
+        <div class="form-row-2">
+          <div class="field"><label>Ville de départ *</label><input type="text" name="departure_city" required placeholder="Rabat, Casablanca..."></div>
+          <div class="field"><label>Ville d'arrivée *</label><input type="text" name="arrival_city" required placeholder="Niamey, Rabat..."></div>
+        </div>
+        <div class="form-row-2">
+          <div class="field"><label>Poids / capacité</label><input type="text" name="capacity_or_weight" placeholder="Ex : 10 kg, 1 valise 23 kg"></div>
+          <div class="field"><label>Tarif (optionnel)</label><input type="text" name="price_text" placeholder="Ex : À discuter, 80 DH/kg"></div>
+        </div>
+        <div class="form-row-2">
+          <div class="field"><label>Nom du contact *</label><input type="text" name="contact_name" required></div>
+          <div class="field"><label>WhatsApp du voyageur *</label><input type="tel" name="whatsapp" required placeholder="+212 6XX XXX XXX"></div>
+        </div>
+        <div class="field"><label>Description *</label><textarea name="description" rows="2" required></textarea></div>
+        <button type="submit" class="btn btn-primary btn-sm">Publier maintenant</button>
+      </form>
+    </div>
+  </details>
+</section>
+
+<section class="admin-card">
+  <div class="admin-card-head">
+    <div class="tab-bar tab-bar--surface" role="navigation" aria-label="Filtrer par statut">
+      <a href="/admin/colis" class="tab-btn-surface {% if status_filter == 'approved' %}is-active{% endif %}">Publiées ({{ counts.active_colis }})</a>
+      <a href="/admin/colis?status=archived" class="tab-btn-surface {% if status_filter == 'archived' %}is-active{% endif %}">Expirées / Refusées</a>
+      {% if counts.pending_colis > 0 or status_filter == 'pending' %}
+      <a href="/admin/colis?status=pending" class="tab-btn-surface {% if status_filter == 'pending' %}is-active{% endif %}">En attente ({{ counts.pending_colis }})</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if ads %}
+  <div class="admin-list">
+    {% for ad in ads %}
+    <div class="admin-list-item admin-list-item--stack">
+      <div>
+        <div class="event-badges">
+          {% if ad.status == 'pending' %}
+            <span class="chip chip--warn">En attente</span>
+          {% elif ad.status == 'rejected' %}
+            <span class="chip chip--danger">Masquée / Refusée</span>
+          {% elif ad.is_expired %}
+            <span class="chip">Date passée</span>
+          {% else %}
+            <span class="chip chip--ok">Publiée</span>
+          {% endif %}
+          {% if ad.report_count %}
+            <span class="chip chip--danger">Signalée ({{ ad.report_count }})</span>
+          {% endif %}
+          <span class="chip">{{ ad.ad_type_label }}</span>
+          <span class="date-badge">{{ ad.travel_date_fr }}</span>
+          {% if ad.price_text %}<strong>{{ ad.price_text }}</strong>{% endif %}
+        </div>
+        <h3>{{ ad.title }}</h3>
+        <p class="muted-small">
+          <strong>{{ ad.departure_city }} &rarr; {{ ad.arrival_city }}</strong>
+          {% if ad.capacity_or_weight %} • {{ ad.capacity_or_weight }}{% endif %}
+          • Contact : {{ ad.contact_name or 'Non précisé' }}
+          (<a href="{{ ad.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="inline-link">{{ ad.whatsapp_display }}</a>)
+        </p>
+        <p>{{ ad.description }}</p>
+      </div>
+
+      <div class="inline-actions">
+        {% if ad.status != 'approved' %}
+        <form method="POST" action="/admin/colis/{{ ad.id }}/status">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="action" value="approve">
+          <button type="submit" class="btn btn-primary btn-sm">Réactiver</button>
+        </form>
+        {% endif %}
+
+        {% if ad.status != 'rejected' %}
+        <form method="POST" action="/admin/colis/{{ ad.id }}/status">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="action" value="reject">
+          <button type="submit" class="btn btn-outline btn-sm">Masquer</button>
+        </form>
+        {% endif %}
+
+        <details class="admin-details">
+          <summary class="btn btn-outline btn-sm">Modifier</summary>
+          <div class="admin-details-body">
+            <form method="POST" action="/admin/colis/{{ ad.id }}/update" class="admin-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <div class="form-row-2">
+                <div class="field">
+                  <label>Type *</label>
+                  <select name="ad_type" required>
+                    {% for code, label in ad_types.items() %}
+                    <option value="{{ code }}" {% if ad.ad_type == code %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="field"><label>Date du voyage *</label><input type="date" name="travel_date" value="{{ ad.travel_date }}" required></div>
+              </div>
+              <div class="field"><label>Titre *</label><input type="text" name="title" value="{{ ad.title }}" required></div>
+              <div class="form-row-2">
+                <div class="field"><label>Ville de départ *</label><input type="text" name="departure_city" value="{{ ad.departure_city }}" required></div>
+                <div class="field"><label>Ville d'arrivée *</label><input type="text" name="arrival_city" value="{{ ad.arrival_city }}" required></div>
+              </div>
+              <div class="form-row-2">
+                <div class="field"><label>Poids / capacité</label><input type="text" name="capacity_or_weight" value="{{ ad.capacity_or_weight or '' }}"></div>
+                <div class="field"><label>Tarif</label><input type="text" name="price_text" value="{{ ad.price_text or '' }}"></div>
+              </div>
+              <div class="form-row-2">
+                <div class="field"><label>Nom du contact</label><input type="text" name="contact_name" value="{{ ad.contact_name or '' }}"></div>
+                <div class="field"><label>WhatsApp *</label><input type="tel" name="whatsapp" value="{{ ad.whatsapp_display }}" required></div>
+              </div>
+              <div class="field"><label>Description *</label><textarea name="description" rows="2" required>{{ ad.description }}</textarea></div>
+              <button type="submit" class="btn btn-primary btn-sm">Enregistrer les modifications</button>
+            </form>
+          </div>
+        </details>
+
+        <form method="POST" action="/admin/colis/{{ ad.id }}/delete" data-confirm="Supprimer définitivement cette annonce colis ?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-danger btn-sm">Supprimer</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% include "_pagination.html" %}
+  {% else %}
+  <p class="muted-small">Aucune annonce dans cette catégorie.</p>
+  {% endif %}
+</section>
+{% endblock %}

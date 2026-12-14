@@ -1,0 +1,360 @@
+{% extends "admin/base_admin.html" %}
+
+{% block head_extra %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,80&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
+{% endblock %}
+
+{% block admin_content %}
+<div class="admin-head">
+  <div>
+    <h1>Studio Affiches ANEM Rabat</h1>
+    <p>Créez une affiche moderne en quelques secondes ou habillez une image Gemini / Canva avec le vrai logo et un QR code.</p>
+  </div>
+</div>
+
+<div class="poster-studio" id="poster-studio">
+  <section class="admin-card poster-controls-card">
+    <form id="poster-form" class="admin-form" data-no-spa>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <!-- 1. Choix du style, des couleurs et du format -->
+      <fieldset class="poster-fieldset">
+        <legend>1. Style &amp; format</legend>
+        <div class="poster-tpl-grid">
+          <label class="poster-tpl-card">
+            <input type="radio" name="template" value="editorial" checked class="visually-hidden">
+            <span class="poster-tpl-thumb poster-tpl-thumb--editorial" aria-hidden="true"></span>
+            <strong>Magazine</strong>
+            <small>Photo + carte crème</small>
+          </label>
+          <label class="poster-tpl-card">
+            <input type="radio" name="template" value="communique" class="visually-hidden">
+            <span class="poster-tpl-thumb poster-tpl-thumb--communique" aria-hidden="true"></span>
+            <strong>Communiqué</strong>
+            <small>Officiel &amp; cadre fin</small>
+          </label>
+          <label class="poster-tpl-card">
+            <input type="radio" name="template" value="glass" class="visually-hidden">
+            <span class="poster-tpl-thumb poster-tpl-thumb--glass" aria-hidden="true"></span>
+            <strong>Verre dépoli</strong>
+            <small>Photo + bloc flouté</small>
+          </label>
+          <label class="poster-tpl-card">
+            <input type="radio" name="template" value="split" class="visually-hidden">
+            <span class="poster-tpl-thumb poster-tpl-thumb--split" aria-hidden="true"></span>
+            <strong>Duo / Sport</strong>
+            <small>Photo encadrée vive</small>
+          </label>
+          <label class="poster-tpl-card">
+            <input type="radio" name="template" value="alerte" class="visually-hidden">
+            <span class="poster-tpl-thumb poster-tpl-thumb--alerte" aria-hidden="true"></span>
+            <strong>Annonce rapide</strong>
+            <small>Grand titre impactant</small>
+          </label>
+          <label class="poster-tpl-card poster-tpl-card--hybrid">
+            <input type="radio" name="template" value="habillage" class="visually-hidden">
+            <span class="poster-tpl-thumb poster-tpl-thumb--habillage" aria-hidden="true"></span>
+            <strong>Habillage IA</strong>
+            <small>Logo + QR sur image</small>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="poster-quick-style">
+        <div class="poster-palette-row">
+          <span class="poster-mini-label">Couleurs</span>
+          <div class="poster-swatches" role="radiogroup" aria-label="Palette de couleurs">
+            <label class="poster-swatch">
+              <input type="radio" name="palette" value="anem" checked class="visually-hidden">
+              <span class="swatch-dot" style="background:linear-gradient(135deg,#0B3D2E 52%,#E05206 52%);"></span>
+              <span>ANEM</span>
+            </label>
+            <label class="poster-swatch">
+              <input type="radio" name="palette" value="nuit" class="visually-hidden">
+              <span class="swatch-dot" style="background:linear-gradient(135deg,#112236 52%,#D49A1A 52%);"></span>
+              <span>Nuit &amp; Or</span>
+            </label>
+            <label class="poster-swatch">
+              <input type="radio" name="palette" value="ivoire" class="visually-hidden">
+              <span class="swatch-dot" style="background:linear-gradient(135deg,#F6F1E6 52%,#0F4C3A 52%);"></span>
+              <span>Officiel</span>
+            </label>
+            <label class="poster-swatch">
+              <input type="radio" name="palette" value="moderne" class="visually-hidden">
+              <span class="swatch-dot" style="background:linear-gradient(135deg,#0E4F3B 52%,#16A34A 52%);"></span>
+              <span>Vert vif</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="p-format">Format WhatsApp</label>
+          <select id="p-format" name="poster_format">
+            <option value="square">Carré 1080×1080 (Groupes)</option>
+            <option value="story">Vertical 1080×1920 (Statut)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 2. Photo ou affiche IA / Canva -->
+      <div class="poster-section-block">
+        <p class="poster-block-title">2. Image de fond ou affiche IA / Canva</p>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="p-photo">Importer une image (photo, Canva, IA)</label>
+            <input type="file" id="p-photo" name="bg_photo" accept="image/*" data-no-auto-preview>
+            <div id="p-photo-bar" class="poster-photo-bar" hidden>
+              <span id="p-photo-name" class="poster-photo-name"></span>
+              <button type="button" id="p-photo-clear" class="btn btn-danger-ghost btn-xs">Retirer la photo</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="p-gallery-bg">Ou choisir dans la Galerie</label>
+            <select id="p-gallery-bg" name="bg_static_url">
+              <option value="">Sans photo (fond graphique)</option>
+              {% for ph in gallery_photos %}
+              <option value="{{ ph.file_path }}" {% if loop.first %}selected{% endif %}>
+                {{ (ph.caption or 'Photo galerie')[:46] }}
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <!-- Options contextuelles du mode Habillage Officiel (IA / Canva) -->
+        <div id="poster-habillage-opts" class="poster-habillage-box" hidden>
+          <p class="poster-mini-label" style="margin-bottom:0.45rem;color:var(--brand-green-dark);">Position des éléments sur votre image</p>
+          <div class="form-row-3">
+            <div class="field">
+              <label for="p-image-fit">Ajustement image</label>
+              <select id="p-image-fit">
+                <option value="cover" selected>Remplir (plein cadre)</option>
+                <option value="contain">Entière (sans rogner)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="p-logo-corner">Position du logo</label>
+              <select id="p-logo-corner">
+                <option value="tl" selected>Haut gauche</option>
+                <option value="tr">Haut droite</option>
+                <option value="tc">Haut centré</option>
+                <option value="bl">Bas gauche</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="p-qr-corner">Position du QR code</label>
+              <select id="p-qr-corner">
+                <option value="br" selected>Bas droite</option>
+                <option value="bl">Bas gauche</option>
+                <option value="tr">Haut droite</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Aide IA 100 % gratuite (Textes + Prompt visuel prêt à copier) -->
+      <div class="poster-ai-box">
+        <div class="poster-ai-head">
+          <strong>Aide IA gratuite (texte &amp; prompt fond visuel)</strong>
+          <span class="chip chip--ok">Gratuit</span>
+        </div>
+        <div class="field">
+          <label for="p-ai-idea" class="visually-hidden">Votre idée d'affiche</label>
+          <input
+            type="text"
+            id="p-ai-idea"
+            maxlength="240"
+            placeholder="Ex : tournoi foot samedi 15h cité U gratuit, ou soirée fada d'accueil..."
+          >
+        </div>
+        <div class="inline-actions">
+          <button type="button" id="p-ai-copy-btn" class="btn btn-primary btn-xs">✨ Rédiger / Améliorer le texte</button>
+          <button type="button" id="p-ai-prompt-btn" class="btn btn-outline btn-xs">🎨 Créer un prompt fond IA</button>
+        </div>
+        <div id="p-ai-prompt-box" class="poster-prompt-out" hidden>
+          <label for="p-ai-prompt-out" class="poster-mini-label">Copiez ce prompt dans Gemini, ChatGPT, Ideogram ou Canva (puis importez l'image ci-dessus) :</label>
+          <textarea id="p-ai-prompt-out" rows="3" readonly></textarea>
+          <div class="inline-actions">
+            <button type="button" id="p-ai-prompt-copy" class="btn btn-primary btn-xs">Copier le prompt</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Textes essentiels -->
+      <div id="poster-text-fields" class="poster-section-block">
+        <p class="poster-block-title">3. Textes &amp; informations</p>
+
+        {% if upcoming_events %}
+        <div class="field">
+          <label for="poster-event-preset">Pré-remplir depuis un événement</label>
+          <select id="poster-event-preset" data-base-url="{{ base_url }}">
+            <option value="">— Saisie libre —</option>
+            {% for ev in upcoming_events %}
+            <option
+              value="{{ ev.id }}"
+              data-title="{{ ev.title }}"
+              data-date="{{ ev.date_fr }} • {{ ev.start_time }} – {{ ev.end_time }}"
+              data-location="{{ ev.location }}"
+              data-url="{{ base_url }}/evenements#event-{{ ev.id }}"
+            >
+              {{ ev.title }} ({{ ev.date_fr }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endif %}
+
+        <div class="field">
+          <label for="p-title">Titre principal</label>
+          <input type="text" id="p-title" name="title" maxlength="140" value="Atelier Carte de Séjour & Démarches Administratives" placeholder="Titre principal bien visible">
+        </div>
+
+        <div class="form-row-2">
+          <div class="field">
+            <label for="p-date">Date &amp; heure (optionnel)</label>
+            <input type="text" id="p-date" name="date_text" maxlength="90" value="Samedi 24 décembre • 10h00 – 13h00" placeholder="Ex : Samedi 15h00">
+          </div>
+          <div class="field">
+            <label for="p-loc">Lieu (optionnel)</label>
+            <input type="text" id="p-loc" name="location_text" maxlength="90" value="Faculté des Sciences de Rabat" placeholder="Ex : Cité Internationale, FSR...">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="p-body">Texte libre (message, infos pratiques…)</label>
+          <textarea id="p-body" name="body_text" rows="3" maxlength="460" placeholder="Votre message (taille ajustée automatiquement).">Venez préparer votre dossier de première demande ou renouvellement avec le Bureau Exécutif. Entrée libre pour tous les étudiants nigériens de Rabat.</textarea>
+        </div>
+      </div>
+
+      <!-- Réglages avancés repliables (cadrage, badge, QR, éléments, PNG) -->
+      <details class="poster-advanced" id="poster-advanced-details">
+        <summary>Réglages avancés (cadrage, badge, QR code, éléments, PNG…)</summary>
+        <div class="poster-advanced-body">
+          <div class="form-row-2">
+            <div class="field">
+              <label for="p-sub">Sur-titre (optionnel)</label>
+              <input type="text" id="p-sub" name="subtitle" maxlength="60" value="Atelier • ANEM Rabat" placeholder="Ex : Communiqué, Fada, Tournoi...">
+            </div>
+            <div class="field">
+              <label for="p-badge">Badge en haut à droite (optionnel)</label>
+              <input type="text" id="p-badge" name="badge_text" maxlength="24" value="ENTRÉE LIBRE" placeholder="Ex : GRATUIT, IMPORTANT...">
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="field">
+              <label for="p-title-scale">Taille du titre</label>
+              <select id="p-title-scale">
+                <option value="0.86">Compact</option>
+                <option value="1" selected>Normal</option>
+                <option value="1.14">Très grand</option>
+              </select>
+            </div>
+            <div class="field">
+              <span class="poster-mini-label">Alignement du texte</span>
+              <div class="poster-seg-group">
+                <label class="poster-seg">
+                  <input type="radio" name="text_align" value="left" checked class="visually-hidden">
+                  <span>Gauche</span>
+                </label>
+                <label class="poster-seg">
+                  <input type="radio" name="text_align" value="center" class="visually-hidden">
+                  <span>Centré</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row-3">
+            <div class="field">
+              <label for="p-photo-focus">Cadrage photo</label>
+              <select id="p-photo-focus">
+                <option value="top">Haut (visages)</option>
+                <option value="center" selected>Centre</option>
+                <option value="bottom">Bas</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="p-photo-zoom">Zoom : <strong id="p-photo-zoom-val">100 %</strong></label>
+              <input type="range" id="p-photo-zoom" min="100" max="150" step="5" value="100" class="poster-range">
+            </div>
+            <div class="field">
+              <label for="p-scrim">Voile sombre</label>
+              <select id="p-scrim" name="scrim_level">
+                <option value="light">Léger</option>
+                <option value="medium" selected>Moyen</option>
+                <option value="strong">Fort</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <span class="poster-mini-label">Éléments affichés sur l'affiche</span>
+            <div class="poster-toggles">
+              <label class="checkbox-inline"><input type="checkbox" id="p-show-logo" checked> <span>Logo ANEM</span></label>
+              <label class="checkbox-inline"><input type="checkbox" id="p-show-ribbon" checked> <span>Bandeau Niger</span></label>
+              <label class="checkbox-inline"><input type="checkbox" id="p-show-badge" checked> <span>Badge</span></label>
+              <label class="checkbox-inline"><input type="checkbox" id="p-show-qr" checked> <span>QR code</span></label>
+              <label class="checkbox-inline"><input type="checkbox" id="p-show-footer" checked> <span>Pied de page</span></label>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="field">
+              <label for="p-qr">Lien du QR code (vide = masqué)</label>
+              <input type="url" id="p-qr" name="qr_url" value="{{ base_url }}/evenements" placeholder="https://anemrabat.site/evenements">
+            </div>
+            <div class="field">
+              <label for="p-qr-label">Texte sous le QR code</label>
+              <input type="text" id="p-qr-label" maxlength="22" value="Infos & inscription" placeholder="Scanner ici">
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="field">
+              <label for="p-footer">Pied de page / Contact</label>
+              <input type="text" id="p-footer" maxlength="90" value="ANEM Rabat • anemrabat.site • Responsabilité • Entraide • Réussite">
+            </div>
+            <div class="field">
+              <label for="p-out">Format du fichier</label>
+              <select id="p-out" name="output_format">
+                <option value="jpeg">JPG WhatsApp (léger &amp; net)</option>
+                <option value="png">PNG Haute Définition</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- Actions principales : Télécharger HD + Partager sur WhatsApp + Agrandir -->
+      <div class="poster-actions-bar">
+        <button type="submit" id="poster-download-btn" class="btn btn-hero">Télécharger l'affiche HD</button>
+        <button type="button" id="poster-share-btn" class="btn btn-wa-poster">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="currentColor" d="M20.52 3.48A11.82 11.82 0 0 0 12.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.59 5.96L0 24l6.29-1.65a11.88 11.88 0 0 0 5.76 1.47h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.17-3.46-8.42ZM12.06 21.8h-.01a9.88 9.88 0 0 1-5.04-1.38l-.36-.21-3.73.98 1-3.64-.24-.37a9.86 9.86 0 0 1-1.52-5.26c0-5.46 4.44-9.9 9.91-9.9 2.64 0 5.13 1.03 7 2.9a9.85 9.85 0 0 1 2.9 7.01c0 5.46-4.45 9.87-9.91 9.87Zm5.43-7.42c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.25-.46-2.38-1.47-.88-.78-1.48-1.75-1.65-2.05-.17-.3-.02-.46.13-.6.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.71.23 1.36.2 1.87.12.57-.08 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35Z"/>
+          </svg>
+          <span>Partager sur WhatsApp</span>
+        </button>
+        <button type="button" id="poster-zoom-btn" class="btn btn-outline">Agrandir</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Aperçu HD instantané (0 ms, Canvas HTML5 natif) -->
+  <section class="admin-card poster-preview-card">
+    <div class="admin-card-head">
+      <h2>Aperçu HD en direct</h2>
+      <span class="muted-small" id="poster-preview-status">Préparation…</span>
+    </div>
+    <div class="poster-preview-stage">
+      <canvas id="poster-canvas" width="1080" height="1080" aria-label="Aperçu en direct de l'affiche ANEM Rabat"></canvas>
+    </div>
+    <p class="muted-small" style="margin-top:0.65rem;text-align:center;">
+      Rendu instantané en haute définition — aucun appel API image payant.
+    </p>
+  </section>
+</div>
+{% endblock %}

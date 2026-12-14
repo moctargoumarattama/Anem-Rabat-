@@ -1,0 +1,158 @@
+{% extends "admin/base_admin.html" %}
+
+{% block admin_content %}
+<div class="admin-head">
+  <div>
+    <h1>Tableau de bord</h1>
+    <p>Vue d'ensemble des membres recensés, des annonces actives et des signalements à traiter.</p>
+  </div>
+  <div class="card-actions" style="margin-top:0;">
+    <a href="/admin/members/export.csv" class="btn btn-primary btn-sm">Exporter la liste (CSV)</a>
+    <a href="/admin/settings" class="btn btn-outline btn-sm">Modifier les contacts</a>
+  </div>
+</div>
+
+<!-- KPIs rapides : Signalements & Annonces actives en tête -->
+<div class="admin-kpi-grid admin-kpi-grid--6">
+  <a href="/admin/feedback?only=reports" class="admin-kpi {% if counts.unread_reports %}admin-kpi--alert{% endif %}">
+    <span>Signalements non lus</span>
+    <strong>{{ counts.unread_reports }}</strong>
+  </a>
+  <a href="/admin/housing" class="admin-kpi">
+    <span>Logements actifs</span>
+    <strong>{{ counts.active_housing }}</strong>
+  </a>
+  <a href="/admin/colis" class="admin-kpi">
+    <span>Colis actifs</span>
+    <strong>{{ counts.active_colis }}</strong>
+  </a>
+  <a href="/admin/services" class="admin-kpi">
+    <span>Services actifs</span>
+    <strong>{{ counts.active_services }}</strong>
+  </a>
+  <a href="/admin/members" class="admin-kpi">
+    <span>Étudiants recensés</span>
+    <strong>{{ member_stats.total }}</strong>
+  </a>
+  <a href="/admin/events" class="admin-kpi">
+    <span>Événements à venir</span>
+    <strong>{{ counts.events_upcoming }}</strong>
+  </a>
+</div>
+
+<!-- Répartition SQL par École & par Filière -->
+<div class="admin-grid-2">
+  <section class="admin-card">
+    <div class="admin-card-head">
+      <h2>Répartition par école / faculté</h2>
+      <a href="/admin/members" class="inline-link">Voir la liste</a>
+    </div>
+    {% if member_stats.by_school %}
+    <ul class="stat-bars">
+      {% for row in member_stats.by_school %}
+      {% set pct = (row.count * 100 / member_stats.total) | round(0) if member_stats.total else 0 %}
+      <li>
+        <div class="stat-bar-label">
+          <span>{{ row.school }}</span>
+          <strong>{{ row.count }}</strong>
+        </div>
+        <div class="stat-bar-track"><span style="width: {{ pct }}%"></span></div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted-small">Aucun étudiant recensé pour l'instant.</p>
+    {% endif %}
+  </section>
+
+  <section class="admin-card">
+    <div class="admin-card-head">
+      <h2>Répartition par filière</h2>
+      <a href="/admin/members/export.csv" class="inline-link">Export CSV</a>
+    </div>
+    {% if member_stats.by_field %}
+    <ul class="stat-bars">
+      {% for row in member_stats.by_field %}
+      {% set pct = (row.count * 100 / member_stats.total) | round(0) if member_stats.total else 0 %}
+      <li>
+        <div class="stat-bar-label">
+          <span>{{ row.field_of_study }}</span>
+          <strong>{{ row.count }}</strong>
+        </div>
+        <div class="stat-bar-track stat-bar-track--orange"><span style="width: {{ pct }}%"></span></div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted-small">Aucune donnée de filière disponible.</p>
+    {% endif %}
+  </section>
+</div>
+
+<!-- Actions rapides de modération : Signalements récents & Boîte à idées -->
+<div class="admin-grid-2">
+  <section class="admin-card">
+    <div class="admin-card-head">
+      <h2>Derniers signalements</h2>
+      <a href="/admin/feedback?only=reports" class="inline-link">Tout voir ({{ counts.unread_reports }} non lus)</a>
+    </div>
+    {% if recent_reports %}
+    <div class="admin-list">
+      {% for rep in recent_reports %}
+      <div class="admin-list-item admin-list-item--stack {% if not rep.is_read %}is-unread{% endif %}">
+        <div>
+          <div class="event-badges">
+            <span class="chip chip--warn">Signalement</span>
+            {% if rep.target_info %}<span class="chip">{{ rep.target_info.module_label }}</span>{% endif %}
+            {% if not rep.is_read %}<span class="chip chip--new">Non lu</span>{% endif %}
+          </div>
+          <p>{{ rep.message[:130] }}{% if rep.message|length > 130 %}…{% endif %}</p>
+        </div>
+        {% if rep.target_info and rep.target_info.exists %}
+        <div class="inline-actions">
+          {% if rep.target_info.status != 'rejected' %}
+          <form method="POST" action="/admin/feedback/{{ rep.id }}/moderate-target">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="action" value="hide">
+            <button type="submit" class="btn btn-outline btn-xs">Masquer l'annonce</button>
+          </form>
+          {% endif %}
+          <form method="POST" action="/admin/feedback/{{ rep.id }}/moderate-target" data-confirm="Supprimer définitivement l'annonce signalée ?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="action" value="delete">
+            <button type="submit" class="btn btn-danger btn-xs">Supprimer</button>
+          </form>
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="muted-small">Aucun signalement reçu pour le moment.</p>
+    {% endif %}
+  </section>
+
+  <section class="admin-card">
+    <div class="admin-card-head">
+      <h2>Derniers messages Boîte à idées</h2>
+      <a href="/admin/feedback" class="inline-link">Tout lire ({{ counts.unread_feedback }} non lus)</a>
+    </div>
+    {% if recent_feedback %}
+    <div class="admin-list">
+      {% for fb in recent_feedback %}
+      <div class="admin-list-item">
+        <div>
+          <span class="chip {% if fb.category == 'signalement' %}chip--warn{% endif %}">{{ 'Signalement' if fb.category == 'signalement' else 'Idée' }}</span>
+          {% if not fb.is_read %}<span class="chip chip--new">Nouveau</span>{% endif %}
+          <p>{{ fb.message[:110] }}{% if fb.message|length > 110 %}…{% endif %}</p>
+          <span class="muted-small">{{ fb.author_name or 'Anonyme' }} — {{ fb.created_at[:10] }}</span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="muted-small">Aucun message reçu.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

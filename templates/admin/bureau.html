@@ -1,0 +1,204 @@
+{% extends "admin/base_admin.html" %}
+
+{% block admin_content %}
+<div class="admin-head">
+  <div>
+    <h1>Mandats &amp; Membres du Bureau</h1>
+    <p>Modifiez facilement un membre (numéro WhatsApp, photo, poste) ou basculez le <strong>Mandat actif</strong> lors d'une passation.</p>
+  </div>
+</div>
+
+<!-- Création d'un mandat (repliable) -->
+<section class="admin-card">
+  <details class="admin-details">
+    <summary class="btn btn-primary btn-sm">+ Créer un nouveau mandat</summary>
+    <div class="admin-details-body">
+      <form method="POST" action="/admin/bureau/mandates/create" enctype="multipart/form-data" class="admin-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="form-row-3">
+          <div class="field"><label for="m-label">Mandat (ex : 2027-2028) *</label><input type="text" id="m-label" name="label" required placeholder="2027-2028"></div>
+          <div class="field"><label for="m-slogan">Slogan</label><input type="text" id="m-slogan" name="slogan" placeholder="Devise ou slogan du mandat"></div>
+          <div class="field"><label for="m-poster">Affiche officielle (JPG, PNG)</label><input type="file" id="m-poster" name="poster" accept="image/*"></div>
+        </div>
+        <label class="checkbox-inline" style="margin-bottom:0.75rem;">
+          <input type="checkbox" name="is_active" value="1">
+          <span><strong>Définir immédiatement comme « Mandat actif »</strong> (les autres mandats passeront en archives)</span>
+        </label>
+        <button type="submit" class="btn btn-primary btn-sm">Créer le mandat</button>
+      </form>
+    </div>
+  </details>
+</section>
+
+<!-- Liste des mandats & édition directe des membres -->
+{% for mandate in mandates %}
+<section class="admin-card {% if mandate.is_active %}admin-card--active{% endif %}">
+  <div class="admin-card-head">
+    <div>
+      {% if mandate.is_active %}
+      <span class="chip chip--ok">Mandat actif</span>
+      {% else %}
+      <span class="chip">Archive</span>
+      {% endif %}
+      <h2 style="display:inline;margin-left:.5rem;">Mandat {{ mandate.label }}</h2>
+      {% if mandate.slogan %}<p class="muted-small">« {{ mandate.slogan }} »</p>{% endif %}
+    </div>
+    <div class="inline-actions">
+      {% if not mandate.is_active %}
+      <form method="POST" action="/admin/bureau/mandates/{{ mandate.id }}/activate">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-primary btn-sm">Définir comme mandat actif</button>
+      </form>
+      {% endif %}
+      <form method="POST" action="/admin/bureau/mandates/{{ mandate.id }}/delete" data-confirm="Supprimer ce mandat et tous ses membres ?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-danger btn-sm">Supprimer</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modifier le mandat ou ajouter un membre -->
+  <div class="inline-actions" style="margin-bottom:1rem;align-items:flex-start;">
+    <details class="admin-details">
+      <summary class="btn btn-outline btn-sm">Modifier ce mandat</summary>
+      <div class="admin-details-body">
+        <form method="POST" action="/admin/bureau/mandates/{{ mandate.id }}/update" enctype="multipart/form-data" class="admin-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="form-row-3">
+            <div class="field"><label>Nom du mandat *</label><input type="text" name="label" value="{{ mandate.label }}" required></div>
+            <div class="field"><label>Slogan</label><input type="text" name="slogan" value="{{ mandate.slogan or '' }}"></div>
+            <div class="field"><label>{% if mandate.poster_path %}Changer l'affiche{% else %}Affiche officielle{% endif %}</label><input type="file" name="poster" accept="image/*"></div>
+          </div>
+          {% if mandate.poster_path %}
+          <div class="existing-media-box">
+            <p class="existing-media-title">Affiche actuelle du mandat</p>
+            <div class="existing-media-grid existing-media-grid--single">
+              <div class="existing-media-card">
+                <div class="existing-media-thumb-wrap">
+                  <button
+                    type="button"
+                    data-lightbox-src="{{ mandate.poster_path }}"
+                    data-lightbox-type="image"
+                    data-lightbox-caption="Affiche — Mandat {{ mandate.label }}"
+                    aria-label="Agrandir l'affiche du mandat {{ mandate.label }}"
+                  >
+                    <img src="{{ mandate.poster_path }}" alt="" loading="lazy">
+                  </button>
+                  <span class="existing-media-removed-tag">Sera retirée</span>
+                </div>
+                <label class="existing-media-toggle">
+                  <input type="checkbox" name="remove_poster" value="1" class="visually-hidden" data-remove-existing data-remove-existing-single>
+                  <span data-toggle-label>Retirer</span>
+                </label>
+              </div>
+            </div>
+          </div>
+          {% endif %}
+          <button type="submit" class="btn btn-primary btn-sm">Enregistrer le mandat</button>
+        </form>
+      </div>
+    </details>
+
+    <details class="admin-details">
+      <summary class="btn btn-outline btn-sm">+ Ajouter un membre au mandat {{ mandate.label }}</summary>
+      <div class="admin-details-body">
+        <form method="POST" action="/admin/bureau/members/create" enctype="multipart/form-data" class="admin-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="mandate_id" value="{{ mandate.id }}">
+          <div class="form-row-2">
+            <div class="field"><label>Nom complet *</label><input type="text" name="full_name" required></div>
+            <div class="field"><label>Poste / Fonction *</label><input type="text" name="role" required placeholder="Ex : Secrétaire Général"></div>
+          </div>
+          <div class="form-row-3">
+            <div class="field"><label>WhatsApp (optionnel)</label><input type="tel" name="whatsapp" placeholder="+212 6XX XXX XXX"></div>
+            <div class="field"><label>Ordre d'affichage</label><input type="number" name="sort_order" value="{{ mandate.members|length + 1 }}" min="1"></div>
+            <div class="field"><label>Photo (JPG, PNG)</label><input type="file" name="photo" accept="image/*"></div>
+          </div>
+          <div class="field"><label>Courte mission (optionnelle)</label><input type="text" name="bio"></div>
+          <button type="submit" class="btn btn-primary btn-sm">Ajouter le membre</button>
+        </form>
+      </div>
+    </details>
+  </div>
+
+  <!-- Liste des membres du mandat avec édition directe -->
+  {% if mandate.members %}
+  <div class="admin-list">
+    {% for m in mandate.members %}
+    <div class="admin-list-item admin-list-item--stack">
+      <div class="admin-card-head" style="margin-bottom:0;">
+        <div class="admin-event-main">
+          {% if m.photo_path %}
+          <img src="{{ m.photo_path }}" alt="" width="48" height="48" class="admin-avatar">
+          {% else %}
+          <span class="admin-avatar-initials">{{ m.initials }}</span>
+          {% endif %}
+          <div>
+            <strong>{{ m.full_name }}</strong> — <span class="muted-small">{{ m.role }}</span>
+            <p class="muted-small">
+              {% if m.whatsapp_display %}WhatsApp : {{ m.whatsapp_display }}{% else %}<em>Aucun numéro WhatsApp renseigné</em>{% endif %}
+            </p>
+          </div>
+        </div>
+
+        <div class="inline-actions">
+          <form method="POST" action="/admin/bureau/members/{{ m.id }}/delete" data-confirm="Retirer {{ m.full_name }} du bureau ?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="btn btn-danger btn-xs">Retirer</button>
+          </form>
+        </div>
+      </div>
+
+      <details class="admin-details">
+        <summary class="btn btn-outline btn-xs">Modifier (WhatsApp, poste, photo)</summary>
+        <div class="admin-details-body">
+          <form method="POST" action="/admin/bureau/members/{{ m.id }}/update" enctype="multipart/form-data" class="admin-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="form-row-2">
+              <div class="field"><label>Nom complet *</label><input type="text" name="full_name" value="{{ m.full_name }}" required></div>
+              <div class="field"><label>Poste / Fonction *</label><input type="text" name="role" value="{{ m.role }}" required></div>
+            </div>
+            <div class="form-row-3">
+              <div class="field"><label>Numéro WhatsApp</label><input type="tel" name="whatsapp" value="{{ m.whatsapp_display }}" placeholder="+212 6XX XXX XXX ou +227..."></div>
+              <div class="field"><label>Ordre</label><input type="number" name="sort_order" value="{{ m.sort_order }}" min="1"></div>
+              <div class="field"><label>{% if m.photo_path %}Changer la photo{% else %}Ajouter une photo{% endif %}</label><input type="file" name="photo" accept="image/*"></div>
+            </div>
+            {% if m.photo_path %}
+            <div class="existing-media-box">
+              <p class="existing-media-title">Photo actuelle</p>
+              <div class="existing-media-grid existing-media-grid--single">
+                <div class="existing-media-card">
+                  <div class="existing-media-thumb-wrap">
+                    <button
+                      type="button"
+                      data-lightbox-src="{{ m.photo_path }}"
+                      data-lightbox-type="image"
+                      data-lightbox-caption="{{ m.full_name }} — {{ m.role }}"
+                      aria-label="Agrandir la photo de {{ m.full_name }}"
+                    >
+                      <img src="{{ m.photo_path }}" alt="" loading="lazy">
+                    </button>
+                    <span class="existing-media-removed-tag">Sera retirée</span>
+                  </div>
+                  <label class="existing-media-toggle">
+                    <input type="checkbox" name="remove_photo" value="1" class="visually-hidden" data-remove-existing data-remove-existing-single>
+                    <span data-toggle-label>Retirer</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+            {% endif %}
+            <div class="field"><label>Mission courte</label><input type="text" name="bio" value="{{ m.bio }}"></div>
+            <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+          </form>
+        </div>
+      </details>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted-small">Aucun membre saisi pour ce mandat.</p>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}

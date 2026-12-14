@@ -1,0 +1,359 @@
+"""Couche SQLite configurée en mode WAL pour la vitesse et la fiabilité sur Linux/ARM."""
+
+from __future__ import annotations
+
+import sqlite3
+import threading
+from contextlib import contextmanager
+from typing import Iterator
+
+from config import DATA_DIR, DATABASE_PATH
+
+_thread_local = threading.local()
+
+SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL DEFAULT '',
+    label TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'general',
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS checklist_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    profile TEXT NOT NULL CHECK (profile IN ('prive', 'public')),
+    title TEXT NOT NULL,
+    details TEXT NOT NULL DEFAULT '',
+    first_request_note TEXT NOT NULL DEFAULT '',
+    renewal_note TEXT NOT NULL DEFAULT '',
+    is_fee INTEGER NOT NULL DEFAULT 0,
+    replaceable_by_cite INTEGER NOT NULL DEFAULT 0,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE INDEX IF NOT EXISTS idx_checklist_profile_active
+    ON checklist_items (profile, active, sort_order);
+
+CREATE TABLE IF NOT EXISTS housing_listings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    district TEXT NOT NULL,
+    price_dh INTEGER NOT NULL CHECK (price_dh >= 0),
+    housing_type TEXT NOT NULL,
+    description TEXT NOT NULL,
+    contact_name TEXT NOT NULL DEFAULT '',
+    whatsapp TEXT NOT NULL,
+    bail_legalisable INTEGER NOT NULL DEFAULT 1,
+    charges_incluses INTEGER NOT NULL DEFAULT 0,
+    public_cible TEXT NOT NULL DEFAULT 'Mixte',
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+    manage_token_hash TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    approved_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_housing_status_date
+    ON housing_listings (status, approved_at, created_at);
+
+CREATE TABLE IF NOT EXISTS housing_media (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    listing_id INTEGER NOT NULL REFERENCES housing_listings(id) ON DELETE CASCADE,
+    media_type TEXT NOT NULL DEFAULT 'image' CHECK (media_type IN ('image', 'video')),
+    file_path TEXT NOT NULL,
+    poster_path TEXT NOT NULL DEFAULT '',
+    width INTEGER NOT NULL DEFAULT 0,
+    height INTEGER NOT NULL DEFAULT 0,
+    duration_sec INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_housing_media_listing ON housing_media (listing_id);
+
+CREATE TABLE IF NOT EXISTS events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    event_date TEXT NOT NULL,
+    start_time TEXT NOT NULL DEFAULT '10:00',
+    end_time TEXT NOT NULL DEFAULT '13:00',
+    location TEXT NOT NULL,
+    maps_url TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL,
+    image_path TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_events_date ON events (event_date);
+
+CREATE TABLE IF NOT EXISTS members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    full_name TEXT NOT NULL,
+    school TEXT NOT NULL,
+    field_of_study TEXT NOT NULL,
+    whatsapp TEXT NOT NULL UNIQUE,
+    whatsapp_display TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_members_school ON members (school);
+CREATE INDEX IF NOT EXISTS idx_members_field ON members (field_of_study);
+
+CREATE TABLE IF NOT EXISTS event_registrations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    registered_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (event_id, member_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_event_registrations_member
+    ON event_registrations (member_id);
+
+CREATE TABLE IF NOT EXISTS gallery_albums (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    year INTEGER NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_gallery_albums_year ON gallery_albums (year DESC);
+
+CREATE TABLE IF NOT EXISTS gallery_media (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    album_id INTEGER NOT NULL REFERENCES gallery_albums(id) ON DELETE CASCADE,
+    media_type TEXT NOT NULL DEFAULT 'image' CHECK (media_type IN ('image', 'video')),
+    file_path TEXT NOT NULL,
+    poster_path TEXT NOT NULL DEFAULT '',
+    caption TEXT NOT NULL DEFAULT '',
+    width INTEGER NOT NULL DEFAULT 0,
+    height INTEGER NOT NULL DEFAULT 0,
+    duration_sec INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_gallery_media_album_type
+    ON gallery_media (album_id, media_type);
+
+CREATE TABLE IF NOT EXISTS mandates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    label TEXT NOT NULL UNIQUE,
+    slogan TEXT NOT NULL DEFAULT '',
+    poster_path TEXT NOT NULL DEFAULT '',
+    is_active INTEGER NOT NULL DEFAULT 0,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS bureau_members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    mandate_id INTEGER NOT NULL REFERENCES mandates(id) ON DELETE CASCADE,
+    full_name TEXT NOT NULL,
+    role TEXT NOT NULL,
+    bio TEXT NOT NULL DEFAULT '',
+    whatsapp TEXT NOT NULL DEFAULT '',
+    photo_path TEXT NOT NULL DEFAULT '',
+    sort_order INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_bureau_members_mandate
+    ON bureau_members (mandate_id, sort_order);
+
+CREATE TABLE IF NOT EXISTS feedback (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL CHECK (category IN ('idee', 'signalement')),
+    message TEXT NOT NULL,
+    author_name TEXT NOT NULL DEFAULT '',
+    contact TEXT NOT NULL DEFAULT '',
+    target_type TEXT NOT NULL DEFAULT '',
+    target_id INTEGER NOT NULL DEFAULT 0,
+    is_read INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_feedback_read_created
+    ON feedback (is_read, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS submission_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ip_address TEXT NOT NULL,
+    module TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_submission_logs_ip_mod_date
+    ON submission_logs (ip_address, module, created_at);
+CREATE INDEX IF NOT EXISTS idx_submission_logs_created
+    ON submission_logs (created_at);
+
+CREATE TABLE IF NOT EXISTS travel_ads (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ad_type TEXT NOT NULL CHECK (ad_type IN ('colis_accepte', 'kilos_vente', 'valise_vente')),
+    title TEXT NOT NULL,
+    departure_city TEXT NOT NULL,
+    arrival_city TEXT NOT NULL,
+    travel_date TEXT NOT NULL,
+    capacity_or_weight TEXT NOT NULL DEFAULT '',
+    price_text TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL,
+    contact_name TEXT NOT NULL DEFAULT '',
+    whatsapp TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'approved' CHECK (status IN ('approved', 'rejected', 'pending')),
+    manage_token_hash TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_travel_ads_status_date
+    ON travel_ads (status, travel_date, created_at);
+
+CREATE TABLE IF NOT EXISTS community_services (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    business_name TEXT NOT NULL,
+    category TEXT NOT NULL,
+    district TEXT NOT NULL,
+    price_hint TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL,
+    image_path TEXT NOT NULL DEFAULT '',
+    whatsapp TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'approved' CHECK (status IN ('approved', 'rejected', 'pending')),
+    manage_token_hash TEXT NOT NULL DEFAULT '',
+    expires_at TEXT NOT NULL DEFAULT (datetime('now', '+60 days')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_community_services_status_exp
+    ON community_services (status, expires_at, created_at);
+"""
+
+
+def _open_configured_connection() -> sqlite3.Connection:
+    """Crée une connexion SQLite configurée une seule fois par thread worker."""
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(DATABASE_PATH), timeout=10.0, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA synchronous=NORMAL;")
+    conn.execute("PRAGMA foreign_keys=ON;")
+    conn.execute("PRAGMA busy_timeout=5000;")
+    conn.execute("PRAGMA cache_size=-8000;")
+    conn.execute("PRAGMA temp_store=MEMORY;")
+    conn.execute("PRAGMA mmap_size=67108864;")
+    return conn
+
+
+def get_connection() -> sqlite3.Connection:
+    """Retourne la connexion SQLite chaude du thread courant (cache page 8 Mo + mmap 64 Mo)."""
+    conn: sqlite3.Connection | None = getattr(_thread_local, "conn", None)
+    db_key: str | None = getattr(_thread_local, "db_path", None)
+    current_key = str(DATABASE_PATH)
+    if conn is not None and db_key == current_key:
+        try:
+            conn.in_transaction  # vérifie que la connexion n'a pas été fermée
+            return conn
+        except sqlite3.ProgrammingError:
+            pass
+    conn = _open_configured_connection()
+    _thread_local.conn = conn
+    _thread_local.db_path = current_key
+    return conn
+
+
+def close_thread_connection() -> None:
+    """Ferme proprement la connexion persistante du thread courant si ouverte."""
+    conn: sqlite3.Connection | None = getattr(_thread_local, "conn", None)
+    if conn is not None:
+        try:
+            conn.close()
+        except Exception:
+            pass
+        _thread_local.conn = None
+
+
+@contextmanager
+def db_session() -> Iterator[sqlite3.Connection]:
+    """Context manager ultra-rapide : zéro commit sur les lectures, rollback sûr sur erreur."""
+    conn = get_connection()
+    try:
+        yield conn
+        if conn.in_transaction:
+            conn.commit()
+    except Exception:
+        if conn.in_transaction:
+            conn.rollback()
+        raise
+
+
+def init_db() -> None:
+    """Initialise toutes les tables SQLite, active WAL (persistant) et applique les migrations légères."""
+    with db_session() as conn:
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.executescript(SCHEMA_SQL)
+        # Migrations sûres sur une base existante
+        existing_cols = {
+            row["name"] for row in conn.execute("PRAGMA table_info(housing_listings)").fetchall()
+        }
+        if "bail_legalisable" not in existing_cols:
+            conn.execute("ALTER TABLE housing_listings ADD COLUMN bail_legalisable INTEGER NOT NULL DEFAULT 1")
+        if "charges_incluses" not in existing_cols:
+            conn.execute("ALTER TABLE housing_listings ADD COLUMN charges_incluses INTEGER NOT NULL DEFAULT 0")
+        if "public_cible" not in existing_cols:
+            conn.execute("ALTER TABLE housing_listings ADD COLUMN public_cible TEXT NOT NULL DEFAULT 'Mixte'")
+
+        for media_table in ("gallery_media", "housing_media"):
+            m_cols = {
+                row["name"] for row in conn.execute(f"PRAGMA table_info({media_table})").fetchall()
+            }
+            if "poster_path" not in m_cols:
+                conn.execute(f"ALTER TABLE {media_table} ADD COLUMN poster_path TEXT NOT NULL DEFAULT ''")
+            if "duration_sec" not in m_cols:
+                conn.execute(f"ALTER TABLE {media_table} ADD COLUMN duration_sec INTEGER NOT NULL DEFAULT 0")
+
+        fb_cols = {row["name"] for row in conn.execute("PRAGMA table_info(feedback)").fetchall()}
+        if "target_type" not in fb_cols:
+            conn.execute("ALTER TABLE feedback ADD COLUMN target_type TEXT NOT NULL DEFAULT ''")
+        if "target_id" not in fb_cols:
+            conn.execute("ALTER TABLE feedback ADD COLUMN target_id INTEGER NOT NULL DEFAULT 0")
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_feedback_target ON feedback (target_type, target_id)"
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_submission_logs_created ON submission_logs (created_at)"
+        )
+
+        for ad_table in ("housing_listings", "travel_ads", "community_services"):
+            ad_cols = {
+                row["name"] for row in conn.execute(f"PRAGMA table_info({ad_table})").fetchall()
+            }
+            if "manage_token_hash" not in ad_cols:
+                conn.execute(
+                    f"ALTER TABLE {ad_table} ADD COLUMN manage_token_hash TEXT NOT NULL DEFAULT ''"
+                )
+
+        # Clé de configuration permettant de basculer publication directe / validation manuelle
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO settings (key, value, label, category)
+            VALUES (
+                'auto_publish_ads',
+                '1',
+                'Publication automatique des annonces (logement, colis, services)',
+                'moderation'
+            )
+            """
+        )
+
+        # Auto-nettoyage sûr d'éventuelles lignes enfants orphelines (cohérence FK garantie)
+        conn.execute(
+            """
+            DELETE FROM event_registrations
+            WHERE member_id NOT IN (SELECT id FROM members)
+               OR event_id NOT IN (SELECT id FROM events)
+            """
+        )
+        conn.execute(
+            "DELETE FROM housing_media WHERE listing_id NOT IN (SELECT id FROM housing_listings)"
+        )
+        conn.execute(
+            "DELETE FROM gallery_media WHERE album_id NOT IN (SELECT id FROM gallery_albums)"
+        )
+        conn.execute(
+            "DELETE FROM bureau_members WHERE mandate_id NOT IN (SELECT id FROM mandates)"
+        )

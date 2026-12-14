@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ico %}
+
+{% block content %}
+<section class="page-hero page-hero--compact">
+  <div class="container">
+    <span class="badge-pill">Aide-mémoire personnel</span>
+    <h1>Pièces à préparer — Carte de Séjour</h1>
+    <p class="page-lead">
+      Cochez vos documents pour voir ce qui est prêt et ce qu'il vous manque avant votre rendez-vous.
+    </p>
+    <div class="hero-disclaimer safety-alert" role="note">
+      <span class="safety-alert-ico" aria-hidden="true">{{ ico.shield_alert() }}</span>
+      <div class="safety-alert-body">
+        <span class="safety-alert-tag"><span class="safety-pulse-dot" aria-hidden="true"></span>Important</span>
+        <p>Aucun document ne se dépose sur ce site. Cette liste vous aide uniquement à préparer votre dossier papier à déposer en personne à la Préfecture de Police.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section--tight">
+  <div class="container checklist-layout">
+    <!-- En-tête officiel visible UNIQUEMENT à l'impression / export PDF -->
+    <header class="print-sheet-head" aria-hidden="true">
+      <img src="/static/uploads/brand/logo-anem.webp" alt="" width="44" height="44">
+      <div>
+        <h2>ANEM Rabat — Liste des pièces (Carte de Séjour)</h2>
+        <p id="print-sheet-meta" class="print-sheet-meta">Étudiant Privé • 1ère demande (100 DH — 1 an)</p>
+        <p class="print-sheet-note">Aide-mémoire personnel — Aucun dépôt en ligne : dossier papier à déposer à la Préfecture de Police.</p>
+      </div>
+    </header>
+
+    <!-- Ligne supérieure PC : Profil/Démarche à gauche + Encart réglementaire à droite -->
+    <div class="cs-top-row">
+      <!-- Carte unique compacte : Profil + Démarche + Option Cité -->
+      <div class="cs-setup-card">
+        <div class="cs-setup-grid">
+          <fieldset class="cs-fieldset">
+            <legend>1. Profil étudiant</legend>
+            <div class="cs-pills">
+              <label class="cs-pill">
+                <input type="radio" name="cs_profile" value="prive" checked>
+                <span><strong>Étudiant Privé</strong><small>Cachet homologation requis</small></span>
+              </label>
+              <label class="cs-pill">
+                <input type="radio" name="cs_profile" value="public">
+                <span><strong>Public / Boursier</strong><small>Faculté, public, AMCI</small></span>
+              </label>
+            </div>
+          </fieldset>
+
+          <fieldset class="cs-fieldset">
+            <legend>2. Démarche</legend>
+            <div class="cs-pills">
+              <label class="cs-pill">
+                <input type="radio" name="cs_step" value="first" checked>
+                <span><strong>1ère demande</strong><small>100 DH • 1 an</small></span>
+              </label>
+              <label class="cs-pill">
+                <input type="radio" name="cs_step" value="renewal">
+                <span><strong>Renouvellement</strong><small>300 DH • 3 ans</small></span>
+              </label>
+            </div>
+          </fieldset>
+        </div>
+
+        <!-- Option Cité universitaire (intégrée dans la carte, visible si Public) -->
+        <div class="cs-cite-row" id="cite-toggle-box" hidden>
+          <label class="checkbox-inline">
+            <input type="checkbox" id="cs-in-cite">
+            <span>
+              <strong>Je vis en cité universitaire</strong>
+              <small>Enlève le bail, la facture d'électricité (REDAL) et la quittance de loyer.</small>
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Encarts réglementaires dynamiques selon profil -->
+      <div class="alert-box alert-box--orange" id="notice-prive">
+        <strong>Guichet d'homologation (cachet officiel pour écoles privées) :</strong>
+        <p class="homologation-hours">{{ settings.homologation_horaires or 'Lundi et Mercredi : 09h30 – 12h30 | Vendredi : 09h30 – 12h00' }}</p>
+        <p class="muted-small">Venez tôt avec votre attestation d'inscription originale pour la faire tamponner avant d'aller à la Préfecture.</p>
+      </div>
+
+      <div class="alert-box alert-box--green" id="notice-public" hidden>
+        <strong>À retenir — Étudiant Public / Boursier :</strong>
+        <p>L'<strong>attestation d'hébergement en cité universitaire</strong> remplace le contrat de bail, la facture d'électricité (REDAL) et la quittance de loyer.</p>
+      </div>
+    </div>
+
+    <!-- Mini-guide repliable (zéro scroll en plus) + 2 lieux clés Google Maps -->
+    <div class="cs-tools-row">
+      <details class="cs-order-guide">
+        <summary class="cs-order-summary">
+          <span>Dans quel ordre préparer ses papiers ? (4 étapes)</span>
+          <span class="cs-order-chevron" aria-hidden="true">▾</span>
+        </summary>
+        <ol class="cs-order-steps">
+          <li>
+            <strong>1. École &amp; homologation</strong>
+            <span>Récupérez votre attestation originale (et homologation si école privée).</span>
+          </li>
+          <li>
+            <strong>2. Légalisations (Moqataa / mairie)</strong>
+            <span>Légalisez passeport (identité + entrée), bail et bourse ou justificatif de ressources.</span>
+          </li>
+          <li>
+            <strong>3. Médecin, casier &amp; photos</strong>
+            <span>Certificat médical, casier judiciaire (&lt; 3 mois) et 7 photos fond gris clair.</span>
+          </li>
+          <li>
+            <strong>4. Timbre &amp; Préfecture</strong>
+            <span>Prenez le timbre (100 ou 300 DH), déposez le dossier et gardez une copie du récépissé.</span>
+          </li>
+        </ol>
+      </details>
+
+      <div class="places-strip cs-places">
+        <a href="https://www.google.com/maps/search/?api=1&query=Prefecture+de+Police+Rabat" target="_blank" rel="noopener noreferrer" class="place-chip">
+          {{ ico.map_pin() }} Préfecture de Police
+        </a>
+        <a href="{{ settings.ambassade_maps_url or 'https://www.google.com/maps/search/?api=1&query=Ambassade+du+Niger+Sidi+Larbi+Essayeh+Rabat' }}" target="_blank" rel="noopener noreferrer" class="place-chip">
+          {{ ico.map_pin() }} Ambassade du Niger
+        </a>
+      </div>
+    </div>
+
+    <!-- Barre de progression sticky + filtre Toutes / Manquantes -->
+    <div class="progress-panel progress-panel--sticky" aria-live="polite">
+      <div class="progress-top">
+        <div>
+          <strong id="progress-label">0 / 11 prêtes — 11 pièces manquantes</strong>
+          <span class="progress-fee" id="fee-summary">Frais de timbre : 100 DH (Première demande — carte valable 1 an)</span>
+        </div>
+        <span class="progress-percent" id="progress-percent">0%</span>
+      </div>
+      <progress id="progress-bar" max="100" value="0">0%</progress>
+      <div class="progress-footer-bar">
+        <div class="cs-filter-group" role="group" aria-label="Filtrer les pièces">
+          <button type="button" class="cs-filter-btn is-active" id="cs-filter-all" aria-pressed="true">
+            Toutes (<span id="cs-count-all">11</span>)
+          </button>
+          <button type="button" class="cs-filter-btn" id="cs-filter-missing" aria-pressed="false">
+            Manquantes (<span id="cs-count-missing">11</span>)
+          </button>
+        </div>
+
+        <div class="progress-actions">
+          <button type="button" class="btn btn-wa btn-sm" id="btn-share-wa">{{ ico.wa() }} Partager</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-print-checklist">Imprimer / PDF</button>
+          <button type="button" class="btn btn-ghost-dark btn-sm" id="btn-reset-checklist">Tout décocher</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bandeau de validation affiché uniquement lorsque 100 % des pièces sont cochées -->
+    <div class="cs-complete-banner" id="cs-complete-banner" role="status" hidden>
+      <div>
+        <strong>Toutes vos pièces sont prêtes !</strong>
+        <p>Vous pouvez déposer votre dossier papier à la Préfecture de Police. Pensez à garder une copie de votre récépissé.</p>
+      </div>
+      <a href="https://www.google.com/maps/search/?api=1&query=Prefecture+de+Police+Rabat" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">
+        {{ ico.map_pin() }} Préfecture de Police
+      </a>
+    </div>
+
+    <!-- Liste interactive compacte -->
+    <ol class="checklist-items" id="checklist-list">
+      {% for item in checklist.prive %}
+      <li class="check-row">
+        <label class="check-label">
+          <input type="checkbox" disabled>
+          <span class="check-content">
+            <strong>{{ item.title }}</strong>
+            {% if item.details %}<small>{{ item.details }}</small>{% endif %}
+          </span>
+        </label>
+      </li>
+      {% endfor %}
+    </ol>
+
+    <div class="callout-strip">
+      <div>
+        <strong>Une question sur votre dossier ?</strong>
+        <p>Contactez le bureau ANEM Rabat sur WhatsApp pour être orienté(e).</p>
+      </div>
+      {% set help_wa = settings.whatsapp_communication or settings.whatsapp_sg %}
+      {% if help_wa %}
+      <a
+        href="{{ wa_url(help_wa, "Bonjour ANEM Rabat, j'ai une question concernant mon dossier de carte de séjour.") }}"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="btn btn-wa btn-sm"
+      >
+        {{ ico.wa() }} Demander de l'aide
+      </a>
+      {% endif %}
+    </div>
+
+    <footer class="print-sheet-foot" aria-hidden="true">
+      Fiche mémo ANEM Rabat — Vérifiez vos pièces cochées avant le dépôt en personne à la Préfecture de Police (Service des Étrangers).
+    </footer>
+  </div>
+</section>
+
+<script id="checklist-data" type="application/json">{{ checklist | tojson }}</script>
+<script id="checklist-meta" type="application/json">
+  {{ {"homologation": settings.homologation_horaires or "Lundi et Mercredi : 09h30 – 12h30 | Vendredi : 09h30 – 12h00", "url": canonical_url} | tojson }}
+</script>
+{% endblock %}

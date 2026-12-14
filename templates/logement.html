@@ -1,0 +1,349 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ico %}
+
+{% block content %}
+<section class="page-hero page-hero--compact">
+  <div class="container">
+    <span class="badge-pill">Entraide logement</span>
+    <h1>Logement &amp; Colocation à Rabat</h1>
+    <p class="page-lead">
+      Trouvez une colocation, une chambre ou un studio et contactez directement l'annonceur sur WhatsApp.
+    </p>
+    <div class="hero-disclaimer safety-alert" role="note">
+      <span class="safety-alert-ico" aria-hidden="true">{{ ico.shield_alert() }}</span>
+      <div class="safety-alert-body">
+        <span class="safety-alert-tag"><span class="safety-pulse-dot" aria-hidden="true"></span>Prudence</span>
+        <p>Annonces partagées par la communauté. Visitez toujours le logement en personne et ne payez rien à l'avance.</p>
+      </div>
+    </div>
+    <div class="hero-actions">
+      <button type="button" class="btn btn-hero" data-open-dialog="housing-modal">
+        {{ ico.plus() }} Proposer un logement
+      </button>
+    </div>
+  </div>
+</section>
+
+<section class="section section--tight">
+  <div class="container">
+    <!-- Mini-rappel pratique repliable (zéro répétition avec le bandeau du haut) -->
+    <details class="cs-order-guide housing-safety">
+      <summary class="cs-order-summary">
+        <span>2 points importants avant de signer un bail</span>
+        <span class="cs-order-chevron" aria-hidden="true">▾</span>
+      </summary>
+      <ol class="cs-order-steps cs-order-steps--2">
+        <li>
+          <strong>1. Contrat de bail légalisable</strong>
+          <span>Si vous ne vivez pas en cité universitaire, ce contrat est obligatoire pour la carte de séjour.</span>
+        </li>
+        <li>
+          <strong>2. Charges comprises ou non</strong>
+          <span>Demandez clairement si l'eau, l'électricité (REDAL), le Wi-Fi et le syndic sont inclus dans le loyer.</span>
+        </li>
+      </ol>
+    </details>
+
+    <!-- Accès discret aux annonces publiées depuis cet appareil (localStorage) -->
+    <div class="my-ads-bar" data-my-ads-bar="logement" hidden></div>
+
+    <!-- Barre de recherche instantanée + raccourcis 1 clic -->
+    <search class="search-strip">
+      <form method="GET" action="/logement" class="search-strip-form" data-live-search="1">
+        <span class="search-strip-ico" aria-hidden="true">{{ ico.search() }}</span>
+        <label for="search-logement" class="visually-hidden">Rechercher un logement</label>
+        <input
+          type="search"
+          id="search-logement"
+          name="q"
+          value="{{ q }}"
+          class="search-strip-input"
+          enterkeyhint="search"
+          autocomplete="off"
+          placeholder="Rechercher : Agdal, studio, filles, bail, 1500..."
+        >
+        <span class="search-strip-count">{{ pagination.total }} annonce{% if pagination.total > 1 %}s{% endif %}</span>
+        {% if has_active_filters %}
+        <a href="/logement" class="btn btn-outline btn-xs">Effacer</a>
+        {% endif %}
+        <noscript><button type="submit" class="btn btn-primary btn-xs">Chercher</button></noscript>
+      </form>
+    </search>
+
+    <div class="search-quick-chips" aria-label="Recherches rapides logement">
+      {% for chip_label, chip_q in [('Agdal', 'Agdal'), ('Al Irfane', 'Al Irfane'), ('Filles', 'Filles'), ('Studio', 'Studio'), ('Bail légalisable', 'bail')] %}
+      <a href="/logement?q={{ chip_q | urlencode }}" class="ai-suggestion-chip {% if q | lower == chip_q | lower %}is-active{% endif %}">{{ chip_label }}</a>
+      {% endfor %}
+    </div>
+
+    <!-- Grille paginée adaptative (pleine largeur sur PC) -->
+    {% if listings %}
+    {% set h_count = listings | length %}
+    <div class="housing-grid {% if h_count == 1 %}housing-grid--1{% elif h_count == 2 %}housing-grid--2{% elif h_count == 3 %}housing-grid--3{% else %}housing-grid--4{% endif %}">
+      {% for item in listings %}
+      <article class="housing-card housing-card--media" id="logement-{{ item.id }}">
+        {% if item.media %}
+        <button
+          type="button"
+          class="housing-cover housing-cover--clickable"
+          data-open-housing-media="{{ item.id }}"
+          aria-label="Voir les photos et vidéos de {{ item.title }}"
+        >
+          {% if item.cover_image %}
+          <img src="{{ item.cover_image }}" alt="{{ item.title }}" width="640" height="400" {% if loop.index == 1 %}loading="eager" fetchpriority="high"{% elif loop.index == 2 %}loading="eager"{% else %}loading="lazy"{% endif %} decoding="async">
+          {% else %}
+          <span class="housing-video-placeholder">{{ ico.video() }} Vidéo de visite disponible</span>
+          {% endif %}
+          <span class="expand-pill expand-pill--tl">{{ ico.expand() }} Agrandir</span>
+          <strong class="cover-price">{{ item.price_dh }} DH / mois</strong>
+          <span class="cover-media-badges">
+            {% if item.photo_count %}<span>{{ ico.camera() }} {{ item.photo_count }}</span>{% endif %}
+            {% if item.has_video %}<span>{{ ico.video() }} Vidéo</span>{% endif %}
+          </span>
+        </button>
+        {% else %}
+        <div class="housing-no-media-head">
+          <span class="housing-no-media-loc">
+            <span class="housing-no-media-ico" aria-hidden="true">{{ ico.home() }}</span>
+            <span>{{ item.housing_type }} • {{ item.district }}</span>
+          </span>
+          <strong class="housing-price-pill">{{ item.price_dh }} DH / mois</strong>
+        </div>
+        {% endif %}
+
+        <div class="housing-body">
+          <div class="event-badges">
+            {% if item.media %}<span class="chip">{{ item.housing_type }}</span>{% endif %}
+            <span class="chip">{{ item.public_cible or 'Mixte' }}</span>
+            {% if item.bail_legalisable %}<span class="chip chip--ok">Bail légalisable</span>{% endif %}
+            {% if item.charges_incluses %}<span class="chip">Charges incluses</span>{% endif %}
+          </div>
+
+          <h3>{{ item.title }}</h3>
+          <p class="meta-line">
+            {% if item.media %}<strong>Quartier :</strong> {{ item.district }} • {% endif %}<strong>Contact :</strong> {{ item.contact_name or "Propriétaire / Colocataire" }}
+          </p>
+          <p class="card-excerpt">{{ item.description }}</p>
+
+          <div class="card-actions">
+            <a
+              href="{{ item.whatsapp_url }}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-wa btn-sm"
+              title="Écrire directement à {{ item.contact_name or 'l\'annonceur' }} ({{ item.whatsapp_display }})"
+            >
+              {{ ico.wa() }} Contacter {{ item.contact_name or "l'annonceur" }}
+            </a>
+            <button
+              type="button"
+              class="btn btn-ghost-dark btn-sm"
+              data-share-housing="{{ item.id }}"
+              data-share-title="{{ item.title }}"
+              data-share-district="{{ item.district }}"
+              data-share-price="{{ item.price_dh }}"
+              data-share-type="{{ item.housing_type }}"
+              data-share-cible="{{ item.public_cible or 'Mixte' }}"
+              data-share-bail="{{ '1' if item.bail_legalisable else '0' }}"
+              title="Partager cette annonce sur WhatsApp"
+              aria-label="Partager l'annonce {{ item.title }} sur WhatsApp"
+            >
+              {{ ico.share() }} Partager
+            </button>
+          </div>
+
+          <div class="housing-card-foot">
+            <span class="muted-small">Valable encore {{ item.days_remaining }} j</span>
+            <button
+              type="button"
+              class="housing-report-link"
+              data-report-action="/logement/{{ item.id }}/signaler"
+              data-report-title="{{ item.title }}"
+              data-report-hint="Ex : déjà loué, numéro injoignable, annonce douteuse..."
+            >
+              {{ ico.flag() }} Signaler
+            </button>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    {% include "_pagination.html" %}
+    {% else %}
+    <div class="empty-box">
+      {% if q %}
+      <p>Aucun logement trouvé pour « {{ q }} ». Essayez un autre mot (ex : Agdal, studio, filles).</p>
+      {% else %}
+      <p>Aucune annonce de logement disponible pour le moment.</p>
+      {% endif %}
+      <div class="card-actions" style="justify-content:center;">
+        {% if has_active_filters %}
+        <a href="/logement" class="btn btn-outline btn-sm">Tout afficher</a>
+        {% endif %}
+        <button type="button" class="btn btn-primary btn-sm" data-open-dialog="housing-modal">
+          {{ ico.plus() }} Proposer un logement
+        </button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<!-- Modale Proposer un logement (3 étapes claires + zones d'upload élégantes + validation WhatsApp) -->
+<dialog id="housing-modal" class="app-dialog" closedby="any" aria-labelledby="housing-modal-title">
+  <div class="dialog-ribbon" aria-hidden="true">
+    <span class="ribbon-orange"></span>
+    <span class="ribbon-white"></span>
+    <span class="ribbon-green"></span>
+  </div>
+  <div class="dialog-header">
+    <div>
+      <h1 id="housing-modal-title" class="dialog-title">Proposer un logement ou une colocation</h1>
+      <p class="dialog-subtitle">
+        {% if auto_publish %}Publication directe et gratuite (visible pendant 30 jours).{% else %}Transmise au bureau avant mise en ligne (durée 30 jours).{% endif %}
+      </p>
+    </div>
+    <form method="dialog">
+      <button type="submit" class="dialog-close" aria-label="Fermer">&times;</button>
+    </form>
+  </div>
+  <div class="dialog-body">
+    <form method="POST" action="/logement" enctype="multipart/form-data" class="modal-form">
+      <div class="hp-field" aria-hidden="true">
+        <label for="housing-website">Ne pas remplir</label>
+        <input type="text" id="housing-website" name="website" tabindex="-1" autocomplete="off">
+      </div>
+
+      <!-- Étape 1 : Le logement -->
+      <div class="form-step-group">
+        <div class="form-step-head">
+          <span class="form-step-num">1</span>
+          <strong>Le logement</strong>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="h-title">Titre de l'annonce <span aria-hidden="true">*</span></label>
+            <input type="text" id="h-title" name="title" required minlength="4" maxlength="120" placeholder="Ex : Chambre lumineuse proche Tram">
+          </div>
+          <div class="field">
+            <label for="h-district">Quartier <span aria-hidden="true">*</span></label>
+            <input type="text" id="h-district" name="district" list="rabat-districts" required placeholder="Agdal, Al Irfane, Salé...">
+            <datalist id="rabat-districts">
+              <option value="Agdal"></option>
+              <option value="Al Irfane"></option>
+              <option value="Hassan"></option>
+              <option value="Océan"></option>
+              <option value="Akkari"></option>
+              <option value="Takaddoum"></option>
+              <option value="Kamra"></option>
+              <option value="Salé Tabriquet"></option>
+              <option value="Salé Bettana"></option>
+            </datalist>
+          </div>
+        </div>
+
+        <div class="form-row-3">
+          <div class="field">
+            <label for="h-price">Loyer (DH/mois) <span aria-hidden="true">*</span></label>
+            <input type="number" id="h-price" name="price_dh" required min="200" max="20000" step="50" inputmode="numeric" placeholder="1200">
+          </div>
+          <div class="field">
+            <label for="h-type">Type <span aria-hidden="true">*</span></label>
+            <select id="h-type" name="housing_type" required>
+              <option value="Colocation">Colocation</option>
+              <option value="Chambre">Chambre individuelle</option>
+              <option value="Studio">Studio</option>
+              <option value="Appartement">Appartement</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="h-cible">Pour qui ?</label>
+            <select id="h-cible" name="public_cible">
+              <option value="Mixte">Tout le monde (Mixte)</option>
+              <option value="Filles">Filles uniquement</option>
+              <option value="Garçons">Garçons uniquement</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="inline-checks">
+          <label class="checkbox-inline"><input type="checkbox" name="bail_legalisable" value="1" checked> <span>Bail légalisable (demandé pour la carte de séjour)</span></label>
+          <label class="checkbox-inline"><input type="checkbox" name="charges_incluses" value="1"> <span>Charges incluses (eau / électricité / Wi-Fi)</span></label>
+        </div>
+
+        <div class="field">
+          <label for="h-desc">Description <span aria-hidden="true">*</span></label>
+          <textarea id="h-desc" name="description" rows="3" required minlength="10" maxlength="800" placeholder="Proximité tram/faculté, équipements, disponibilité..."></textarea>
+        </div>
+      </div>
+
+      <!-- Étape 2 : Photos & vidéo -->
+      <div class="form-step-group">
+        <div class="form-step-head">
+          <span class="form-step-num">2</span>
+          <strong>Photos &amp; vidéo de visite</strong>
+          <span class="muted-small">(optionnel, recommandé)</span>
+        </div>
+        <div class="form-row-2">
+          <label class="upload-dropzone" for="h-photos">
+            <input type="file" id="h-photos" name="photos" multiple accept="image/*" class="visually-hidden" data-preview-target="housing-photo-preview" data-upload-status="h-photos-status" data-upload-kind="photos">
+            <span class="upload-dropzone-ico" aria-hidden="true">{{ ico.camera() }}</span>
+            <span class="upload-dropzone-text">
+              <strong>Ajouter des photos</strong>
+              <small id="h-photos-status">Depuis votre téléphone (5 max)</small>
+            </span>
+          </label>
+
+          <label class="upload-dropzone" for="h-video">
+            <input type="file" id="h-video" name="video" accept="video/mp4,video/webm" class="visually-hidden" data-preview-target="housing-video-preview" data-upload-status="h-video-status" data-upload-kind="video">
+            <span class="upload-dropzone-ico" aria-hidden="true">{{ ico.video() }}</span>
+            <span class="upload-dropzone-text">
+              <strong>Vidéo de visite</strong>
+              <small id="h-video-status">1 courte vidéo (facultatif)</small>
+            </span>
+          </label>
+        </div>
+        <div id="housing-photo-preview" class="photo-preview-strip" hidden></div>
+        <div id="housing-video-preview" class="photo-preview-strip" hidden></div>
+      </div>
+
+      <!-- Étape 3 : Vos coordonnées directes -->
+      <div class="form-step-group">
+        <div class="form-step-head">
+          <span class="form-step-num">3</span>
+          <strong>Votre contact WhatsApp direct</strong>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="h-name">Votre nom / prénom <span aria-hidden="true">*</span></label>
+            <input type="text" id="h-name" name="contact_name" required minlength="2" autocomplete="name" maxlength="80" placeholder="Moussa A.">
+          </div>
+          <div class="field">
+            <label for="h-wa">Votre numéro WhatsApp <span aria-hidden="true">*</span></label>
+            <input
+              type="tel"
+              id="h-wa"
+              name="whatsapp"
+              required
+              autocomplete="tel"
+              inputmode="tel"
+              data-validate-wa
+              aria-describedby="h-wa-error"
+              placeholder="+212 6XX XXX XXX ou +227 XX XX XX XX"
+            >
+            <span class="field-error" id="h-wa-error" role="alert" hidden></span>
+            <span class="field-hint">Les intéressés vous contacteront directement sur ce numéro.</span>
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block">
+        {% if auto_publish %}Publier l'annonce maintenant{% else %}Envoyer l'annonce pour validation{% endif %}
+      </button>
+    </form>
+  </div>
+</dialog>
+
+<script id="housing-listings-data" type="application/json">{{ listings | tojson }}</script>
+{% endblock %}

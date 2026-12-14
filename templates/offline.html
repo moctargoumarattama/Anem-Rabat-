@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section">
+  <div class="container empty-box empty-box--large" style="max-width:640px;">
+    <img src="/static/uploads/brand/logo-anem.webp" alt="ANEM Rabat" width="76" height="76" style="margin:0 auto 0.9rem;border-radius:50%;">
+    <span class="chip chip--warn">Mode hors-ligne</span>
+    <h1 style="margin-top:0.5rem;">Pas de connexion internet</h1>
+    <p class="muted-small">
+      Vous pouvez toujours consulter votre liste de pièces (Carte de séjour) ou le Guide déjà enregistrés sur votre téléphone, ou appeler les urgences au Maroc :
+    </p>
+
+    <div class="urgent-numbers" style="margin:1.2rem 0;">
+      <a class="urgent-pill" href="tel:19"><strong>19</strong><span>Police</span></a>
+      <a class="urgent-pill" href="tel:15"><strong>15</strong><span>Pompiers</span></a>
+      <a class="urgent-pill" href="tel:177"><strong>177</strong><span>Gendarmerie</span></a>
+      <a class="urgent-pill urgent-pill--soft" href="/carte-sejour"><strong>Pièces</strong><span>Carte séjour</span></a>
+    </div>
+
+    <div class="card-actions" style="justify-content:center;">
+      <button type="button" class="btn btn-primary" data-reload-page>Réessayer</button>
+      <a href="/" class="btn btn-outline">Accueil</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

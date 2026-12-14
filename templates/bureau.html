@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ico %}
+
+{% block content %}
+<section class="page-hero page-hero--compact">
+  <div class="container">
+    <span class="badge-pill">L'équipe ANEM Rabat</span>
+    <h1>Bureau Exécutif &amp; Archives</h1>
+    <p class="page-lead">
+      Les membres élus du bureau actuel et les anciens mandats.
+    </p>
+
+    <div class="tab-bar" role="tablist" aria-label="Mandats du bureau">
+      <button type="button" role="tab" class="tab-btn is-active" id="tab-active-btn" aria-selected="true" aria-controls="panel-active">
+        Mandat {{ active_mandate.label if active_mandate else 'Actuel' }}
+      </button>
+      <button type="button" role="tab" class="tab-btn" id="tab-archives-btn" aria-selected="false" aria-controls="panel-archives">
+        Anciens bureaux ({{ archive_mandates|length }})
+      </button>
+    </div>
+  </div>
+</section>
+
+<section class="section section--tight">
+  <div class="container">
+    <!-- Onglet Mandat Actif -->
+    <div id="panel-active" role="tabpanel" aria-labelledby="tab-active-btn">
+      {% if active_mandate %}
+      <div class="mandate-banner">
+        <div>
+          <span class="feature-tag">Mandat {{ active_mandate.label }}</span>
+          <h2>Bureau Exécutif {{ active_mandate.label }}</h2>
+          {% if active_mandate.slogan %}<p class="mandate-slogan">« {{ active_mandate.slogan }} »</p>{% endif %}
+        </div>
+        {% if active_mandate.poster_path %}
+        <div class="inline-actions">
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            data-lightbox-src="{{ active_mandate.poster_path }}"
+            data-lightbox-caption="Affiche officielle — Bureau Exécutif ANEM Rabat {{ active_mandate.label }}"
+            data-lightbox-group="bureau-posters"
+          >
+            {{ ico.expand() }} Voir l'affiche
+          </button>
+          <a href="{{ active_mandate.poster_path }}" download class="btn btn-outline btn-sm" title="Télécharger l'affiche officielle">
+            {{ ico.download() }} Télécharger
+          </a>
+          <button
+            type="button"
+            class="btn btn-ghost-dark btn-sm"
+            data-share-media="Bureau Exécutif ANEM Rabat {{ active_mandate.label }}"
+            data-share-url="/bureau"
+            title="Partager sur WhatsApp"
+          >
+            {{ ico.share() }} Partager
+          </button>
+        </div>
+        {% endif %}
+      </div>
+
+      {% if active_mandate.members %}
+      {% set wa_members_count = active_mandate.members | selectattr('whatsapp_url') | list | length %}
+      {% set photo_members_count = active_mandate.members | selectattr('photo_path') | list | length %}
+      {% if wa_members_count > 0 and wa_members_count < active_mandate.members|length %}
+      <div class="bureau-filter-bar">
+        <div class="cs-filter-group" role="group" aria-label="Filtrer les membres du bureau">
+          <button type="button" class="cs-filter-btn is-active" data-bureau-filter="all" aria-pressed="true">
+            Tout le bureau ({{ active_mandate.members|length }})
+          </button>
+          <button type="button" class="cs-filter-btn" data-bureau-filter="wa" aria-pressed="false">
+            Contact WhatsApp direct ({{ wa_members_count }})
+          </button>
+        </div>
+        {% if photo_members_count > 0 %}
+        <span class="muted-small bureau-filter-hint">Touchez un portrait pour l'agrandir</span>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      {% set sg = active_mandate.members[0] %}
+      <!-- Carte vedette horizontale du Secrétaire Général -->
+      <div class="bureau-lead-wrap">
+        <article class="member-card member-card--lead" data-bureau-member data-has-wa="{{ '1' if sg.whatsapp_url else '0' }}">
+          {% if sg.photo_path %}
+          <button
+            type="button"
+            class="member-avatar member-avatar--lg avatar-expand-btn"
+            data-lightbox-src="{{ sg.photo_path }}"
+            data-lightbox-caption="{{ sg.full_name }} — {{ sg.role }}"
+            data-lightbox-group="bureau-active"
+            aria-label="Agrandir le portrait de {{ sg.full_name }}"
+          >
+            <img src="{{ sg.photo_path }}" alt="Portrait de {{ sg.full_name }}" width="128" height="128" fetchpriority="high" decoding="async">
+          </button>
+          {% else %}
+          <div class="member-avatar member-avatar--lg">
+            <span class="avatar-initials" aria-hidden="true">{{ sg.initials }}</span>
+          </div>
+          {% endif %}
+          <div class="member-info member-info--lead">
+            <span class="member-role">{{ sg.role }}</span>
+            <h3>{{ sg.full_name }}</h3>
+            {% if sg.bio %}<p class="member-bio">{{ sg.bio }}</p>{% endif %}
+            {% if sg.whatsapp_url %}
+            <a href="{{ sg.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-sm">
+              {{ ico.wa() }} Contacter sur WhatsApp
+            </a>
+            {% endif %}
+          </div>
+        </article>
+      </div>
+
+      {% if active_mandate.members|length > 1 %}
+      <div class="bureau-grid">
+        {% for member in active_mandate.members[1:] %}
+        <article class="member-card" data-bureau-member data-has-wa="{{ '1' if member.whatsapp_url else '0' }}">
+          {% if member.photo_path %}
+          <button
+            type="button"
+            class="member-avatar avatar-expand-btn"
+            data-lightbox-src="{{ member.photo_path }}"
+            data-lightbox-caption="{{ member.full_name }} — {{ member.role }}"
+            data-lightbox-group="bureau-active"
+            aria-label="Agrandir le portrait de {{ member.full_name }}"
+          >
+            <img src="{{ member.photo_path }}" alt="Portrait de {{ member.full_name }}" width="104" height="104" decoding="async">
+          </button>
+          {% else %}
+          <div class="member-avatar">
+            <span class="avatar-initials" aria-hidden="true">{{ member.initials }}</span>
+          </div>
+          {% endif %}
+          <div class="member-info">
+            <span class="member-role">{{ member.role }}</span>
+            <h3>{{ member.full_name }}</h3>
+            {% if member.bio %}<p class="member-bio">{{ member.bio }}</p>{% endif %}
+            {% if member.whatsapp_url %}
+            <a href="{{ member.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-sm member-wa-btn">
+              {{ ico.wa() }} WhatsApp
+            </a>
+            {% endif %}
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% endif %}
+      {% else %}
+      <div class="empty-box"><p>Aucun mandat actif enregistré pour le moment.</p></div>
+      {% endif %}
+    </div>
+
+    <!-- Onglet Anciens Bureaux -->
+    <div id="panel-archives" role="tabpanel" aria-labelledby="tab-archives-btn" hidden>
+      {% if archive_mandates %}
+        {% for mandate in archive_mandates %}
+        <article class="archive-mandate-card">
+          <div class="archive-mandate-head">
+            <div>
+              <span class="chip">Archive</span>
+              <h2>Mandat {{ mandate.label }}</h2>
+              {% if mandate.slogan %}<p class="mandate-slogan">« {{ mandate.slogan }} »</p>{% endif %}
+            </div>
+            {% if mandate.poster_path %}
+            <a href="{{ mandate.poster_path }}" download class="btn btn-outline btn-sm">{{ ico.download() }} Affiche</a>
+            {% endif %}
+          </div>
+
+          <div class="archive-mandate-body">
+            {% if mandate.poster_path %}
+            <button
+              type="button"
+              class="archive-poster-btn media-expand-wrap"
+              data-lightbox-src="{{ mandate.poster_path }}"
+              data-lightbox-caption="Bureau Exécutif ANEM Rabat {{ mandate.label }}"
+              data-lightbox-group="bureau-posters"
+              aria-label="Agrandir l'affiche du bureau {{ mandate.label }}"
+            >
+              <img src="{{ mandate.poster_path }}" alt="Affiche du Bureau Exécutif ANEM Rabat {{ mandate.label }}" width="560" height="560" loading="lazy">
+              <span class="expand-pill">{{ ico.expand() }} Agrandir</span>
+            </button>
+            {% endif %}
+
+            {% if mandate.members %}
+            <ul class="archive-member-list">
+              {% for m in mandate.members %}
+              <li>
+                <strong>{{ m.full_name }}</strong>
+                <span>{{ m.role }}</span>
+              </li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+          </div>
+        </article>
+        {% endfor %}
+      {% else %}
+      <div class="empty-box"><p>Aucun ancien mandat archivé pour le moment.</p></div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
