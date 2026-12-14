@@ -57,7 +57,7 @@
         <a href="/admin/feedback" {% if active_nav == 'feedback' %}aria-current="page"{% endif %}>
           Boîte à idées {% if counts and counts.unread_feedback %}<span class="nav-badge nav-badge--alert">{{ counts.unread_feedback }}</span>{% endif %}
         </a>
-        <a href="/tresorerie" data-no-spa>Trésorerie</a>
+        <a href="/tresorerie" data-no-spa {% if is_finance_page %}aria-current="page"{% endif %}>Trésorerie</a>
         <a href="/admin/settings" {% if active_nav == 'settings' %}aria-current="page"{% endif %}>Paramètres</a>
       </div>
     </nav>
@@ -84,5 +84,6 @@
   {% include "_ui_overlays.html" %}
 
   <script src="/static/js/app.js?v=48" defer></script>
+  {% block scripts_extra %}{% endblock %}
 </body>
 </html>

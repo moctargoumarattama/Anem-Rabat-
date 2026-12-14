@@ -128,6 +128,53 @@
   box-shadow: 0 2px 8px rgba(7, 30, 22, 0.2);
 }
 
+/* Sous-barre d'onglets Trésorerie intégrée dans l'Admin ou en mode dédié */
+.fin-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  background: #fff;
+  border: 1px solid #DCE7E1;
+  border-radius: 14px;
+  padding: 0.45rem 0.65rem;
+  margin-bottom: 1.15rem;
+  box-shadow: 0 2px 8px rgba(15, 42, 34, 0.04);
+}
+
+.fin-subnav-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.fin-subnav-links a {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.46rem 0.95rem;
+  border-radius: 999px;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.88rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.fin-subnav-links a:hover {
+  background: #EFF6F2;
+  color: var(--brand-green-dark);
+}
+
+.fin-subnav-links a[aria-current="page"] {
+  background: var(--brand-green);
+  color: #fff;
+  font-weight: 700;
+}
+
 .fin-main {
   padding: 1.4rem 0 3.5rem;
 }

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+  <title>{{ page_title }}</title>
+  <meta name="robots" content="noindex, nofollow">
+  <style>html,body{background:#F4F7F5;color:#10221C}</style>
+  <link rel="icon" href="/static/uploads/brand/favicon.ico?v=2" sizes="any">
+  <link rel="stylesheet" href="/static/css/main.css?v=51">
+  <link rel="stylesheet" href="/static/css/admin.css?v=16">
+  {% block head_extra %}{% endblock %}
+</head>
+<body class="fin-body" data-spa-scope="finance">
+  <header class="fin-topbar">
+    <div class="container fin-topbar-inner">
+      <a class="fin-brand" href="/tresorerie">
+        <img src="/static/uploads/brand/logo-anem.webp" alt="" width="34" height="34">
+        <span><strong>Trésorerie</strong><span class="fin-brand-sub"> ANEM Rabat</span></span>
+      </a>
+
+      <div class="fin-user-bar">
+        <span class="fin-role-chip {% if finance_actor.role == 'lecture' %}fin-role-chip--lecture{% endif %}">
+          {{ finance_actor.full_name }} • {{ finance_role_label }}
+        </span>
+        <form method="POST" action="/tresorerie/logout" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-ghost-dark btn-sm">Déconnexion</button>
+        </form>
+      </div>
+    </div>
+  </header>
+
+  <div id="flash-container">
+    {% if flashes %}
+    <div class="container flash-stack" role="status" aria-live="polite">
+      {% for item in flashes %}
+      <div class="flash flash--{{ item.category }}">
+        <span>{{ item.message }}</span>
+        <button type="button" class="flash-close" aria-label="Fermer">&times;</button>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  <main id="contenu-principal" class="container admin-main" tabindex="-1">
+    {% block admin_content %}{% endblock %}
+  </main>
+
+  {% block scripts_extra %}{% endblock %}
+</body>
+</html>

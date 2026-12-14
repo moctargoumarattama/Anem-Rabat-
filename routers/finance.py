@@ -144,6 +144,7 @@ def _render_finance(
     ctx["finance_role_label"] = ROLE_LABELS.get(actor["role"], actor["role"])
     ctx["can_write"] = actor["role"] == "tresoriere"
     ctx["is_site_admin"] = bool(request.session.get("admin_user"))
+    ctx["is_finance_page"] = True
     return render_page(
         request,
         template_name,
