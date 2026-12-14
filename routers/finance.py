@@ -314,26 +314,49 @@ def finance_logout(request: Request, csrf_token: str = Form(...)):
 # Tableau de bord Trésorerie (GET /tresorerie)
 # ---------------------------------------------------------------------------
 
+def _journal_redirect(return_to: str, year_id: int | None) -> str:
+    base = "/tresorerie" if return_to.strip() == "dashboard" else "/tresorerie/journal"
+    return f"{base}{_year_qs(year_id)}"
+
+
 @router.get("")
 @router.get("/")
-def finance_dashboard(request: Request, year_id: int | None = Query(default=None)):
+def finance_dashboard(
+    request: Request,
+    year_id: int | None = Query(default=None),
+    entry_type: str = Query(default=""),
+    has_receipt: str = Query(default=""),
+    q: str = Query(default=""),
+    show_cancelled: str = Query(default="0"),
+    page: str = Query(default="1"),
+    open_modal: str = Query(default=""),
+):
+    page_num = parse_page(page)
+    include_cancelled = show_cancelled in ("1", "true", "oui") or entry_type == "reversal"
     with db_session() as conn:
         actor, redir = _require_viewer_redirect(request, conn)
         if redir:
             return redir
         years, active_year = _select_year(conn, year_id)
-        last_integrity = get_last_integrity_check(conn)
+        categories = list_finance_categories(conn)
+        income_categories = [c for c in categories if c["kind"] == "income"]
+        expense_categories = [c for c in categories if c["kind"] == "expense"]
         report = build_annual_report(conn, active_year, include_details=False) if active_year else None
-        recent_entries: list[dict[str, Any]] = []
+        entries: list[dict[str, Any]] = []
+        pagination: dict[str, Any] | None = None
         if active_year:
-            recent_entries, _ = list_ledger_paginated(
+            entries, pagination = list_ledger_paginated(
                 conn,
                 year_id=int(active_year["id"]),
-                include_cancelled=False,
-                page=1,
-                per_page=5,
+                entry_type=entry_type,
+                has_receipt=has_receipt,
+                q=q,
+                include_cancelled=include_cancelled,
+                page=page_num,
+                per_page=15,
             )
 
+    selected_year_id = int(active_year["id"]) if active_year else None
     return _render_finance(
         request,
         "tresorerie/dashboard.html",
@@ -341,12 +364,35 @@ def finance_dashboard(request: Request, year_id: int | None = Query(default=None
             "years": years,
             "active_year": active_year,
             "report": report,
-            "last_integrity": last_integrity,
-            "recent_entries": recent_entries,
+            "categories": categories,
+            "income_categories": income_categories,
+            "expense_categories": expense_categories,
+            "payment_methods": PAYMENT_METHODS,
+            "entries": entries,
+            "pagination": pagination,
+            "show_cancelled": include_cancelled,
+            "cancelled_count": report["totals"]["reversals_count"] if report else 0,
+            "filters": {
+                "entry_type": entry_type,
+                "has_receipt": has_receipt,
+                "q": q.strip(),
+            },
+            "open_modal": open_modal if open_modal in ("income", "expense") else "",
+            "today_iso": date.today().isoformat(),
+            "form_return_to": "dashboard",
+            "page_url": lambda p: _page_url(
+                "/tresorerie",
+                p,
+                year_id=selected_year_id,
+                entry_type=entry_type,
+                has_receipt=has_receipt,
+                q=q.strip(),
+                show_cancelled="1" if include_cancelled else None,
+            ),
         },
         actor=actor,
         active_nav="dashboard",
-        page_title="Résumé — Trésorerie ANEM Rabat",
+        page_title="Caisse — Trésorerie ANEM Rabat",
     )
 
 
@@ -427,6 +473,7 @@ def finance_journal(
             },
             "open_modal": open_modal if open_modal in ("income", "expense") else "",
             "today_iso": date.today().isoformat(),
+            "form_return_to": "journal",
             "page_url": lambda p: _page_url(
                 "/tresorerie/journal",
                 p,
@@ -453,23 +500,26 @@ async def finance_journal_create(
     csrf_token: str = Form(...),
     year_id: int = Form(...),
     entry_type: str = Form(...),
-    entry_date: str = Form(...),
+    entry_date: str = Form(""),
     amount_dh: str = Form(...),
     category_id: int = Form(...),
-    payment_method: str = Form(...),
+    payment_method: str = Form("especes"),
     label: str = Form(...),
     counterparty: str = Form(""),
     reference_code: str = Form(""),
     notes: str = Form(""),
+    return_to: str = Form(""),
     receipt: UploadFile | None = File(default=None),
 ):
+    clean_date = entry_date.strip() or date.today().isoformat()
+    clean_pm = payment_method.strip() or "especes"
     with db_session() as conn:
         actor = _require_writer(request, conn)
         _check_csrf(request, csrf_token)
         year_row = get_finance_year(conn, year_id)
     if not year_row:
-        flash(request, "Exercice introuvable.", "error")
-        return RedirectResponse("/tresorerie/journal", status_code=303)
+        flash(request, "Année introuvable.", "error")
+        return RedirectResponse(_journal_redirect(return_to, None), status_code=303)
 
     receipt_filename = ""
     receipt_sha256 = ""
@@ -482,13 +532,13 @@ async def finance_journal_create(
             raw = await read_upload_limited(
                 receipt,
                 MAX_RECEIPT_BYTES,
-                "Justificatif trop lourd (maximum 10 Mo).",
+                "Fichier trop lourd (maximum 10 Mo).",
             )
             if raw:
                 receipt_filename, receipt_sha256, receipt_mime, saved_abs_path = await asyncio.to_thread(
                     save_finance_receipt_bytes,
                     raw,
-                    receipt.filename or "justificatif",
+                    receipt.filename or "recu",
                     str(year_row["label"]),
                 )
 
@@ -496,11 +546,11 @@ async def finance_journal_create(
             entry = add_ledger_entry(
                 conn,
                 year_id=int(year_row["id"]),
-                entry_date=entry_date,
+                entry_date=clean_date,
                 entry_type=entry_type,
                 amount_cents=amount_cents,
                 category_id=category_id,
-                payment_method=payment_method,
+                payment_method=clean_pm,
                 label=label,
                 counterparty=counterparty,
                 reference_code=reference_code,
@@ -515,7 +565,7 @@ async def finance_journal_create(
         if saved_abs_path is not None:
             saved_abs_path.unlink(missing_ok=True)
         flash(request, str(exc), "error")
-        return RedirectResponse(f"/tresorerie/journal{_year_qs(year_row['id'])}", status_code=303)
+        return RedirectResponse(_journal_redirect(return_to, year_row["id"]), status_code=303)
     except Exception:
         if saved_abs_path is not None:
             saved_abs_path.unlink(missing_ok=True)
@@ -524,16 +574,17 @@ async def finance_journal_create(
     if entry_type == "expense" and not receipt_filename:
         flash(
             request,
-            f"Dépense {entry['entry_uid']} enregistrée ({format_dh(amount_cents)}). Pensez à joindre une photo ou un PDF du reçu la prochaine fois.",
+            f"Sortie enregistrée ({format_dh(amount_cents)}). Vous pourrez ajouter la photo du reçu plus tard.",
             "warning",
         )
     else:
+        lbl = "Entrée" if entry_type == "income" else "Sortie"
         flash(
             request,
-            f"Opération {entry['entry_uid']} enregistrée ({format_dh(amount_cents)}).",
+            f"{lbl} enregistrée ({format_dh(amount_cents)}).",
             "success",
         )
-    return RedirectResponse(f"/tresorerie/journal{_year_qs(year_row['id'])}", status_code=303)
+    return RedirectResponse(_journal_redirect(return_to, year_row["id"]), status_code=303)
 
 
 @router.post("/journal/{entry_id}/reverse")
@@ -543,6 +594,7 @@ def finance_journal_reverse(
     csrf_token: str = Form(...),
     reason: str = Form(...),
     year_id: int | None = Form(default=None),
+    return_to: str = Form(""),
 ):
     with db_session() as conn:
         actor = _require_writer(request, conn)
@@ -558,14 +610,14 @@ def finance_journal_reverse(
             target_year = rev["year_id"]
         except ValueError as exc:
             flash(request, str(exc), "error")
-            return RedirectResponse(f"/tresorerie/journal{_year_qs(year_id)}", status_code=303)
+            return RedirectResponse(_journal_redirect(return_to, year_id), status_code=303)
 
     flash(
         request,
-        f"Opération annulée ({rev['entry_uid']} — {format_dh(rev['amount_cents'])}).",
+        f"Opération annulée ({format_dh(rev['amount_cents'])}).",
         "success",
     )
-    return RedirectResponse(f"/tresorerie/journal{_year_qs(target_year)}", status_code=303)
+    return RedirectResponse(_journal_redirect(return_to, target_year), status_code=303)
 
 
 @router.post("/journal/{entry_id}/correct")
@@ -577,12 +629,13 @@ async def finance_journal_correct(
     entry_date: str = Form(...),
     amount_dh: str = Form(...),
     category_id: int = Form(...),
-    payment_method: str = Form(...),
+    payment_method: str = Form("especes"),
     label: str = Form(...),
     counterparty: str = Form(""),
     reference_code: str = Form(""),
     notes: str = Form(""),
     reason: str = Form(""),
+    return_to: str = Form(""),
     receipt: UploadFile | None = File(default=None),
 ):
     with db_session() as conn:
@@ -591,7 +644,7 @@ async def finance_journal_correct(
         year_row = get_finance_year(conn, year_id)
     if not year_row:
         flash(request, "Année introuvable.", "error")
-        return RedirectResponse("/tresorerie/journal", status_code=303)
+        return RedirectResponse(_journal_redirect(return_to, None), status_code=303)
 
     receipt_filename = ""
     receipt_sha256 = ""
@@ -637,7 +690,7 @@ async def finance_journal_correct(
         if saved_abs_path is not None:
             saved_abs_path.unlink(missing_ok=True)
         flash(request, str(exc), "error")
-        return RedirectResponse(f"/tresorerie/journal{_year_qs(year_row['id'])}", status_code=303)
+        return RedirectResponse(_journal_redirect(return_to, year_row["id"]), status_code=303)
     except Exception:
         if saved_abs_path is not None:
             saved_abs_path.unlink(missing_ok=True)
@@ -648,7 +701,7 @@ async def finance_journal_correct(
         f"Opération corrigée ({format_dh(new_entry['amount_cents'])}).",
         "success",
     )
-    return RedirectResponse(f"/tresorerie/journal{_year_qs(year_row['id'])}", status_code=303)
+    return RedirectResponse(_journal_redirect(return_to, year_row["id"]), status_code=303)
 
 
 @router.post("/journal/{entry_id}/attach-receipt")
@@ -657,6 +710,7 @@ async def finance_journal_attach_receipt(
     entry_id: int,
     csrf_token: str = Form(...),
     year_id: int = Form(...),
+    return_to: str = Form(""),
     receipt: UploadFile = File(...),
 ):
     with db_session() as conn:
@@ -665,7 +719,7 @@ async def finance_journal_attach_receipt(
         year_row = get_finance_year(conn, year_id)
     if not year_row:
         flash(request, "Année introuvable.", "error")
-        return RedirectResponse("/tresorerie/journal", status_code=303)
+        return RedirectResponse(_journal_redirect(return_to, None), status_code=303)
 
     saved_abs_path: Path | None = None
     try:
@@ -699,14 +753,14 @@ async def finance_journal_attach_receipt(
         if saved_abs_path is not None:
             saved_abs_path.unlink(missing_ok=True)
         flash(request, str(exc), "error")
-        return RedirectResponse(f"/tresorerie/journal{_year_qs(year_row['id'])}", status_code=303)
+        return RedirectResponse(_journal_redirect(return_to, year_row["id"]), status_code=303)
     except Exception:
         if saved_abs_path is not None:
             saved_abs_path.unlink(missing_ok=True)
         raise
 
-    flash(request, "Photo / PDF du reçu ajouté à l'opération.", "success")
-    return RedirectResponse(f"/tresorerie/journal{_year_qs(year_row['id'])}", status_code=303)
+    flash(request, "Photo / PDF du reçu ajouté.", "success")
+    return RedirectResponse(_journal_redirect(return_to, year_row["id"]), status_code=303)
 
 
 # ---------------------------------------------------------------------------
@@ -815,10 +869,11 @@ async def finance_cotisations_pay(
     member_id: int = Form(...),
     amount_dh: str = Form(...),
     payment_method: str = Form("especes"),
-    entry_date: str = Form(...),
+    entry_date: str = Form(""),
     notes: str = Form(""),
     receipt: UploadFile | None = File(default=None),
 ):
+    clean_date = entry_date.strip() or date.today().isoformat()
     with db_session() as conn:
         actor = _require_writer(request, conn)
         _check_csrf(request, csrf_token)
@@ -855,7 +910,7 @@ async def finance_cotisations_pay(
                 member_id=member_id,
                 amount_cents=amount_cents,
                 payment_method=payment_method,
-                entry_date=entry_date,
+                entry_date=clean_date,
                 notes=notes,
                 receipt_filename=receipt_filename,
                 receipt_sha256=receipt_sha256,
@@ -1004,8 +1059,6 @@ def finance_budgets(request: Request, year_id: int | None = Query(default=None))
         all_categories = list_finance_categories(conn, include_inactive=True)
         active_categories = [c for c in all_categories if int(c["is_active"]) == 1]
         suggested_opening_cents, prev_year_label = get_suggested_opening_balance(conn)
-        report = build_annual_report(conn, active_year, include_details=False) if active_year else None
-        budgets_map = get_year_budgets_map(conn, int(active_year["id"])) if active_year else {}
 
     today = date.today()
     default_start = f"{today.year}-09-01"
@@ -1021,8 +1074,6 @@ def finance_budgets(request: Request, year_id: int | None = Query(default=None))
             "categories": active_categories,
             "income_categories": [c for c in all_categories if c["kind"] == "income"],
             "expense_categories": [c for c in all_categories if c["kind"] == "expense"],
-            "budgets_map": budgets_map,
-            "report": report,
             "suggested_opening_cents": suggested_opening_cents,
             "prev_year_label": prev_year_label,
             "default_label": default_label,

@@ -3,22 +3,11 @@
 {% block finance_content %}
 <div class="fin-head">
   <div>
-    <h1>Opérations</h1>
-    <p>Toutes les entrées et sorties d'argent. Vous pouvez corriger une erreur ou ajouter une photo de reçu à tout moment.</p>
+    <h1>Toutes les opérations</h1>
+    <p>Recherchez, corrigez ou ajoutez un reçu sur n'importe quelle opération.</p>
   </div>
   <div class="fin-head-controls">
-    {% if years %}
-    <form method="GET" action="/tresorerie/journal" class="fin-year-form">
-      <label for="j-year">Année</label>
-      <select id="j-year" name="year_id" data-auto-submit>
-        {% for y in years %}
-        <option value="{{ y.id }}" {% if active_year and y.id == active_year.id %}selected{% endif %}>
-          {{ y.label }}{% if y.status == 'closed' %} (Clôturée){% endif %}
-        </option>
-        {% endfor %}
-      </select>
-    </form>
-    {% endif %}
+    <a href="/tresorerie{% if active_year %}?year_id={{ active_year.id }}{% endif %}" class="btn btn-outline btn-sm">&larr; Retour à la caisse</a>
     {% if can_write and active_year and active_year.status == 'open' %}
     <button type="button" class="btn btn-primary btn-sm" data-fin-open="modal-add-income">+ Entrée</button>
     <button type="button" class="btn btn-accent btn-sm" data-fin-open="modal-add-expense">+ Sortie</button>
@@ -32,80 +21,31 @@
 </div>
 {% else %}
 
-{% if active_year.status == 'closed' %}
-<div class="fin-banner fin-banner--muted">
-  <span>Année <strong>{{ active_year.label }}</strong> clôturée — consultation seule.</span>
-</div>
-{% endif %}
-
-{% if totals %}
-<div class="fin-summary-strip" aria-label="Résumé rapide">
-  <div class="fin-summary-nums">
-    <span><strong>En caisse :</strong> {{ format_dh(totals.closing_balance_cents) }}</span>
-    <span class="fin-kpi-value--in">Entrées : +{{ format_dh(totals.total_income_cents) }}</span>
-    <span class="fin-kpi-value--out">Sorties : -{{ format_dh(totals.total_expense_cents) }}</span>
-    {% if totals.expenses_without_receipt_count > 0 %}
-    <a href="/tresorerie/journal?year_id={{ active_year.id }}&entry_type=expense&has_receipt=no" class="fin-badge fin-badge--warn">
-      {{ totals.expenses_without_receipt_count }} sans reçu
-    </a>
-    {% endif %}
-  </div>
-  {% if cancelled_count > 0 %}
-    {% if show_cancelled %}
-    <a href="/tresorerie/journal?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Masquer les annulées</a>
-    {% else %}
-    <a href="/tresorerie/journal?year_id={{ active_year.id }}&show_cancelled=1" class="btn btn-outline btn-sm">Voir les annulées ({{ cancelled_count }})</a>
-    {% endif %}
-  {% endif %}
-</div>
-{% endif %}
-
-<!-- Filtres simples -->
-<section class="fin-card">
-  <form method="GET" action="/tresorerie/journal" class="fin-filters">
-    <input type="hidden" name="year_id" value="{{ active_year.id }}">
-    {% if show_cancelled %}<input type="hidden" name="show_cancelled" value="1">{% endif %}
-    <div class="field">
-      <label for="f-q">Rechercher</label>
-      <input type="search" id="f-q" name="q" value="{{ filters.q }}" placeholder="Mot-clé, personne, n°...">
-    </div>
-    <div class="field">
-      <label for="f-type">Type</label>
-      <select id="f-type" name="entry_type">
-        <option value="">Tout</option>
-        <option value="income" {% if filters.entry_type == 'income' %}selected{% endif %}>Entrées d'argent</option>
-        <option value="expense" {% if filters.entry_type == 'expense' %}selected{% endif %}>Sorties d'argent</option>
-        <option value="reversal" {% if filters.entry_type == 'reversal' %}selected{% endif %}>Annulations</option>
-      </select>
-    </div>
-    <div class="field">
-      <label for="f-cat">Catégorie</label>
-      <select id="f-cat" name="category_id">
-        <option value="0">Toutes</option>
-        {% for c in categories %}
-        <option value="{{ c.id }}" {% if filters.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="field">
-      <label for="f-rec">Photo / PDF du reçu</label>
-      <select id="f-rec" name="has_receipt">
-        <option value="">Tout</option>
-        <option value="yes" {% if filters.has_receipt == 'yes' %}selected{% endif %}>Avec reçu</option>
-        <option value="no" {% if filters.has_receipt == 'no' %}selected{% endif %}>Sans reçu</option>
-      </select>
-    </div>
-    <div class="field" style="display:flex;gap:.4rem;">
-      <button type="submit" class="btn btn-primary btn-sm">Filtrer</button>
-      <a href="/tresorerie/journal?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Effacer</a>
-    </div>
-  </form>
-</section>
-
-<!-- Tableau simplifié à 5 colonnes -->
 <section class="fin-card">
   <div class="fin-card-head">
     <h2>Liste des opérations ({{ pagination.total if pagination else 0 }})</h2>
+    <form method="GET" action="/tresorerie/journal" class="fin-inline-search">
+      <input type="hidden" name="year_id" value="{{ active_year.id }}">
+      {% if filters.entry_type %}<input type="hidden" name="entry_type" value="{{ filters.entry_type }}">{% endif %}
+      {% if filters.has_receipt %}<input type="hidden" name="has_receipt" value="{{ filters.has_receipt }}">{% endif %}
+      {% if show_cancelled %}<input type="hidden" name="show_cancelled" value="1">{% endif %}
+      <input type="search" name="q" value="{{ filters.q }}" placeholder="Rechercher..." aria-label="Rechercher une opération">
+      {% if filters.q %}
+      <a href="/tresorerie/journal?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Effacer</a>
+      {% endif %}
+    </form>
+  </div>
+
+  <div class="fin-pills" role="navigation" aria-label="Filtrer les opérations">
+    <a href="/tresorerie/journal?year_id={{ active_year.id }}" class="fin-pill {% if not filters.entry_type and not filters.has_receipt and not show_cancelled %}is-active{% endif %}">Tout</a>
+    <a href="/tresorerie/journal?year_id={{ active_year.id }}&entry_type=income" class="fin-pill {% if filters.entry_type == 'income' and not filters.has_receipt %}is-active{% endif %}">Entrées</a>
+    <a href="/tresorerie/journal?year_id={{ active_year.id }}&entry_type=expense" class="fin-pill {% if filters.entry_type == 'expense' and not filters.has_receipt %}is-active{% endif %}">Sorties</a>
+    {% if totals and (totals.expenses_without_receipt_count > 0 or filters.has_receipt == 'no') %}
+    <a href="/tresorerie/journal?year_id={{ active_year.id }}&entry_type=expense&has_receipt=no" class="fin-pill {% if filters.has_receipt == 'no' %}is-active{% endif %}">Sans reçu ({{ totals.expenses_without_receipt_count }})</a>
+    {% endif %}
+    {% if cancelled_count > 0 %}
+    <a href="/tresorerie/journal?year_id={{ active_year.id }}&show_cancelled=1" class="fin-pill {% if show_cancelled %}is-active{% endif %}">Annulées ({{ cancelled_count }})</a>
+    {% endif %}
   </div>
 
   {% if entries %}
@@ -114,43 +54,35 @@
       <thead>
         <tr>
           <th>Date</th>
-          <th>Description &amp; Catégorie</th>
+          <th>Opération</th>
           <th class="fin-num">Montant</th>
-          <th>Photo / PDF</th>
-          {% if can_write and active_year.status == 'open' %}<th>Actions</th>{% endif %}
+          <th>Reçu &amp; Actions</th>
         </tr>
       </thead>
       <tbody>
         {% for e in entries %}
         <tr class="{% if e.is_reversed %}is-reversed{% elif e.entry_type == 'reversal' %}is-reversal{% endif %}">
           <td data-label="Date">
-            <div><strong>{{ e.entry_date }}</strong></div>
+            <strong>{{ e.entry_date }}</strong>
             <div style="font-size:.76rem;color:var(--ink-muted);">{{ e.payment_method_label }}</div>
           </td>
-          <td data-label="Description">
-            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;margin-bottom:.2rem;">
-              {% if e.entry_type == 'income' %}
-              <span class="fin-badge fin-badge--in">Entrée</span>
-              {% elif e.entry_type == 'expense' %}
-              <span class="fin-badge fin-badge--out">Sortie</span>
-              {% else %}
-              <span class="fin-badge fin-badge--reversal">Annulation</span>
-              {% endif %}
-              <span class="fin-badge fin-badge--muted">{{ e.category_name }}</span>
+          <td data-label="Opération">
+            <div class="fin-row-title">
+              <strong>{{ e.label }}</strong>
+              <span class="fin-badge fin-badge--muted" style="margin-left:.3rem;">{{ e.category_name }}</span>
               {% if e.dues_receipt_number %}
-              <a href="/tresorerie/recus/{{ e.dues_receipt_number }}" class="fin-badge fin-badge--info">{{ e.dues_receipt_number }}</a>
+              <a href="/tresorerie/recus/{{ e.dues_receipt_number }}" class="fin-badge fin-badge--info" style="margin-left:.2rem;">{{ e.dues_receipt_number }}</a>
               {% endif %}
             </div>
-            <div class="fin-row-title"><strong>{{ e.label }}</strong></div>
-            {% if e.counterparty %}<div style="font-size:.8rem;color:var(--ink-muted);">{{ e.counterparty }}{% if e.reference_code %} · N° {{ e.reference_code }}{% endif %}</div>{% elif e.reference_code %}<div style="font-size:.8rem;color:var(--ink-muted);">N° {{ e.reference_code }}</div>{% endif %}
-            {% if e.notes %}<div style="font-size:.78rem;color:var(--ink-muted);">{{ e.notes }}</div>{% endif %}
-            {% if e.is_reversed %}
-            <div style="margin-top:.3rem;">
-              <span class="fin-badge fin-badge--muted">Annulée / Corrigée</span>
-              {% if e.reversed_by_reason %}<div style="font-size:.78rem;color:#64748B;margin-top:.15rem;">{{ e.reversed_by_reason }}</div>{% endif %}
+            {% if e.counterparty or e.notes %}
+            <div style="font-size:.78rem;color:var(--ink-muted);margin-top:.15rem;">
+              {{ e.counterparty }}{% if e.counterparty and e.notes %} · {% endif %}{{ e.notes }}
             </div>
-            {% elif e.entry_type == 'reversal' and e.reversal_reason %}
-            <div style="font-size:.78rem;color:#9A4A05;margin-top:.2rem;">Raison : {{ e.reversal_reason }}</div>
+            {% endif %}
+            {% if e.is_reversed %}
+            <div style="margin-top:.25rem;"><span class="fin-badge fin-badge--muted">Annulée / Corrigée</span></div>
+            {% elif e.entry_type == 'reversal' %}
+            <div style="margin-top:.25rem;"><span class="fin-badge fin-badge--reversal">Annulation{% if e.reversal_reason %} · {{ e.reversal_reason }}{% endif %}</span></div>
             {% endif %}
           </td>
           <td data-label="Montant" class="fin-num">
@@ -160,29 +92,23 @@
             <span class="fin-kpi-value--out">-{{ format_dh(e.amount_cents) }}</span>
             {% endif %}
           </td>
-          <td data-label="Photo / PDF">
-            {% if e.receipt_filename %}
-            <a href="/tresorerie/justificatifs/{{ e.id }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Voir reçu</a>
-            {% elif can_write and active_year.status == 'open' and e.can_correct %}
-            <button
-              type="button"
-              class="btn btn-outline btn-sm"
-              data-fin-open="modal-attach-receipt"
-              data-entry-id="{{ e.id }}"
-              data-entry-label="{{ e.label }}"
-            >
-              + Ajouter reçu
-            </button>
-            {% elif e.entry_type == 'expense' and not e.is_reversed %}
-            <span class="fin-badge fin-badge--warn">Pas de reçu</span>
-            {% else %}
-            <span class="muted">—</span>
-            {% endif %}
-          </td>
-          {% if can_write and active_year.status == 'open' %}
-          <td data-label="Actions">
+          <td data-label="Reçu & Actions">
             <div class="fin-row-actions">
-              {% if e.can_correct %}
+              {% if e.receipt_filename %}
+              <a href="/tresorerie/justificatifs/{{ e.id }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Voir reçu</a>
+              {% elif can_write and active_year.status == 'open' and e.can_correct %}
+              <button
+                type="button"
+                class="btn btn-outline btn-sm"
+                data-fin-open="modal-attach-receipt"
+                data-entry-id="{{ e.id }}"
+                data-entry-label="{{ e.label }}"
+              >+ Reçu</button>
+              {% elif e.entry_type == 'expense' and not e.is_reversed %}
+              <span class="fin-badge fin-badge--warn">Sans reçu</span>
+              {% endif %}
+
+              {% if can_write and active_year.status == 'open' and e.can_correct %}
               <button
                 type="button"
                 class="btn btn-outline btn-sm"
@@ -197,11 +123,10 @@
                 data-entry-cp="{{ e.counterparty or '' }}"
                 data-entry-ref="{{ e.reference_code or '' }}"
                 data-entry-notes="{{ e.notes or '' }}"
-              >
-                Corriger
-              </button>
+              >Corriger</button>
               {% endif %}
-              {% if e.can_reverse %}
+
+              {% if can_write and active_year.status == 'open' and e.can_reverse %}
               <button
                 type="button"
                 class="btn btn-ghost-dark btn-sm"
@@ -210,16 +135,10 @@
                 data-entry-uid="{{ e.entry_uid }}"
                 data-entry-label="{{ e.label }}"
                 data-entry-amount="{{ format_dh(e.amount_cents) }}"
-              >
-                Annuler
-              </button>
-              {% endif %}
-              {% if not e.can_correct and not e.can_reverse %}
-              <span class="muted" style="font-size:.8rem;">—</span>
+              >Annuler</button>
               {% endif %}
             </div>
           </td>
-          {% endif %}
         </tr>
         {% endfor %}
       </tbody>
@@ -247,334 +166,12 @@
   {% endif %}
 </section>
 
-{% if can_write and active_year.status == 'open' %}
-<!-- Modale Ajout Entrée -->
-<dialog id="modal-add-income" class="fin-dialog" closedby="any" aria-labelledby="dlg-inc-title">
-  <div class="fin-dialog-head">
-    <h1 id="dlg-inc-title">Ajouter une entrée d'argent</h1>
-    <button type="button" class="fin-dialog-close" data-fin-close aria-label="Fermer">&times;</button>
-  </div>
-  <form method="POST" action="/tresorerie/journal" enctype="multipart/form-data" data-no-draft>
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <input type="hidden" name="year_id" value="{{ active_year.id }}">
-    <input type="hidden" name="entry_type" value="income">
-    <div class="fin-dialog-body">
-      <div class="fin-form-grid fin-form-grid--2">
-        <div class="field">
-          <label for="inc-date">Date *</label>
-          <input type="date" id="inc-date" name="entry_date" value="{{ today_iso }}" required>
-        </div>
-        <div class="field">
-          <label for="inc-amount">Montant (DH) *</label>
-          <input type="number" id="inc-amount" name="amount_dh" step="0.01" min="0.01" required placeholder="ex. 250.00" autofocus>
-        </div>
-      </div>
-      <div class="fin-form-grid fin-form-grid--2">
-        <div class="field">
-          <label for="inc-cat">Catégorie *</label>
-          <select id="inc-cat" name="category_id" required>
-            {% for c in income_categories %}
-            <option value="{{ c.id }}">{{ c.name }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="field">
-          <label for="inc-pm">Moyen de paiement *</label>
-          <select id="inc-pm" name="payment_method" required>
-            {% for code, lbl in payment_methods %}
-            <option value="{{ code }}">{{ lbl }}</option>
-            {% endfor %}
-          </select>
-        </div>
-      </div>
-      <div class="field">
-        <label for="inc-label">Description *</label>
-        <input type="text" id="inc-label" name="label" required maxlength="180" placeholder="ex. Vente billets soirée culturelle">
-      </div>
-      <div class="fin-form-grid fin-form-grid--2">
-        <div class="field">
-          <label for="inc-cp">Personne ou organisme</label>
-          <input type="text" id="inc-cp" name="counterparty" maxlength="140" placeholder="Optionnel">
-        </div>
-        <div class="field">
-          <label for="inc-ref">N° de reçu / bordereau</label>
-          <input type="text" id="inc-ref" name="reference_code" maxlength="80" placeholder="Optionnel">
-        </div>
-      </div>
-      <div class="field">
-        <label for="inc-receipt">Photo ou PDF du reçu (optionnel, max 10 Mo)</label>
-        <input type="file" id="inc-receipt" name="receipt" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf">
-      </div>
-      <div class="field">
-        <label for="inc-notes">Remarque</label>
-        <textarea id="inc-notes" name="notes" rows="2" maxlength="800"></textarea>
-      </div>
-    </div>
-    <div class="fin-dialog-foot">
-      <button type="button" class="btn btn-outline btn-sm" data-fin-close>Annuler</button>
-      <button type="submit" class="btn btn-primary btn-sm">Enregistrer l'entrée</button>
-    </div>
-  </form>
-</dialog>
-
-<!-- Modale Ajout Sortie -->
-<dialog id="modal-add-expense" class="fin-dialog" closedby="any" aria-labelledby="dlg-exp-title">
-  <div class="fin-dialog-head">
-    <h1 id="dlg-exp-title">Ajouter une sortie d'argent</h1>
-    <button type="button" class="fin-dialog-close" data-fin-close aria-label="Fermer">&times;</button>
-  </div>
-  <form method="POST" action="/tresorerie/journal" enctype="multipart/form-data" data-no-draft>
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <input type="hidden" name="year_id" value="{{ active_year.id }}">
-    <input type="hidden" name="entry_type" value="expense">
-    <div class="fin-dialog-body">
-      <div class="fin-form-grid fin-form-grid--2">
-        <div class="field">
-          <label for="exp-date">Date *</label>
-          <input type="date" id="exp-date" name="entry_date" value="{{ today_iso }}" required>
-        </div>
-        <div class="field">
-          <label for="exp-amount">Montant (DH) *</label>
-          <input type="number" id="exp-amount" name="amount_dh" step="0.01" min="0.01" required placeholder="ex. 320.00" autofocus>
-        </div>
-      </div>
-      <div class="fin-form-grid fin-form-grid--2">
-        <div class="field">
-          <label for="exp-cat">Catégorie *</label>
-          <select id="exp-cat" name="category_id" required>
-            {% for c in expense_categories %}
-            <option value="{{ c.id }}">{{ c.name }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="field">
-          <label for="exp-pm">Moyen de paiement *</label>
-          <select id="exp-pm" name="payment_method" required>
-            {% for code, lbl in payment_methods %}
-            <option value="{{ code }}">{{ lbl }}</option>
-            {% endfor %}
-          </select>
-        </div>
-      </div>
-      <div class="field">
-        <label for="exp-label">Description *</label>
-        <input type="text" id="exp-label" name="label" required maxlength="180" placeholder="ex. Location sono journée d'intégration">
-      </div>
-      <div class="fin-form-grid fin-form-grid--2">
-        <div class="field">
-          <label for="exp-cp">Fournisseur ou personne</label>
-          <input type="text" id="exp-cp" name="counterparty" maxlength="140" placeholder="Optionnel">
-        </div>
-        <div class="field">
-          <label for="exp-ref">N° de facture</label>
-          <input type="text" id="exp-ref" name="reference_code" maxlength="80" placeholder="Optionnel">
-        </div>
-      </div>
-      <div class="field">
-        <label for="exp-receipt">Photo de la facture ou PDF (recommandé, max 10 Mo)</label>
-        <input type="file" id="exp-receipt" name="receipt" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf">
-      </div>
-      <div id="exp-no-receipt-alert" class="fin-no-receipt-warn">
-        <strong>Conseil :</strong> si vous n'avez pas la photo de la facture maintenant, vous pourrez l'ajouter plus tard en cliquant sur « + Ajouter reçu ».
-      </div>
-      <div class="field">
-        <label for="exp-notes">Remarque</label>
-        <textarea id="exp-notes" name="notes" rows="2" maxlength="800"></textarea>
-      </div>
-    </div>
-    <div class="fin-dialog-foot">
-      <button type="button" class="btn btn-outline btn-sm" data-fin-close>Annuler</button>
-      <button type="submit" class="btn btn-accent btn-sm">Enregistrer la sortie</button>
-    </div>
-  </form>
-</dialog>
-
-<!-- Modale Corriger en 1 clic (pré-remplie) -->
-<dialog id="modal-correct-entry" class="fin-dialog" closedby="any" data-prefill-hook="prefillCorrectEntry" aria-labelledby="dlg-cor-title">
-  <div class="fin-dialog-head">
-    <h1 id="dlg-cor-title">Corriger l'opération</h1>
-    <button type="button" class="fin-dialog-close" data-fin-close aria-label="Fermer">&times;</button>
-  </div>
-  <form method="POST" id="form-correct-entry" enctype="multipart/form-data" data-no-draft>
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <input type="hidden" name="year_id" value="{{ active_year.id }}">
-    <div class="fin-dialog-body">
-      <div class="fin-form-grid fin-form-grid--2">
-        <div class="field">
-          <label for="cor-date">Date *</label>
-          <input type="date" id="cor-date" name="entry_date" required>
-        </div>
-        <div class="field">
-          <label for="cor-amount">Montant (DH) *</label>
-          <input type="number" id="cor-amount" name="amount_dh" step="0.01" min="0.01" required autofocus>
-        </div>
-      </div>
-      <div class="fin-form-grid fin-form-grid--2">
-        <div class="field">
-          <label for="cor-cat">Catégorie *</label>
-          <select id="cor-cat" name="category_id" required></select>
-        </div>
-        <div class="field">
-          <label for="cor-pm">Moyen de paiement *</label>
-          <select id="cor-pm" name="payment_method" required>
-            {% for code, lbl in payment_methods %}
-            <option value="{{ code }}">{{ lbl }}</option>
-            {% endfor %}
-          </select>
-        </div>
-      </div>
-      <div class="field">
-        <label for="cor-label">Description *</label>
-        <input type="text" id="cor-label" name="label" required maxlength="180">
-      </div>
-      <div class="fin-form-grid fin-form-grid--2">
-        <div class="field">
-          <label for="cor-cp">Personne / fournisseur</label>
-          <input type="text" id="cor-cp" name="counterparty" maxlength="140">
-        </div>
-        <div class="field">
-          <label for="cor-ref">N° de facture / reçu</label>
-          <input type="text" id="cor-ref" name="reference_code" maxlength="80">
-        </div>
-      </div>
-      <div class="field">
-        <label for="cor-receipt">Nouvelle photo / PDF (optionnel — l'ancien reçu est conservé sinon)</label>
-        <input type="file" id="cor-receipt" name="receipt" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf">
-      </div>
-      <div class="field">
-        <label for="cor-notes">Remarque</label>
-        <textarea id="cor-notes" name="notes" rows="2" maxlength="800"></textarea>
-      </div>
-      <div class="field">
-        <label for="cor-reason">Raison de la correction (optionnel)</label>
-        <input type="text" id="cor-reason" name="reason" maxlength="300" placeholder="ex. Erreur de montant">
-      </div>
-    </div>
-    <div class="fin-dialog-foot">
-      <button type="button" class="btn btn-outline btn-sm" data-fin-close>Annuler</button>
-      <button type="submit" class="btn btn-primary btn-sm">Enregistrer la correction</button>
-    </div>
-  </form>
-</dialog>
-
-<!-- Modale Ajout photo/PDF après coup -->
-<dialog id="modal-attach-receipt" class="fin-dialog" closedby="any" data-prefill-hook="prefillAttachReceipt" aria-labelledby="dlg-att-title">
-  <div class="fin-dialog-head">
-    <h1 id="dlg-att-title">Ajouter la photo ou le PDF du reçu</h1>
-    <button type="button" class="fin-dialog-close" data-fin-close aria-label="Fermer">&times;</button>
-  </div>
-  <form method="POST" id="form-attach-receipt" enctype="multipart/form-data" data-no-draft>
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <input type="hidden" name="year_id" value="{{ active_year.id }}">
-    <div class="fin-dialog-body">
-      <p style="margin:0;font-size:.92rem;">Opération : <strong id="att-label"></strong></p>
-      <div class="field">
-        <label for="att-file">Photo (JPG, PNG, WebP) ou PDF (max 10 Mo) *</label>
-        <input type="file" id="att-file" name="receipt" required accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf">
-      </div>
-    </div>
-    <div class="fin-dialog-foot">
-      <button type="button" class="btn btn-outline btn-sm" data-fin-close>Annuler</button>
-      <button type="submit" class="btn btn-primary btn-sm">Enregistrer le reçu</button>
-    </div>
-  </form>
-</dialog>
-
-<!-- Modale Annuler une opération -->
-<dialog id="modal-reverse-entry" class="fin-dialog" closedby="any" data-prefill-hook="prefillReverseLedger" aria-labelledby="dlg-rev-title">
-  <div class="fin-dialog-head">
-    <h1 id="dlg-rev-title">Annuler une opération</h1>
-    <button type="button" class="fin-dialog-close" data-fin-close aria-label="Fermer">&times;</button>
-  </div>
-  <form method="POST" id="form-reverse-entry" data-no-draft>
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <input type="hidden" name="year_id" value="{{ active_year.id }}">
-    <div class="fin-dialog-body">
-      <p style="margin:0;font-size:.92rem;">
-        Opération : <strong id="rev-label"></strong> (<strong id="rev-amount"></strong>)
-      </p>
-      <div class="field">
-        <label for="rev-reason">Pourquoi annuler cette opération ? *</label>
-        <textarea id="rev-reason" name="reason" rows="3" required minlength="3" maxlength="400" placeholder="ex. Saisie en double." autofocus></textarea>
-      </div>
-    </div>
-    <div class="fin-dialog-foot">
-      <button type="button" class="btn btn-outline btn-sm" data-fin-close>Retour</button>
-      <button type="submit" class="btn btn-accent btn-sm">Confirmer l'annulation</button>
-    </div>
-  </form>
-</dialog>
-{% endif %}
+{% include "tresorerie/_entry_modals.html" %}
 {% endif %}
 {% endblock %}
 
 {% block scripts_extra %}
-<script>
-const FIN_CATS_BY_KIND = {
-  income: {{ income_categories|tojson }},
-  expense: {{ expense_categories|tojson }},
-};
-
-window.prefillReverseLedger = function (dlg, btn) {
-  const form = document.getElementById('form-reverse-entry');
-  if (!form) return;
-  form.action = '/tresorerie/journal/' + btn.dataset.entryId + '/reverse';
-  document.getElementById('rev-label').textContent = btn.dataset.entryLabel || '';
-  document.getElementById('rev-amount').textContent = btn.dataset.entryAmount || '';
-  const ta = document.getElementById('rev-reason');
-  if (ta) ta.value = '';
-};
-
-window.prefillAttachReceipt = function (dlg, btn) {
-  const form = document.getElementById('form-attach-receipt');
-  if (!form) return;
-  form.action = '/tresorerie/journal/' + btn.dataset.entryId + '/attach-receipt';
-  document.getElementById('att-label').textContent = btn.dataset.entryLabel || '';
-  const inp = document.getElementById('att-file');
-  if (inp) inp.value = '';
-};
-
-window.prefillCorrectEntry = function (dlg, btn) {
-  const form = document.getElementById('form-correct-entry');
-  if (!form) return;
-  form.action = '/tresorerie/journal/' + btn.dataset.entryId + '/correct';
-  document.getElementById('cor-date').value = btn.dataset.entryDate || '';
-  document.getElementById('cor-amount').value = btn.dataset.entryAmount || '';
-  document.getElementById('cor-pm').value = btn.dataset.entryPm || 'especes';
-  document.getElementById('cor-label').value = btn.dataset.entryLabel || '';
-  document.getElementById('cor-cp').value = btn.dataset.entryCp || '';
-  document.getElementById('cor-ref').value = btn.dataset.entryRef || '';
-  document.getElementById('cor-notes').value = btn.dataset.entryNotes || '';
-  document.getElementById('cor-reason').value = '';
-  const fInp = document.getElementById('cor-receipt');
-  if (fInp) fInp.value = '';
-
-  const sel = document.getElementById('cor-cat');
-  const list = FIN_CATS_BY_KIND[btn.dataset.entryType] || [];
-  sel.innerHTML = '';
-  list.forEach((c) => {
-    const opt = document.createElement('option');
-    opt.value = String(c.id);
-    opt.textContent = c.name;
-    if (String(c.id) === String(btn.dataset.entryCat)) opt.selected = true;
-    sel.appendChild(opt);
-  });
-};
-
-(() => {
-  const expFile = document.getElementById('exp-receipt');
-  const expWarn = document.getElementById('exp-no-receipt-alert');
-  if (expFile && expWarn) {
-    expFile.addEventListener('change', () => {
-      expWarn.hidden = Boolean(expFile.files && expFile.files.length > 0);
-    });
-  }
-  const openModal = {{ open_modal|tojson }};
-  if (openModal === 'income') {
-    document.getElementById('modal-add-income')?.showModal();
-  } else if (openModal === 'expense') {
-    document.getElementById('modal-add-expense')?.showModal();
-  }
-})();
-</script>
+{% if active_year %}
+{% include "tresorerie/_entry_modals_js.html" %}
+{% endif %}
 {% endblock %}

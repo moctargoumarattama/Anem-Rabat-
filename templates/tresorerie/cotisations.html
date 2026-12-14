@@ -4,7 +4,7 @@
 <div class="fin-head">
   <div>
     <h1>Cotisations</h1>
-    <p>Liste des membres recensés. Cliquez sur « Encaisser » pour noter un paiement et envoyer le reçu sur WhatsApp.</p>
+    <p>Voyez qui a payé et envoyez le reçu directement sur WhatsApp.</p>
   </div>
   <div class="fin-head-controls">
     {% if years %}
@@ -19,10 +19,10 @@
       </select>
     </form>
     {% endif %}
-    <a href="/recensement" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">+ Inscrire un membre &nearr;</a>
     {% if can_write and active_year and active_year.status == 'open' %}
-    <button type="button" class="btn btn-primary btn-sm" data-fin-open="modal-tarifs">Modifier les tarifs</button>
+    <button type="button" class="btn btn-primary btn-sm" data-fin-open="modal-tarifs">Tarifs</button>
     {% endif %}
+    <a href="/recensement" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">+ Nouveau membre &nearr;</a>
   </div>
 </div>
 
@@ -47,12 +47,12 @@
   </article>
 
   <article class="fin-kpi">
-    <span class="fin-kpi-label">Suivi des membres ({{ s.total_members }})</span>
+    <span class="fin-kpi-label">Membres ({{ s.total_members }})</span>
     <span class="fin-kpi-value" style="font-size:1.05rem;">
       <span class="fin-kpi-value--ok">{{ s.paid_count }} payés</span> ·
-      <span class="fin-kpi-value--warn">{{ s.partial_count }} partiels</span>
+      <span class="fin-kpi-value--out">{{ s.unpaid_count }} non payés</span>
     </span>
-    <span class="fin-kpi-sub">{{ s.exempt_count }} dispensé(s) · {{ s.unpaid_count }} non payé(s)</span>
+    <span class="fin-kpi-sub">{{ s.partial_count }} partiel(s) · {{ s.exempt_count }} dispensé(s)</span>
   </article>
 
   <article class="fin-kpi">
@@ -64,45 +64,36 @@
   </article>
 </section>
 
-<!-- Filtres simples -->
-<section class="fin-card">
-  <form method="GET" action="/tresorerie/cotisations" class="fin-filters">
-    <input type="hidden" name="year_id" value="{{ active_year.id }}">
-    <div class="field">
-      <label for="cf-q">Rechercher</label>
-      <input type="search" id="cf-q" name="q" value="{{ filters.q }}" placeholder="Nom, école, quartier, WhatsApp...">
-    </div>
-    <div class="field">
-      <label for="cf-status">État</label>
-      <select id="cf-status" name="status">
-        <option value="">Tous</option>
-        <option value="Payé" {% if filters.status == 'Payé' %}selected{% endif %}>Payé</option>
-        <option value="Partiel" {% if filters.status == 'Partiel' %}selected{% endif %}>Partiel</option>
-        <option value="Exonéré" {% if filters.status == 'Exonéré' %}selected{% endif %}>Dispensé</option>
-        <option value="Non payé" {% if filters.status == 'Non payé' %}selected{% endif %}>Non payé</option>
-      </select>
-    </div>
-    <div class="field">
-      <label for="cf-prof">Profil</label>
-      <select id="cf-prof" name="profile">
-        <option value="">Tous</option>
-        {% for pr in profiles %}
-        <option value="{{ pr }}" {% if filters.profile == pr %}selected{% endif %}>{{ pr }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="field" style="display:flex;gap:.4rem;">
-      <button type="submit" class="btn btn-primary btn-sm">Filtrer</button>
-      <a href="/tresorerie/cotisations?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Effacer</a>
-    </div>
-  </form>
-</section>
-
-<!-- Liste membres -->
+<!-- Liste membres avec recherche + pastilles en 1 clic -->
 <section class="fin-card">
   <div class="fin-card-head">
-    <h2>Membres ({{ overview.pagination.total }})</h2>
-    <span class="muted" style="font-size:.82rem;">Quelqu'un manque ? <a href="/recensement" target="_blank" rel="noopener noreferrer">L'inscrire ici</a></span>
+    <h2>Liste des membres ({{ overview.pagination.total }})</h2>
+    <form method="GET" action="/tresorerie/cotisations" class="fin-inline-search">
+      <input type="hidden" name="year_id" value="{{ active_year.id }}">
+      {% if filters.status %}<input type="hidden" name="status" value="{{ filters.status }}">{% endif %}
+      <input type="search" name="q" value="{{ filters.q }}" placeholder="Chercher un nom, école, WhatsApp..." aria-label="Rechercher un membre">
+      {% if filters.q %}
+      <a href="/tresorerie/cotisations?year_id={{ active_year.id }}{% if filters.status %}&status={{ filters.status|urlencode }}{% endif %}" class="btn btn-outline btn-sm">Effacer</a>
+      {% endif %}
+    </form>
+  </div>
+
+  <!-- Pastilles 1 clic -->
+  <div class="fin-pills" role="navigation" aria-label="Filtrer par état">
+    <a href="/tresorerie/cotisations?year_id={{ active_year.id }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
+       class="fin-pill {% if not filters.status %}is-active{% endif %}">Tous ({{ s.total_members }})</a>
+    <a href="/tresorerie/cotisations?year_id={{ active_year.id }}&status=Non+pay%C3%A9{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
+       class="fin-pill {% if filters.status == 'Non payé' %}is-active{% endif %}">Non payés ({{ s.unpaid_count }})</a>
+    {% if s.partial_count > 0 or filters.status == 'Partiel' %}
+    <a href="/tresorerie/cotisations?year_id={{ active_year.id }}&status=Partiel{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
+       class="fin-pill {% if filters.status == 'Partiel' %}is-active{% endif %}">Partiels ({{ s.partial_count }})</a>
+    {% endif %}
+    <a href="/tresorerie/cotisations?year_id={{ active_year.id }}&status=Pay%C3%A9{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
+       class="fin-pill {% if filters.status == 'Payé' %}is-active{% endif %}">Payés ({{ s.paid_count }})</a>
+    {% if s.exempt_count > 0 or filters.status == 'Exonéré' %}
+    <a href="/tresorerie/cotisations?year_id={{ active_year.id }}&status=Exon%C3%A9r%C3%A9{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
+       class="fin-pill {% if filters.status == 'Exonéré' %}is-active{% endif %}">Dispensés ({{ s.exempt_count }})</a>
+    {% endif %}
   </div>
 
   {% if overview.rows %}
@@ -111,13 +102,9 @@
       <thead>
         <tr>
           <th>Membre</th>
-          <th>Profil</th>
-          <th class="fin-num">Tarif</th>
-          <th class="fin-num">Payé</th>
-          <th class="fin-num">Reste</th>
-          <th>État</th>
+          <th>Situation</th>
           <th>Reçu</th>
-          {% if can_write and active_year.status == 'open' %}<th>Actions</th>{% endif %}
+          {% if can_write and active_year.status == 'open' %}<th>Action</th>{% endif %}
         </tr>
       </thead>
       <tbody>
@@ -125,39 +112,32 @@
         <tr>
           <td data-label="Membre">
             <strong>{{ m.full_name }}</strong>
-            {% if m.whatsapp_display %}<div style="font-size:.78rem;color:var(--ink-muted);">{{ m.whatsapp_display }}</div>{% endif %}
-          </td>
-          <td data-label="Profil">
-            <span class="fin-badge fin-badge--muted">{{ m.profile_status }}</span>
-            {% if m.district or m.school %}
-            <div style="font-size:.78rem;color:var(--ink-muted);margin-top:.2rem;">
-              {{ m.district }}{% if m.district and m.school %} · {% endif %}{{ m.school }}
+            <div style="font-size:.78rem;color:var(--ink-muted);margin-top:.12rem;">
+              {{ m.profile_status }}{% if m.school %} · {{ m.school }}{% endif %}{% if m.whatsapp_display %} · {{ m.whatsapp_display }}{% endif %}
             </div>
-            {% endif %}
           </td>
-          <td data-label="Tarif" class="fin-num">{{ format_dh(m.expected_cents) }}</td>
-          <td data-label="Payé" class="fin-num">{{ format_dh(m.paid_cents) }}</td>
-          <td data-label="Reste" class="fin-num">
-            {% if m.remaining_cents > 0 %}
-            <span class="fin-kpi-value--out">{{ format_dh(m.remaining_cents) }}</span>
+          <td data-label="Situation">
+            {% if m.dues_status == 'Payé' %}
+              <span class="fin-badge fin-badge--paid">Payé &check;</span>
+              <div style="font-size:.78rem;color:var(--ink-muted);margin-top:.15rem;">{{ format_dh(m.paid_cents) }}</div>
+            {% elif m.dues_status == 'Partiel' %}
+              <span class="fin-badge fin-badge--partial">Reste {{ format_dh(m.remaining_cents) }}</span>
+              <div style="font-size:.78rem;color:var(--ink-muted);margin-top:.15rem;">Payé {{ format_dh(m.paid_cents) }} / {{ format_dh(m.expected_cents) }}</div>
+            {% elif m.dues_status == 'Exonéré' %}
+              <span class="fin-badge fin-badge--exempt">Dispensé</span>
+              {% if m.active_exemption %}
+              <div style="font-size:.76rem;color:var(--ink-muted);margin-top:.15rem;">{{ m.active_exemption.reason }}</div>
+              {% endif %}
             {% else %}
-            <span class="muted">0,00 DH</span>
-            {% endif %}
-          </td>
-          <td data-label="État">
-            {% if m.dues_status == 'Payé' %}<span class="fin-badge fin-badge--paid">Payé</span>
-            {% elif m.dues_status == 'Partiel' %}<span class="fin-badge fin-badge--partial">Partiel</span>
-            {% elif m.dues_status == 'Exonéré' %}<span class="fin-badge fin-badge--exempt">Dispensé</span>
-            {% else %}<span class="fin-badge fin-badge--unpaid">Non payé</span>{% endif %}
-            {% if m.active_exemption %}
-            <div style="font-size:.75rem;color:var(--ink-muted);margin-top:.2rem;">{{ m.active_exemption.reason }}</div>
+              <span class="fin-badge fin-badge--unpaid">Non payé</span>
+              <div style="font-size:.78rem;color:var(--ink-muted);margin-top:.15rem;">Tarif : {{ format_dh(m.expected_cents) }}</div>
             {% endif %}
           </td>
           <td data-label="Reçu">
             {% if m.active_payments %}
             <div class="fin-row-actions">
               {% for pay in m.active_payments %}
-              <a href="/tresorerie/recus/{{ pay.receipt_number }}" class="fin-badge fin-badge--info" title="Voir / imprimer / WhatsApp">
+              <a href="/tresorerie/recus/{{ pay.receipt_number }}" class="fin-badge fin-badge--info" title="Voir / imprimer / envoyer sur WhatsApp">
                 {{ pay.receipt_number }}
               </a>
               {% endfor %}
@@ -167,50 +147,54 @@
             {% endif %}
           </td>
           {% if can_write and active_year.status == 'open' %}
-          <td data-label="Actions">
+          <td data-label="Action">
             <div class="fin-row-actions">
-              <button
-                type="button"
-                class="btn btn-primary btn-sm"
-                data-fin-open="modal-dues-pay"
-                data-member-id="{{ m.id }}"
-                data-member-name="{{ m.full_name }}"
-                data-remaining="{{ cents_to_input(m.remaining_cents if m.remaining_cents > 0 else m.expected_cents) }}"
-              >
-                Encaisser
-              </button>
-              {% if not m.active_exemption and m.dues_status != 'Payé' %}
-              <button
-                type="button"
-                class="btn btn-outline btn-sm"
-                data-fin-open="modal-dues-exempt"
-                data-member-id="{{ m.id }}"
-                data-member-name="{{ m.full_name }}"
-              >
-                Dispenser
-              </button>
-              {% endif %}
-              {% if m.active_payments %}
+              {% if m.dues_status == 'Payé' and m.active_payments %}
                 {% set last_pay = m.active_payments[-1] %}
+                <a href="/tresorerie/recus/{{ last_pay.receipt_number }}" class="btn btn-outline btn-sm">Reçu / WhatsApp</a>
                 <button
                   type="button"
                   class="btn btn-ghost-dark btn-sm"
                   data-fin-open="modal-dues-reverse"
                   data-event-id="{{ last_pay.id }}"
                   data-event-desc="Paiement {{ last_pay.receipt_number }} ({{ format_dh(last_pay.amount_cents) }}) — {{ m.full_name }}"
-                >
-                  Annuler
-                </button>
-              {% elif m.active_exemption %}
+                >Annuler</button>
+              {% else %}
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm"
+                  data-fin-open="modal-dues-pay"
+                  data-member-id="{{ m.id }}"
+                  data-member-name="{{ m.full_name }}"
+                  data-remaining="{{ cents_to_input(m.remaining_cents if m.remaining_cents > 0 else m.expected_cents) }}"
+                >Encaisser</button>
+                {% if not m.active_exemption %}
                 <button
                   type="button"
                   class="btn btn-ghost-dark btn-sm"
-                  data-fin-open="modal-dues-reverse"
-                  data-event-id="{{ m.active_exemption.id }}"
-                  data-event-desc="Dispense de {{ m.full_name }}"
-                >
-                  Annuler
-                </button>
+                  data-fin-open="modal-dues-exempt"
+                  data-member-id="{{ m.id }}"
+                  data-member-name="{{ m.full_name }}"
+                >Dispenser</button>
+                {% endif %}
+                {% if m.active_payments %}
+                  {% set last_pay = m.active_payments[-1] %}
+                  <button
+                    type="button"
+                    class="btn btn-ghost-dark btn-sm"
+                    data-fin-open="modal-dues-reverse"
+                    data-event-id="{{ last_pay.id }}"
+                    data-event-desc="Paiement {{ last_pay.receipt_number }} ({{ format_dh(last_pay.amount_cents) }}) — {{ m.full_name }}"
+                  >Annuler</button>
+                {% elif m.active_exemption %}
+                  <button
+                    type="button"
+                    class="btn btn-ghost-dark btn-sm"
+                    data-fin-open="modal-dues-reverse"
+                    data-event-id="{{ m.active_exemption.id }}"
+                    data-event-desc="Dispense de {{ m.full_name }}"
+                  >Annuler</button>
+                {% endif %}
               {% endif %}
             </div>
           </td>
@@ -243,7 +227,7 @@
 </section>
 
 {% if can_write and active_year.status == 'open' %}
-<!-- Modale Encaissement -->
+<!-- Modale Encaissement (2 champs visibles + détails repliés) -->
 <dialog id="modal-dues-pay" class="fin-dialog" closedby="any" data-prefill-hook="prefillDuesPay" aria-labelledby="dlg-pay-title">
   <div class="fin-dialog-head">
     <h1 id="dlg-pay-title">Encaisser une cotisation</h1>
@@ -254,33 +238,38 @@
     <input type="hidden" name="year_id" value="{{ active_year.id }}">
     <input type="hidden" name="member_id" id="pay-member-id" value="">
     <div class="fin-dialog-body">
-      <p style="margin:0;font-size:.94rem;">Membre : <strong id="pay-member-name"></strong></p>
+      <p style="margin:0;font-size:.96rem;">Membre : <strong id="pay-member-name"></strong></p>
       <div class="fin-form-grid fin-form-grid--2">
         <div class="field">
           <label for="pay-amount">Montant reçu (DH) *</label>
           <input type="number" id="pay-amount" name="amount_dh" step="0.01" min="0.01" required autofocus>
         </div>
         <div class="field">
-          <label for="pay-date">Date *</label>
-          <input type="date" id="pay-date" name="entry_date" value="{{ today_iso }}" required>
+          <label for="pay-pm">Payé par *</label>
+          <select id="pay-pm" name="payment_method" required>
+            {% for code, lbl in payment_methods %}
+            <option value="{{ code }}">{{ lbl }}</option>
+            {% endfor %}
+          </select>
         </div>
       </div>
-      <div class="field">
-        <label for="pay-pm">Moyen de paiement *</label>
-        <select id="pay-pm" name="payment_method" required>
-          {% for code, lbl in payment_methods %}
-          <option value="{{ code }}">{{ lbl }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="field">
-        <label for="pay-receipt">Photo de preuve / virement (optionnel, max 10 Mo)</label>
-        <input type="file" id="pay-receipt" name="receipt" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf">
-      </div>
-      <div class="field">
-        <label for="pay-notes">Remarque (optionnel)</label>
-        <input type="text" id="pay-notes" name="notes" maxlength="300" placeholder="ex. 1re tranche">
-      </div>
+      <details class="fin-more-fields">
+        <summary>+ Plus de détails (date, photo, remarque)</summary>
+        <div class="fin-more-fields-body">
+          <div class="field">
+            <label for="pay-date">Date</label>
+            <input type="date" id="pay-date" name="entry_date" value="{{ today_iso }}" required>
+          </div>
+          <div class="field">
+            <label for="pay-receipt">Photo de preuve / virement (facultatif)</label>
+            <input type="file" id="pay-receipt" name="receipt" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf">
+          </div>
+          <div class="field">
+            <label for="pay-notes">Remarque (facultatif)</label>
+            <input type="text" id="pay-notes" name="notes" maxlength="300" placeholder="ex. 1re tranche">
+          </div>
+        </div>
+      </details>
     </div>
     <div class="fin-dialog-foot">
       <button type="button" class="btn btn-outline btn-sm" data-fin-close>Annuler</button>
@@ -303,12 +292,12 @@
       <p style="margin:0;font-size:.94rem;">Membre : <strong id="ex-member-name"></strong></p>
       <div class="field">
         <label for="ex-reason">Pourquoi dispenser ce membre ? *</label>
-        <textarea id="ex-reason" name="reason" rows="3" required minlength="3" maxlength="400" placeholder="ex. Situation sociale validée par le bureau" autofocus></textarea>
+        <textarea id="ex-reason" name="reason" rows="2" required minlength="3" maxlength="400" placeholder="ex. Cas social validé par le bureau" autofocus></textarea>
       </div>
     </div>
     <div class="fin-dialog-foot">
       <button type="button" class="btn btn-outline btn-sm" data-fin-close>Annuler</button>
-      <button type="submit" class="btn btn-primary btn-sm">Confirmer la dispense</button>
+      <button type="submit" class="btn btn-primary btn-sm">Confirmer</button>
     </div>
   </form>
 </dialog>
@@ -316,7 +305,7 @@
 <!-- Modale Annuler cotisation -->
 <dialog id="modal-dues-reverse" class="fin-dialog" closedby="any" data-prefill-hook="prefillDuesReverse" aria-labelledby="dlg-drev-title">
   <div class="fin-dialog-head">
-    <h1 id="dlg-drev-title">Annuler une cotisation</h1>
+    <h1 id="dlg-drev-title">Annuler cette cotisation</h1>
     <button type="button" class="fin-dialog-close" data-fin-close aria-label="Fermer">&times;</button>
   </div>
   <form method="POST" action="/tresorerie/cotisations/reverse" data-no-draft>
@@ -327,7 +316,7 @@
       <p style="margin:0;font-size:.92rem;"><strong id="drev-desc"></strong></p>
       <div class="field">
         <label for="drev-reason">Pourquoi annuler ? *</label>
-        <textarea id="drev-reason" name="reason" rows="3" required minlength="3" maxlength="400" placeholder="ex. Paiement noté sur la mauvaise personne" autofocus></textarea>
+        <textarea id="drev-reason" name="reason" rows="2" required minlength="3" maxlength="400" placeholder="ex. Erreur de personne" autofocus></textarea>
       </div>
     </div>
     <div class="fin-dialog-foot">
@@ -365,14 +354,10 @@
           <input type="number" id="t-autre" name="autre_dh" step="0.01" min="0" value="{{ cents_to_input(active_year.default_dues_autre_cents) }}" required>
         </div>
       </div>
-      <div class="field">
-        <label for="t-reason">Note (optionnel)</label>
-        <input type="text" id="t-reason" name="reason" maxlength="300" placeholder="ex. Décision AG de rentrée">
-      </div>
     </div>
     <div class="fin-dialog-foot">
       <button type="button" class="btn btn-outline btn-sm" data-fin-close>Annuler</button>
-      <button type="submit" class="btn btn-primary btn-sm">Enregistrer les tarifs</button>
+      <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
     </div>
   </form>
 </dialog>

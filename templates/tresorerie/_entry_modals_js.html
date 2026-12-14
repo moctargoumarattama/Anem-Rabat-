@@ -1,0 +1,70 @@
+<script>
+const FIN_CATS_BY_KIND = {
+  income: {{ income_categories|tojson }},
+  expense: {{ expense_categories|tojson }},
+};
+
+window.prefillReverseLedger = function (dlg, btn) {
+  const form = document.getElementById('form-reverse-entry');
+  if (!form) return;
+  form.action = '/tresorerie/journal/' + btn.dataset.entryId + '/reverse';
+  document.getElementById('rev-label').textContent = btn.dataset.entryLabel || '';
+  document.getElementById('rev-amount').textContent = btn.dataset.entryAmount || '';
+  const ta = document.getElementById('rev-reason');
+  if (ta) ta.value = '';
+};
+
+window.prefillAttachReceipt = function (dlg, btn) {
+  const form = document.getElementById('form-attach-receipt');
+  if (!form) return;
+  form.action = '/tresorerie/journal/' + btn.dataset.entryId + '/attach-receipt';
+  document.getElementById('att-label').textContent = btn.dataset.entryLabel || '';
+  const inp = document.getElementById('att-file');
+  if (inp) inp.value = '';
+};
+
+window.prefillCorrectEntry = function (dlg, btn) {
+  const form = document.getElementById('form-correct-entry');
+  if (!form) return;
+  form.action = '/tresorerie/journal/' + btn.dataset.entryId + '/correct';
+  document.getElementById('cor-date').value = btn.dataset.entryDate || '';
+  document.getElementById('cor-amount').value = btn.dataset.entryAmount || '';
+  document.getElementById('cor-pm').value = btn.dataset.entryPm || 'especes';
+  document.getElementById('cor-label').value = btn.dataset.entryLabel || '';
+  document.getElementById('cor-cp').value = btn.dataset.entryCp || '';
+  document.getElementById('cor-ref').value = btn.dataset.entryRef || '';
+  document.getElementById('cor-notes').value = btn.dataset.entryNotes || '';
+  document.getElementById('cor-reason').value = '';
+  const fInp = document.getElementById('cor-receipt');
+  if (fInp) fInp.value = '';
+  const det = document.getElementById('cor-more-details');
+  if (det) det.open = false;
+
+  const sel = document.getElementById('cor-cat');
+  const list = FIN_CATS_BY_KIND[btn.dataset.entryType] || [];
+  sel.innerHTML = '';
+  list.forEach((c) => {
+    const opt = document.createElement('option');
+    opt.value = String(c.id);
+    opt.textContent = c.name;
+    if (String(c.id) === String(btn.dataset.entryCat)) opt.selected = true;
+    sel.appendChild(opt);
+  });
+};
+
+(() => {
+  const expFile = document.getElementById('exp-receipt');
+  const expWarn = document.getElementById('exp-no-receipt-alert');
+  if (expFile && expWarn) {
+    expFile.addEventListener('change', () => {
+      expWarn.hidden = Boolean(expFile.files && expFile.files.length > 0);
+    });
+  }
+  const openModal = {{ (open_modal or '')|tojson }};
+  if (openModal === 'income') {
+    document.getElementById('modal-add-income')?.showModal();
+  } else if (openModal === 'expense') {
+    document.getElementById('modal-add-expense')?.showModal();
+  }
+})();
+</script>

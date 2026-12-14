@@ -3,31 +3,29 @@
 {% block finance_content %}
 <div class="fin-head">
   <div>
-    <h1>Réglages de l'année &amp; Catégories</h1>
-    <p>Modifiez l'année en cours, gérez vos catégories d'entrées/sorties ou ouvrez une nouvelle année.</p>
+    <h1>Bilan &amp; Réglages</h1>
+    <p>Ajustez l'année en cours ou vos catégories en toute liberté.</p>
   </div>
   <div class="fin-head-controls">
-    <a href="/tresorerie/bilan{% if active_year %}?year_id={{ active_year.id }}{% endif %}" class="btn btn-outline btn-sm">&larr; Retour au bilan</a>
     {% if can_write %}
     <button type="button" class="btn btn-primary btn-sm" data-fin-open="modal-create-year">+ Nouvelle année</button>
     {% endif %}
   </div>
 </div>
 
-<!-- 1. Modifier l'année en cours (modifiable tant qu'elle n'est pas clôturée) -->
+<!-- Switch simple entre Bilan et Réglages -->
+<div class="fin-segmented-row">
+  <div class="fin-segmented" role="tablist" aria-label="Bilan et réglages">
+    <a href="/tresorerie/bilan{% if active_year %}?year_id={{ active_year.id }}{% endif %}">Bilan de l'année</a>
+    <a href="/tresorerie/budgets{% if active_year %}?year_id={{ active_year.id }}{% endif %}" class="is-active">Réglages &amp; Catégories</a>
+  </div>
+</div>
+
+<!-- 1. Année en cours (modifiable librement tant qu'elle est ouverte) -->
 {% if active_year and can_write and active_year.status == 'open' %}
 <section class="fin-card">
   <div class="fin-card-head">
-    <h2>Année active : {{ active_year.label }}</h2>
-    <button
-      type="button"
-      class="btn btn-accent btn-sm"
-      data-fin-open="modal-close-year"
-      data-year-id="{{ active_year.id }}"
-      data-year-label="{{ active_year.label }}"
-    >
-      Clôturer cette année
-    </button>
+    <h2>Année en cours : {{ active_year.label }}</h2>
   </div>
   <form method="POST" action="/tresorerie/budgets/update_year" class="fin-form-grid" data-no-draft>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -42,28 +40,146 @@
         <input type="number" id="uy-open" name="opening_balance_dh" step="0.01" value="{{ cents_to_input(active_year.opening_balance_cents) }}" required>
       </div>
       <div class="field">
-        <label for="uy-start">Date de début *</label>
+        <label for="uy-start">Début *</label>
         <input type="date" id="uy-start" name="start_date" value="{{ active_year.start_date }}" required>
       </div>
       <div class="field">
-        <label for="uy-end">Date de fin *</label>
+        <label for="uy-end">Fin *</label>
         <input type="date" id="uy-end" name="end_date" value="{{ active_year.end_date }}" required>
       </div>
     </div>
-    <div style="display:flex;flex-wrap:wrap;gap:.55rem;align-items:center;">
-      <button type="submit" class="btn btn-primary btn-sm">Enregistrer les modifications</button>
-      <span class="muted" style="font-size:.82rem;">Vous pouvez ajuster l'argent de départ ou les dates tant que l'année est ouverte.</span>
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:.65rem;align-items:center;padding-top:.2rem;">
+      <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+      <button
+        type="button"
+        class="btn btn-ghost-dark btn-sm"
+        data-fin-open="modal-close-year"
+        data-year-id="{{ active_year.id }}"
+        data-year-label="{{ active_year.label }}"
+      >
+        Clôturer l'année {{ active_year.label }}
+      </button>
     </div>
   </form>
 </section>
+{% elif not active_year %}
+<section class="fin-card">
+  <div class="fin-empty-state">
+    Aucune année créée pour le moment.
+    {% if can_write %}Cliquez sur <strong>« + Nouvelle année »</strong> ci-dessus pour commencer.{% endif %}
+  </div>
+</section>
 {% endif %}
 
-<!-- 2. Liste de toutes les années -->
+<!-- 2. Catégories (étiquettes simples, sans mur de boutons) -->
+<section class="fin-card" id="categories">
+  <div class="fin-card-head">
+    <h2>Catégories</h2>
+  </div>
+
+  {% if can_write %}
+  <form method="POST" action="/tresorerie/budgets/categories/create" class="fin-add-cat-bar" data-no-draft>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if active_year %}<input type="hidden" name="year_id" value="{{ active_year.id }}">{% endif %}
+    <input type="text" name="name" required minlength="2" maxlength="60" placeholder="Nouvelle catégorie (ex. Rupture Ramadan, Tournoi foot...)" aria-label="Nom de la nouvelle catégorie">
+    <select name="kind" required aria-label="Type de catégorie">
+      <option value="expense">Sortie d'argent</option>
+      <option value="income">Entrée d'argent</option>
+    </select>
+    <button type="submit" class="btn btn-primary btn-sm">+ Ajouter</button>
+  </form>
+  {% endif %}
+
+  {% set active_in = income_categories | selectattr('is_active') | list %}
+  {% set active_out = expense_categories | selectattr('is_active') | list %}
+  {% set hidden_cats = (income_categories | rejectattr('is_active') | list) + (expense_categories | rejectattr('is_active') | list) %}
+
+  <div class="fin-grid-2">
+    <div>
+      <h3 class="fin-cat-group-title fin-cat-group-title--in">Entrées d'argent</h3>
+      <div class="fin-chip-wrap">
+        {% for c in active_in %}
+        <span class="fin-cat-chip">
+          <span>{{ c.name }}</span>
+          {% if can_write and c.name != 'Cotisations' %}
+          <button
+            type="button"
+            class="fin-chip-btn"
+            title="Renommer {{ c.name }}"
+            aria-label="Renommer {{ c.name }}"
+            data-fin-open="modal-rename-cat"
+            data-cat-id="{{ c.id }}"
+            data-cat-name="{{ c.name }}"
+          >&#9998;</button>
+          <form method="POST" action="/tresorerie/budgets/categories/{{ c.id }}/toggle" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            {% if active_year %}<input type="hidden" name="year_id" value="{{ active_year.id }}">{% endif %}
+            <input type="hidden" name="is_active" value="0">
+            <button type="submit" class="fin-chip-btn fin-chip-btn--del" title="Masquer {{ c.name }}" aria-label="Masquer {{ c.name }}">&times;</button>
+          </form>
+          {% endif %}
+        </span>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div>
+      <h3 class="fin-cat-group-title fin-cat-group-title--out">Sorties d'argent</h3>
+      <div class="fin-chip-wrap">
+        {% for c in active_out %}
+        <span class="fin-cat-chip">
+          <span>{{ c.name }}</span>
+          {% if can_write %}
+          <button
+            type="button"
+            class="fin-chip-btn"
+            title="Renommer {{ c.name }}"
+            aria-label="Renommer {{ c.name }}"
+            data-fin-open="modal-rename-cat"
+            data-cat-id="{{ c.id }}"
+            data-cat-name="{{ c.name }}"
+          >&#9998;</button>
+          <form method="POST" action="/tresorerie/budgets/categories/{{ c.id }}/toggle" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            {% if active_year %}<input type="hidden" name="year_id" value="{{ active_year.id }}">{% endif %}
+            <input type="hidden" name="is_active" value="0">
+            <button type="submit" class="fin-chip-btn fin-chip-btn--del" title="Masquer {{ c.name }}" aria-label="Masquer {{ c.name }}">&times;</button>
+          </form>
+          {% endif %}
+        </span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  {% if hidden_cats %}
+  <details class="fin-more-fields" style="margin-top:1rem;">
+    <summary>Catégories masquées ({{ hidden_cats|length }})</summary>
+    <div class="fin-chip-wrap" style="margin-top:.65rem;">
+      {% for c in hidden_cats %}
+      <span class="fin-cat-chip is-muted">
+        <span>{{ c.name }}</span>
+        {% if can_write %}
+        <form method="POST" action="/tresorerie/budgets/categories/{{ c.id }}/toggle" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          {% if active_year %}<input type="hidden" name="year_id" value="{{ active_year.id }}">{% endif %}
+          <input type="hidden" name="is_active" value="1">
+          <button type="submit" class="fin-chip-btn" title="Réafficher {{ c.name }}">Réafficher</button>
+        </form>
+        {% endif %}
+      </span>
+      {% endfor %}
+    </div>
+  </details>
+  {% endif %}
+</section>
+
+<!-- 3. Autres années (affiché uniquement s'il y a plus d'une année) -->
+{% if years|length > 1 %}
 <section class="fin-card">
   <div class="fin-card-head">
     <h2>Toutes les années ({{ years|length }})</h2>
   </div>
-  {% if years %}
   <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Liste des années">
     <table class="fin-table fin-table--stack">
       <thead>
@@ -88,30 +204,18 @@
             {% if y.status == 'open' %}
             <span class="fin-badge fin-badge--ok">Ouverte</span>
             {% else %}
-            <span class="fin-badge fin-badge--muted">Clôturée ({{ y.closed_at[:10] }})</span>
+            <span class="fin-badge fin-badge--muted">Clôturée</span>
             {% endif %}
           </td>
           <td data-label="Actions">
             <div class="fin-row-actions">
-              <a href="/tresorerie/budgets?year_id={{ y.id }}" class="btn btn-outline btn-sm">Réglages</a>
               <a href="/tresorerie/bilan?year_id={{ y.id }}" class="btn btn-outline btn-sm">Bilan</a>
               {% if can_write and not y.is_current %}
               <form method="POST" action="/tresorerie/budgets/set_current" class="inline-form">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <input type="hidden" name="year_id" value="{{ y.id }}">
-                <button type="submit" class="btn btn-outline btn-sm">Mettre par défaut</button>
+                <button type="submit" class="btn btn-outline btn-sm">Utiliser</button>
               </form>
-              {% endif %}
-              {% if can_write and y.status == 'open' %}
-              <button
-                type="button"
-                class="btn btn-accent btn-sm"
-                data-fin-open="modal-close-year"
-                data-year-id="{{ y.id }}"
-                data-year-label="{{ y.label }}"
-              >
-                Clôturer
-              </button>
               {% endif %}
             </div>
           </td>
@@ -120,171 +224,32 @@
       </tbody>
     </table>
   </div>
-  {% else %}
-  <div class="fin-empty-state">Aucune année créée pour le moment.</div>
-  {% endif %}
 </section>
-
-<!-- 3. Gestion libre des catégories (ajouter, renommer, masquer) -->
-<section class="fin-card" id="categories">
-  <div class="fin-card-head">
-    <h2>Nos catégories (modifiables librement)</h2>
-  </div>
-
-  {% if can_write %}
-  <form method="POST" action="/tresorerie/budgets/categories/create" style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:flex-end;margin-bottom:1.15rem;padding:.8rem;background:#F6FAF8;border:1px solid #DFECE5;border-radius:12px;" data-no-draft>
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    {% if active_year %}<input type="hidden" name="year_id" value="{{ active_year.id }}">{% endif %}
-    <div class="field" style="margin:0;flex:1 1 200px;">
-      <label for="new-cat-name">Nouvelle catégorie</label>
-      <input type="text" id="new-cat-name" name="name" required minlength="2" maxlength="60" placeholder="ex. Rupture Ramadan, Tournoi foot...">
-    </div>
-    <div class="field" style="margin:0;min-width:155px;">
-      <label for="new-cat-kind">Type</label>
-      <select id="new-cat-kind" name="kind" required>
-        <option value="expense">Sortie d'argent</option>
-        <option value="income">Entrée d'argent</option>
-      </select>
-    </div>
-    <button type="submit" class="btn btn-primary btn-sm">+ Ajouter</button>
-  </form>
-  {% endif %}
-
-  <div class="fin-grid-2">
-    <div>
-      <h3 style="font-size:.95rem;color:var(--brand-green-dark);margin:0 0 .6rem;">Catégories d'entrées</h3>
-      <div class="fin-cat-list">
-        {% for c in income_categories %}
-        <div class="fin-cat-row {% if not c.is_active %}is-hidden{% endif %}">
-          {% if can_write and c.name != 'Cotisations' %}
-          <form method="POST" action="/tresorerie/budgets/categories/{{ c.id }}/rename" class="fin-cat-rename-form" data-no-draft>
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            {% if active_year %}<input type="hidden" name="year_id" value="{{ active_year.id }}">{% endif %}
-            <input type="text" name="new_name" value="{{ c.name }}" required minlength="2" maxlength="60" aria-label="Renommer {{ c.name }}">
-            <button type="submit" class="btn btn-outline btn-sm">Renommer</button>
-          </form>
-          <form method="POST" action="/tresorerie/budgets/categories/{{ c.id }}/toggle" class="inline-form">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            {% if active_year %}<input type="hidden" name="year_id" value="{{ active_year.id }}">{% endif %}
-            <input type="hidden" name="is_active" value="{{ '0' if c.is_active else '1' }}">
-            <button type="submit" class="btn btn-ghost-dark btn-sm">{{ 'Masquer' if c.is_active else 'Afficher' }}</button>
-          </form>
-          {% else %}
-          <strong>{{ c.name }}</strong>
-          {% if c.name == 'Cotisations' %}<span class="fin-badge fin-badge--in">Automatique</span>{% endif %}
-          {% endif %}
-        </div>
-        {% endfor %}
-      </div>
-    </div>
-
-    <div>
-      <h3 style="font-size:.95rem;color:#9A3412;margin:0 0 .6rem;">Catégories de sorties</h3>
-      <div class="fin-cat-list">
-        {% for c in expense_categories %}
-        <div class="fin-cat-row {% if not c.is_active %}is-hidden{% endif %}">
-          {% if can_write %}
-          <form method="POST" action="/tresorerie/budgets/categories/{{ c.id }}/rename" class="fin-cat-rename-form" data-no-draft>
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            {% if active_year %}<input type="hidden" name="year_id" value="{{ active_year.id }}">{% endif %}
-            <input type="text" name="new_name" value="{{ c.name }}" required minlength="2" maxlength="60" aria-label="Renommer {{ c.name }}">
-            <button type="submit" class="btn btn-outline btn-sm">Renommer</button>
-          </form>
-          <form method="POST" action="/tresorerie/budgets/categories/{{ c.id }}/toggle" class="inline-form">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            {% if active_year %}<input type="hidden" name="year_id" value="{{ active_year.id }}">{% endif %}
-            <input type="hidden" name="is_active" value="{{ '0' if c.is_active else '1' }}">
-            <button type="submit" class="btn btn-ghost-dark btn-sm">{{ 'Masquer' if c.is_active else 'Afficher' }}</button>
-          </form>
-          {% else %}
-          <strong>{{ c.name }}</strong>
-          {% if not c.is_active %}<span class="fin-badge fin-badge--muted">Masquée</span>{% endif %}
-          {% endif %}
-        </div>
-        {% endfor %}
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- 4. Objectifs de budget (replié par défaut, 100 % facultatif) -->
-{% if active_year and report %}
-<details class="fin-collapsible" {% if report.has_any_budget %}open{% endif %}>
-  <summary>
-    <span>Objectifs de budget pour {{ active_year.label }} (facultatif)</span>
-  </summary>
-  <div style="margin-top:.95rem;">
-    <p class="muted" style="margin:0 0 .85rem;font-size:.88rem;">
-      Laissez à 0 DH si vous ne souhaitez pas utiliser de prévisions. Si vous remplissez des montants, le bilan affichera aussi la comparaison.
-    </p>
-    <div class="fin-grid-2">
-      <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Objectifs entrées">
-        <table class="fin-table">
-          <thead>
-            <tr>
-              <th>Entrée</th>
-              <th>Prévu (DH)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for line in report.income_lines %}
-            <tr>
-              <td><strong>{{ line.name }}</strong></td>
-              <td>
-                {% if can_write and active_year.status == 'open' %}
-                <form method="POST" action="/tresorerie/budgets/update_budget" style="display:flex;gap:.35rem;align-items:center;">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                  <input type="hidden" name="year_id" value="{{ active_year.id }}">
-                  <input type="hidden" name="category_id" value="{{ line.category_id }}">
-                  <input type="number" name="planned_dh" step="0.01" min="0" value="{{ cents_to_input(line.planned_cents) }}" aria-label="Prévu {{ line.name }}" style="width:110px;padding:.35rem .5rem;border:1px solid #CCD8D2;border-radius:8px;">
-                  <button type="submit" class="btn btn-outline btn-sm">OK</button>
-                </form>
-                {% else %}
-                {{ format_dh(line.planned_cents) }}
-                {% endif %}
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-
-      <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Objectifs sorties">
-        <table class="fin-table">
-          <thead>
-            <tr>
-              <th>Sortie</th>
-              <th>Prévu (DH)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for line in report.expense_lines %}
-            <tr>
-              <td><strong>{{ line.name }}</strong></td>
-              <td>
-                {% if can_write and active_year.status == 'open' %}
-                <form method="POST" action="/tresorerie/budgets/update_budget" style="display:flex;gap:.35rem;align-items:center;">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                  <input type="hidden" name="year_id" value="{{ active_year.id }}">
-                  <input type="hidden" name="category_id" value="{{ line.category_id }}">
-                  <input type="number" name="planned_dh" step="0.01" min="0" value="{{ cents_to_input(line.planned_cents) }}" aria-label="Prévu {{ line.name }}" style="width:110px;padding:.35rem .5rem;border:1px solid #CCD8D2;border-radius:8px;">
-                  <button type="submit" class="btn btn-outline btn-sm">OK</button>
-                </form>
-                {% else %}
-                {{ format_dh(line.planned_cents) }}
-                {% endif %}
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-</details>
 {% endif %}
 
 {% if can_write %}
+<!-- Modale Renommer une catégorie -->
+<dialog id="modal-rename-cat" class="fin-dialog" closedby="any" data-prefill-hook="prefillRenameCat" aria-labelledby="dlg-rc-title">
+  <div class="fin-dialog-head">
+    <h1 id="dlg-rc-title">Renommer la catégorie</h1>
+    <button type="button" class="fin-dialog-close" data-fin-close aria-label="Fermer">&times;</button>
+  </div>
+  <form method="POST" id="form-rename-cat" data-no-draft>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if active_year %}<input type="hidden" name="year_id" value="{{ active_year.id }}">{% endif %}
+    <div class="fin-dialog-body">
+      <div class="field">
+        <label for="rc-name">Nouveau nom *</label>
+        <input type="text" id="rc-name" name="new_name" required minlength="2" maxlength="60" autofocus>
+      </div>
+    </div>
+    <div class="fin-dialog-foot">
+      <button type="button" class="btn btn-outline btn-sm" data-fin-close>Annuler</button>
+      <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- Modale Nouvelle Année -->
 <dialog id="modal-create-year" class="fin-dialog" closedby="any" aria-labelledby="dlg-cy-title">
   <div class="fin-dialog-head">
@@ -294,52 +259,53 @@
   <form method="POST" action="/tresorerie/budgets/create_year" data-no-draft>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <div class="fin-dialog-body">
-      <div class="field">
-        <label for="cy-label">Nom de l'année *</label>
-        <input type="text" id="cy-label" name="label" required maxlength="40" value="{{ default_label }}" placeholder="ex. 2026-2027" autofocus>
-      </div>
       <div class="fin-form-grid fin-form-grid--2">
         <div class="field">
-          <label for="cy-start">Date de début *</label>
+          <label for="cy-label">Nom de l'année *</label>
+          <input type="text" id="cy-label" name="label" required maxlength="40" value="{{ default_label }}" placeholder="ex. 2026-2027" autofocus>
+        </div>
+        <div class="field">
+          <label for="cy-open">Argent au départ (DH) *</label>
+          <input type="number" id="cy-open" name="opening_balance_dh" step="0.01" value="{{ cents_to_input(suggested_opening_cents) }}" required>
+        </div>
+      </div>
+      {% if prev_year_label %}
+      <small class="muted" style="margin-top:-.35rem;">Repris automatiquement de {{ prev_year_label }} ({{ format_dh(suggested_opening_cents) }}).</small>
+      {% endif %}
+      <div class="fin-form-grid fin-form-grid--2">
+        <div class="field">
+          <label for="cy-start">Début *</label>
           <input type="date" id="cy-start" name="start_date" value="{{ default_start }}" required>
         </div>
         <div class="field">
-          <label for="cy-end">Date de fin *</label>
+          <label for="cy-end">Fin *</label>
           <input type="date" id="cy-end" name="end_date" value="{{ default_end }}" required>
         </div>
       </div>
-      <div class="field">
-        <label for="cy-open">Argent au départ en caisse (DH) *</label>
-        <input type="number" id="cy-open" name="opening_balance_dh" step="0.01" value="{{ cents_to_input(suggested_opening_cents) }}" required>
-        {% if prev_year_label %}
-        <small class="muted">Repris automatiquement de l'année {{ prev_year_label }} ({{ format_dh(suggested_opening_cents) }}).</small>
-        {% endif %}
-      </div>
-      <fieldset style="border:1px solid #DCE7E1;border-radius:12px;padding:.75rem .9rem;">
-        <legend style="font-size:.82rem;font-weight:700;padding:0 .35rem;color:var(--brand-green-dark);">Tarifs des cotisations (DH)</legend>
-        <div class="fin-form-grid fin-form-grid--2">
-          <div class="field">
-            <label for="cy-de">Étudiant</label>
-            <input type="number" id="cy-de" name="dues_etudiant_dh" step="0.01" min="0" value="50.00">
-          </div>
-          <div class="field">
-            <label for="cy-ds">Stagiaire</label>
-            <input type="number" id="cy-ds" name="dues_stagiaire_dh" step="0.01" min="0" value="50.00">
-          </div>
-          <div class="field">
-            <label for="cy-dt">Travailleur</label>
-            <input type="number" id="cy-dt" name="dues_travailleur_dh" step="0.01" min="0" value="100.00">
-          </div>
-          <div class="field">
-            <label for="cy-da">Autre</label>
-            <input type="number" id="cy-da" name="dues_autre_dh" step="0.01" min="0" value="50.00">
+      <details class="fin-more-fields">
+        <summary>+ Tarifs des cotisations (50 DH étudiant / 100 DH travailleur)</summary>
+        <div class="fin-more-fields-body">
+          <div class="fin-form-grid fin-form-grid--2">
+            <div class="field">
+              <label for="cy-de">Étudiant (DH)</label>
+              <input type="number" id="cy-de" name="dues_etudiant_dh" step="0.01" min="0" value="50.00">
+            </div>
+            <div class="field">
+              <label for="cy-ds">Stagiaire (DH)</label>
+              <input type="number" id="cy-ds" name="dues_stagiaire_dh" step="0.01" min="0" value="50.00">
+            </div>
+            <div class="field">
+              <label for="cy-dt">Travailleur (DH)</label>
+              <input type="number" id="cy-dt" name="dues_travailleur_dh" step="0.01" min="0" value="100.00">
+            </div>
+            <div class="field">
+              <label for="cy-da">Autre (DH)</label>
+              <input type="number" id="cy-da" name="dues_autre_dh" step="0.01" min="0" value="50.00">
+            </div>
           </div>
         </div>
-      </fieldset>
-      <label style="display:flex;align-items:center;gap:.45rem;font-size:.88rem;">
-        <input type="checkbox" name="set_current" value="1" checked>
-        Utiliser comme année active par défaut
-      </label>
+      </details>
+      <input type="hidden" name="set_current" value="1">
     </div>
     <div class="fin-dialog-foot">
       <button type="button" class="btn btn-outline btn-sm" data-fin-close>Annuler</button>
@@ -359,7 +325,7 @@
     <input type="hidden" name="year_id" id="close-year-id" value="">
     <div class="fin-dialog-body">
       <div class="fin-banner fin-banner--warn" style="margin:0;">
-        <span>L'année <strong id="close-year-label"></strong> sera verrouillée définitivement (plus aucune modification possible). Le solde restant sera proposé automatiquement pour la nouvelle année.</span>
+        <span>L'année <strong id="close-year-label"></strong> sera verrouillée définitivement. Le reste en caisse sera proposé automatiquement pour la nouvelle année.</span>
       </div>
     </div>
     <div class="fin-dialog-foot">
@@ -376,6 +342,16 @@
 window.prefillCloseYear = function (dlg, btn) {
   document.getElementById('close-year-id').value = btn.dataset.yearId || '';
   document.getElementById('close-year-label').textContent = btn.dataset.yearLabel || '';
+};
+window.prefillRenameCat = function (dlg, btn) {
+  const form = document.getElementById('form-rename-cat');
+  if (!form) return;
+  form.action = '/tresorerie/budgets/categories/' + btn.dataset.catId + '/rename';
+  const inp = document.getElementById('rc-name');
+  if (inp) {
+    inp.value = btn.dataset.catName || '';
+    setTimeout(() => inp.select(), 40);
+  }
 };
 </script>
 {% endblock %}

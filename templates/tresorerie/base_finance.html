@@ -1,14 +1,13 @@
 {% extends "admin/base_admin.html" if is_site_admin else "tresorerie/_standalone_base.html" %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="/static/css/finance.css?v=3">
+<link rel="stylesheet" href="/static/css/finance.css?v=4">
 {% endblock %}
 
 {% block admin_content %}
 <nav class="fin-subnav fin-no-print" aria-label="Navigation trésorerie">
   <div class="fin-subnav-links">
-    <a href="/tresorerie{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav == 'dashboard' %}aria-current="page"{% endif %}>Résumé</a>
-    <a href="/tresorerie/journal{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav == 'journal' %}aria-current="page"{% endif %}>Opérations</a>
+    <a href="/tresorerie{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav in ('dashboard', 'journal') %}aria-current="page"{% endif %}>Caisse</a>
     <a href="/tresorerie/cotisations{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav == 'cotisations' %}aria-current="page"{% endif %}>Cotisations</a>
     <a href="/tresorerie/bilan{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav in ('bilan', 'budgets', 'integrite') %}aria-current="page"{% endif %}>Bilan &amp; Réglages</a>
   </div>
@@ -86,8 +85,10 @@
     if (btn && !btn.disabled) {
       btn.disabled = true;
       btn.setAttribute('aria-busy', 'true');
-      btn.dataset.origText = btn.textContent || '';
-      btn.textContent = 'Enregistrement…';
+      if (!btn.classList.contains('fin-chip-btn')) {
+        btn.dataset.origText = btn.textContent || '';
+        btn.textContent = 'Enregistrement…';
+      }
     }
   });
 })();

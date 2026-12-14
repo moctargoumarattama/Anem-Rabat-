@@ -427,80 +427,250 @@
   font-variant-numeric: tabular-nums;
 }
 
-.fin-cat-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-}
-
-.fin-cat-row {
+/* Pastilles 1 clic (filtres rapides Caisse & Cotisations) */
+.fin-pills {
   display: flex;
   flex-wrap: wrap;
+  gap: 0.42rem;
+  margin-bottom: 0.95rem;
+}
+
+.fin-pill {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.55rem 0.75rem;
-  border: 1px solid #E5EEE9;
-  border-radius: 11px;
-  background: #FAFDFB;
+  padding: 0.36rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--ink-muted);
+  background: #F2F7F4;
+  border: 1px solid #D9E6DF;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 
-.fin-cat-row.is-hidden {
-  opacity: 0.65;
-  background: #F4F6F8;
+.fin-pill:hover {
+  background: #E4F1EA;
+  color: var(--brand-green-dark);
 }
 
-.fin-cat-rename-form {
+.fin-pill.is-active {
+  background: var(--brand-green);
+  color: #fff;
+  border-color: var(--brand-green);
+}
+
+/* Recherche compacte dans l'en-tête d'une carte */
+.fin-inline-search {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
-  flex: 1 1 200px;
+  flex: 0 1 280px;
 }
 
-.fin-cat-rename-form input[type="text"] {
-  flex: 1 1 140px;
-  min-width: 120px;
-  padding: 0.4rem 0.6rem;
+.fin-inline-search input[type="search"] {
+  flex: 1 1 170px;
+  min-width: 150px;
+  padding: 0.44rem 0.72rem;
   border: 1px solid #CCD8D2;
-  border-radius: 8px;
-  font-size: 0.88rem;
+  border-radius: 999px;
+  background: #FAFDFB;
+  font-size: 0.86rem;
+}
+
+.fin-inline-search input[type="search"]:focus {
+  outline: none;
+  border-color: var(--brand-green);
   background: #fff;
 }
 
-.fin-collapsible {
-  background: #fff;
-  border: 1px solid #DCE7E1;
-  border-radius: 16px;
-  padding: 0.95rem 1.15rem;
-  margin-bottom: 1.15rem;
+/* Détails optionnels repliés dans les modales */
+.fin-more-fields {
+  border: 1px dashed #D1E1D9;
+  border-radius: 12px;
+  padding: 0.55rem 0.8rem;
+  background: #FAFDFB;
 }
 
-.fin-collapsible > summary {
+.fin-more-fields > summary {
   cursor: pointer;
-  font-weight: 700;
+  font-size: 0.84rem;
+  font-weight: 600;
   color: var(--brand-green-dark);
-  font-size: 1rem;
   list-style: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.6rem;
+  gap: 0.5rem;
 }
 
-.fin-collapsible > summary::-webkit-details-marker {
+.fin-more-fields > summary::-webkit-details-marker {
   display: none;
 }
 
-.fin-collapsible > summary::after {
-  content: "▾";
-  font-size: 1.05rem;
-  color: var(--ink-muted);
-  transition: transform 0.15s ease;
+.fin-more-fields-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #E5EEE9;
 }
 
-.fin-collapsible[open] > summary::after {
-  transform: rotate(180deg);
+/* Switch segmenté (Bilan de l'année | Réglages & Catégories) */
+.fin-segmented-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.15rem;
+}
+
+.fin-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background: #E8F1EC;
+  border-radius: 12px;
+}
+
+.fin-segmented a {
+  padding: 0.42rem 0.9rem;
+  border-radius: 9px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  text-decoration: none;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.fin-segmented a:hover {
+  color: var(--brand-green-dark);
+}
+
+.fin-segmented a.is-active {
+  background: #fff;
+  color: var(--brand-green-dark);
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(15, 42, 34, 0.08);
+}
+
+/* Catégories sous forme d'étiquettes (chips) */
+.fin-add-cat-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 1.1rem;
+  padding: 0.65rem;
+  background: #F6FAF8;
+  border: 1px solid #DFECE5;
+  border-radius: 12px;
+}
+
+.fin-add-cat-bar input[type="text"] {
+  flex: 1 1 210px;
+  min-width: 160px;
+  padding: 0.48rem 0.7rem;
+  border: 1px solid #CCD8D2;
+  border-radius: 9px;
+  font-size: 0.88rem;
+  background: #fff;
+}
+
+.fin-add-cat-bar select {
+  padding: 0.48rem 0.65rem;
+  border: 1px solid #CCD8D2;
+  border-radius: 9px;
+  font-size: 0.88rem;
+  background: #fff;
+}
+
+.fin-cat-group-title {
+  font-size: 0.86rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin: 0 0 0.65rem;
+}
+
+.fin-cat-group-title--in { color: var(--brand-green-dark); }
+.fin-cat-group-title--out { color: #9A3412; }
+
+.fin-chip-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.fin-cat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.55rem 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: #F3F8F5;
+  border: 1px solid #D4E4DC;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.fin-cat-chip.is-muted {
+  background: #F1F5F9;
+  border-color: #CBD5E1;
+  color: #475569;
+}
+
+.fin-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 0.35rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.fin-chip-btn:hover {
+  background: rgba(15, 76, 58, 0.12);
+  color: var(--brand-green-dark);
+}
+
+.fin-chip-btn--del:hover {
+  background: #FEE2E2;
+  color: #B91C1C;
+}
+
+/* Pied discret de sécurité en bas du bilan */
+.fin-quiet-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.6rem 0 0.2rem;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.fin-quiet-footer a {
+  color: var(--ink-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.fin-quiet-footer a:hover {
+  color: var(--brand-green-dark);
 }
 
 .fin-empty-state {

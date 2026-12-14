@@ -1,0 +1,276 @@
+{% if can_write and active_year and active_year.status == 'open' %}
+<!-- Modale Ajout Entrée (4 champs simples + détails repliés) -->
+<dialog id="modal-add-income" class="fin-dialog" closedby="any" aria-labelledby="dlg-inc-title">
+  <div class="fin-dialog-head">
+    <h1 id="dlg-inc-title">+ Entrée d'argent</h1>
+    <button type="button" class="fin-dialog-close" data-fin-close aria-label="Fermer">&times;</button>
+  </div>
+  <form method="POST" action="/tresorerie/journal" enctype="multipart/form-data" data-no-draft>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="year_id" value="{{ active_year.id }}">
+    <input type="hidden" name="entry_type" value="income">
+    <input type="hidden" name="return_to" value="{{ form_return_to or 'dashboard' }}">
+    <div class="fin-dialog-body">
+      <div class="fin-form-grid fin-form-grid--2">
+        <div class="field">
+          <label for="inc-amount">Montant reçu (DH) *</label>
+          <input type="number" id="inc-amount" name="amount_dh" step="0.01" min="0.01" required placeholder="ex. 250" autofocus>
+        </div>
+        <div class="field">
+          <label for="inc-cat">Catégorie *</label>
+          <select id="inc-cat" name="category_id" required>
+            {% for c in income_categories %}
+            <option value="{{ c.id }}">{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="inc-label">Pour quoi ? *</label>
+        <input type="text" id="inc-label" name="label" required maxlength="180" placeholder="ex. Don ancien étudiant, billets soirée...">
+      </div>
+      <div class="field">
+        <label for="inc-receipt">Photo ou PDF du reçu (facultatif)</label>
+        <input type="file" id="inc-receipt" name="receipt" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf">
+      </div>
+      <details class="fin-more-fields">
+        <summary>+ Plus de détails (date, mode de paiement, remarque)</summary>
+        <div class="fin-more-fields-body">
+          <div class="fin-form-grid fin-form-grid--2">
+            <div class="field">
+              <label for="inc-date">Date</label>
+              <input type="date" id="inc-date" name="entry_date" value="{{ today_iso }}" required>
+            </div>
+            <div class="field">
+              <label for="inc-pm">Payé par</label>
+              <select id="inc-pm" name="payment_method" required>
+                {% for code, lbl in payment_methods %}
+                <option value="{{ code }}">{{ lbl }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="fin-form-grid fin-form-grid--2">
+            <div class="field">
+              <label for="inc-cp">Nom de la personne</label>
+              <input type="text" id="inc-cp" name="counterparty" maxlength="140" placeholder="Facultatif">
+            </div>
+            <div class="field">
+              <label for="inc-ref">N° de reçu</label>
+              <input type="text" id="inc-ref" name="reference_code" maxlength="80" placeholder="Facultatif">
+            </div>
+          </div>
+          <div class="field">
+            <label for="inc-notes">Remarque</label>
+            <textarea id="inc-notes" name="notes" rows="2" maxlength="800" placeholder="Facultatif"></textarea>
+          </div>
+        </div>
+      </details>
+    </div>
+    <div class="fin-dialog-foot">
+      <button type="button" class="btn btn-outline btn-sm" data-fin-close>Annuler</button>
+      <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Modale Ajout Sortie (4 champs simples + détails repliés) -->
+<dialog id="modal-add-expense" class="fin-dialog" closedby="any" aria-labelledby="dlg-exp-title">
+  <div class="fin-dialog-head">
+    <h1 id="dlg-exp-title">+ Sortie d'argent</h1>
+    <button type="button" class="fin-dialog-close" data-fin-close aria-label="Fermer">&times;</button>
+  </div>
+  <form method="POST" action="/tresorerie/journal" enctype="multipart/form-data" data-no-draft>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="year_id" value="{{ active_year.id }}">
+    <input type="hidden" name="entry_type" value="expense">
+    <input type="hidden" name="return_to" value="{{ form_return_to or 'dashboard' }}">
+    <div class="fin-dialog-body">
+      <div class="fin-form-grid fin-form-grid--2">
+        <div class="field">
+          <label for="exp-amount">Montant dépensé (DH) *</label>
+          <input type="number" id="exp-amount" name="amount_dh" step="0.01" min="0.01" required placeholder="ex. 150" autofocus>
+        </div>
+        <div class="field">
+          <label for="exp-cat">Catégorie *</label>
+          <select id="exp-cat" name="category_id" required>
+            {% for c in expense_categories %}
+            <option value="{{ c.id }}">{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="exp-label">Pour quoi ? *</label>
+        <input type="text" id="exp-label" name="label" required maxlength="180" placeholder="ex. Bouteilles d'eau réunion, location sono...">
+      </div>
+      <div class="field">
+        <label for="exp-receipt">Photo de la facture ou PDF (conseillé)</label>
+        <input type="file" id="exp-receipt" name="receipt" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf">
+        <small id="exp-no-receipt-alert" class="muted" style="display:block;margin-top:.25rem;">Pas de photo maintenant ? Vous pourrez l'ajouter plus tard en 1 clic.</small>
+      </div>
+      <details class="fin-more-fields">
+        <summary>+ Plus de détails (date, mode de paiement, fournisseur)</summary>
+        <div class="fin-more-fields-body">
+          <div class="fin-form-grid fin-form-grid--2">
+            <div class="field">
+              <label for="exp-date">Date</label>
+              <input type="date" id="exp-date" name="entry_date" value="{{ today_iso }}" required>
+            </div>
+            <div class="field">
+              <label for="exp-pm">Payé par</label>
+              <select id="exp-pm" name="payment_method" required>
+                {% for code, lbl in payment_methods %}
+                <option value="{{ code }}">{{ lbl }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="fin-form-grid fin-form-grid--2">
+            <div class="field">
+              <label for="exp-cp">Magasin ou personne</label>
+              <input type="text" id="exp-cp" name="counterparty" maxlength="140" placeholder="Facultatif">
+            </div>
+            <div class="field">
+              <label for="exp-ref">N° de facture</label>
+              <input type="text" id="exp-ref" name="reference_code" maxlength="80" placeholder="Facultatif">
+            </div>
+          </div>
+          <div class="field">
+            <label for="exp-notes">Remarque</label>
+            <textarea id="exp-notes" name="notes" rows="2" maxlength="800" placeholder="Facultatif"></textarea>
+          </div>
+        </div>
+      </details>
+    </div>
+    <div class="fin-dialog-foot">
+      <button type="button" class="btn btn-outline btn-sm" data-fin-close>Annuler</button>
+      <button type="submit" class="btn btn-accent btn-sm">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Modale Corriger en 1 clic (4 champs devant + détails repliés) -->
+<dialog id="modal-correct-entry" class="fin-dialog" closedby="any" data-prefill-hook="prefillCorrectEntry" aria-labelledby="dlg-cor-title">
+  <div class="fin-dialog-head">
+    <h1 id="dlg-cor-title">Corriger l'opération</h1>
+    <button type="button" class="fin-dialog-close" data-fin-close aria-label="Fermer">&times;</button>
+  </div>
+  <form method="POST" id="form-correct-entry" enctype="multipart/form-data" data-no-draft>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="year_id" value="{{ active_year.id }}">
+    <input type="hidden" name="return_to" value="{{ form_return_to or 'dashboard' }}">
+    <div class="fin-dialog-body">
+      <div class="fin-form-grid fin-form-grid--2">
+        <div class="field">
+          <label for="cor-amount">Montant (DH) *</label>
+          <input type="number" id="cor-amount" name="amount_dh" step="0.01" min="0.01" required autofocus>
+        </div>
+        <div class="field">
+          <label for="cor-cat">Catégorie *</label>
+          <select id="cor-cat" name="category_id" required></select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="cor-label">Pour quoi ? *</label>
+        <input type="text" id="cor-label" name="label" required maxlength="180">
+      </div>
+      <div class="field">
+        <label for="cor-receipt">Nouvelle photo / PDF (facultatif)</label>
+        <input type="file" id="cor-receipt" name="receipt" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf">
+      </div>
+      <details id="cor-more-details" class="fin-more-fields">
+        <summary>+ Plus de détails (date, mode de paiement, raison)</summary>
+        <div class="fin-more-fields-body">
+          <div class="fin-form-grid fin-form-grid--2">
+            <div class="field">
+              <label for="cor-date">Date</label>
+              <input type="date" id="cor-date" name="entry_date" required>
+            </div>
+            <div class="field">
+              <label for="cor-pm">Payé par</label>
+              <select id="cor-pm" name="payment_method" required>
+                {% for code, lbl in payment_methods %}
+                <option value="{{ code }}">{{ lbl }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="fin-form-grid fin-form-grid--2">
+            <div class="field">
+              <label for="cor-cp">Personne / magasin</label>
+              <input type="text" id="cor-cp" name="counterparty" maxlength="140">
+            </div>
+            <div class="field">
+              <label for="cor-ref">N° de facture / reçu</label>
+              <input type="text" id="cor-ref" name="reference_code" maxlength="80">
+            </div>
+          </div>
+          <div class="field">
+            <label for="cor-notes">Remarque</label>
+            <textarea id="cor-notes" name="notes" rows="2" maxlength="800"></textarea>
+          </div>
+          <div class="field">
+            <label for="cor-reason">Raison de la correction</label>
+            <input type="text" id="cor-reason" name="reason" maxlength="300" placeholder="ex. Erreur de montant">
+          </div>
+        </div>
+      </details>
+    </div>
+    <div class="fin-dialog-foot">
+      <button type="button" class="btn btn-outline btn-sm" data-fin-close>Annuler</button>
+      <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Modale Ajout photo/PDF après coup -->
+<dialog id="modal-attach-receipt" class="fin-dialog" closedby="any" data-prefill-hook="prefillAttachReceipt" aria-labelledby="dlg-att-title">
+  <div class="fin-dialog-head">
+    <h1 id="dlg-att-title">Ajouter la photo du reçu</h1>
+    <button type="button" class="fin-dialog-close" data-fin-close aria-label="Fermer">&times;</button>
+  </div>
+  <form method="POST" id="form-attach-receipt" enctype="multipart/form-data" data-no-draft>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="year_id" value="{{ active_year.id }}">
+    <input type="hidden" name="return_to" value="{{ form_return_to or 'dashboard' }}">
+    <div class="fin-dialog-body">
+      <p style="margin:0;font-size:.92rem;">Opération : <strong id="att-label"></strong></p>
+      <div class="field">
+        <label for="att-file">Photo ou PDF (max 10 Mo) *</label>
+        <input type="file" id="att-file" name="receipt" required accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf">
+      </div>
+    </div>
+    <div class="fin-dialog-foot">
+      <button type="button" class="btn btn-outline btn-sm" data-fin-close>Annuler</button>
+      <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Modale Annuler une opération -->
+<dialog id="modal-reverse-entry" class="fin-dialog" closedby="any" data-prefill-hook="prefillReverseLedger" aria-labelledby="dlg-rev-title">
+  <div class="fin-dialog-head">
+    <h1 id="dlg-rev-title">Annuler cette opération</h1>
+    <button type="button" class="fin-dialog-close" data-fin-close aria-label="Fermer">&times;</button>
+  </div>
+  <form method="POST" id="form-reverse-entry" data-no-draft>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="year_id" value="{{ active_year.id }}">
+    <input type="hidden" name="return_to" value="{{ form_return_to or 'dashboard' }}">
+    <div class="fin-dialog-body">
+      <p style="margin:0;font-size:.92rem;">
+        <strong id="rev-label"></strong> (<strong id="rev-amount"></strong>)
+      </p>
+      <div class="field">
+        <label for="rev-reason">Pourquoi annuler ? *</label>
+        <textarea id="rev-reason" name="reason" rows="2" required minlength="3" maxlength="400" placeholder="ex. Saisie en double" autofocus></textarea>
+      </div>
+    </div>
+    <div class="fin-dialog-foot">
+      <button type="button" class="btn btn-outline btn-sm" data-fin-close>Retour</button>
+      <button type="submit" class="btn btn-accent btn-sm">Confirmer l'annulation</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
