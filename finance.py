@@ -2686,11 +2686,32 @@ def get_last_integrity_check(conn: sqlite3.Connection) -> dict[str, Any] | None:
     }
 
 
+IMPORTANT_AUDIT_ACTIONS: tuple[str, ...] = (
+    "ledger_entry_added",
+    "ledger_entry_corrected",
+    "ledger_entry_reversed",
+    "dues_payment",
+    "dues_exemption",
+    "dues_reversed",
+    "year_created",
+    "year_updated",
+    "year_closed",
+    "dues_rates_updated",
+    "category_created",
+    "category_renamed",
+    "category_toggled",
+    "user_created",
+    "user_password_reset",
+    "user_toggled",
+)
+
+
 def list_audit_log_paginated(
     conn: sqlite3.Connection,
     *,
     action: str = "",
     q: str = "",
+    only_important: bool = True,
     page: int = 1,
     per_page: int = 25,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -2699,6 +2720,10 @@ def list_audit_log_paginated(
     if action:
         conds.append("action = ?")
         params.append(action)
+    elif only_important:
+        placeholders = ",".join("?" for _ in IMPORTANT_AUDIT_ACTIONS)
+        conds.append(f"action IN ({placeholders})")
+        params.extend(IMPORTANT_AUDIT_ACTIONS)
     clean_q = (q or "").strip()[:120]
     if clean_q:
         like = f"%{clean_q}%"

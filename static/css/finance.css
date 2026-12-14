@@ -1207,16 +1207,28 @@ dialog.fin-dialog::backdrop {
   border-color: var(--brand-green);
 }
 
-/* Styles d'impression propres (Reçus & Bilan annuel PDF) */
+/* Styles d'impression propres : Bilan & Reçus sur 1 seule page A4 */
+@page {
+  size: A4 portrait;
+  margin: 9mm 10mm;
+}
+
 @media print {
+  html,
   body,
   .fin-body {
     background: #fff !important;
-    color: #000 !important;
+    color: #0F172A !important;
+    font-size: 11px !important;
+    line-height: 1.3 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   .fin-topbar,
   .fin-no-print,
+  .admin-topbar,
+  .admin-nav,
   #flash-container,
   #anem-net-banner,
   #anem-top-progress {
@@ -1227,34 +1239,111 @@ dialog.fin-dialog::backdrop {
     display: block !important;
   }
 
-  .fin-main {
+  .fin-main,
+  .container {
     padding: 0 !important;
+    margin: 0 !important;
     max-width: 100% !important;
+    width: 100% !important;
   }
 
   .fin-card,
   .fin-receipt-sheet {
     box-shadow: none !important;
-    border-color: #CBD5E1 !important;
+    border: 1px solid #CBD5E1 !important;
+    border-radius: 10px !important;
+    padding: 0.6rem 0.8rem !important;
+    margin-bottom: 0.55rem !important;
     break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .fin-card-head {
+    margin-bottom: 0.45rem !important;
+  }
+
+  .fin-card-head h2,
+  .fin-card h2 {
+    font-size: 0.95rem !important;
+  }
+
+  .fin-receipt-header {
+    padding-bottom: 0.5rem !important;
+    margin-bottom: 0.55rem !important;
+  }
+
+  .fin-receipt-header img {
+    width: 38px !important;
+    height: 38px !important;
+  }
+
+  /* 4 KPIs sur UNE seule ligne & Entrées/Sorties côte à côte sur A4 */
+  .fin-kpi-grid,
+  .fin-kpi-grid--4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 0.45rem !important;
+    margin-bottom: 0 !important;
+  }
+
+  .fin-kpi {
+    padding: 0.45rem 0.6rem !important;
+    border-radius: 9px !important;
+    box-shadow: none !important;
+    border-width: 1px !important;
+  }
+
+  .fin-kpi--primary {
+    background: #0F4C3A !important;
+    color: #fff !important;
+  }
+
+  .fin-kpi-label {
+    font-size: 0.65rem !important;
+  }
+
+  .fin-kpi-value {
+    font-size: 1rem !important;
+  }
+
+  .fin-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.55rem !important;
   }
 
   .fin-table-wrap {
     overflow: visible !important;
     container-type: normal !important;
     border: 1px solid #CBD5E1 !important;
+    border-radius: 8px !important;
+  }
+
+  .fin-table {
+    font-size: 0.78rem !important;
   }
 
   .fin-table thead th {
     position: static !important;
-    background: #F1F5F9 !important;
-    color: #000 !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+    padding: 0.32rem 0.5rem !important;
+    font-size: 0.68rem !important;
+    background: #EFF6F2 !important;
+    color: #0F3D2E !important;
+  }
+
+  .fin-table tbody td {
+    padding: 0.3rem 0.5rem !important;
   }
 
   .fin-signatures {
     grid-template-columns: repeat(3, 1fr) !important;
+    gap: 0.6rem !important;
+    margin-top: 0 !important;
     break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .fin-sig-box {
+    padding: 0.45rem 0.6rem 1.85rem !important;
+    border-radius: 8px !important;
+    font-size: 0.76rem !important;
   }
 }

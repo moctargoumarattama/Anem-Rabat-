@@ -20,6 +20,7 @@ from config import (
 from database import db_session
 from finance import (
     AUDIT_ACTION_LABELS,
+    IMPORTANT_AUDIT_ACTIONS,
     MAX_RECEIPT_BYTES,
     PAYMENT_METHODS,
     ROLE_LABELS,
@@ -1446,9 +1447,11 @@ def finance_integrity_page(
     year_id: int | None = Query(default=None),
     action: str = Query(default=""),
     q: str = Query(default=""),
+    show_all: str = Query(default="0"),
     page: str = Query(default="1"),
 ):
     page_num = parse_page(page)
+    is_show_all = show_all in ("1", "true", "oui") or (bool(action) and action not in IMPORTANT_AUDIT_ACTIONS)
     with db_session() as conn:
         actor, redir = _require_viewer_redirect(request, conn)
         if redir:
@@ -1457,8 +1460,19 @@ def finance_integrity_page(
         integrity = verify_finance_integrity(conn, actor=None, record_audit=False)
         last_check = get_last_integrity_check(conn)
         audit_rows, pagination = list_audit_log_paginated(
-            conn, action=action, q=q, page=page_num, per_page=25
+            conn,
+            action=action,
+            q=q,
+            only_important=not is_show_all,
+            page=page_num,
+            per_page=25,
         )
+
+    visible_action_labels = (
+        AUDIT_ACTION_LABELS
+        if is_show_all
+        else {k: v for k, v in AUDIT_ACTION_LABELS.items() if k in IMPORTANT_AUDIT_ACTIONS}
+    )
 
     return _render_finance(
         request,
@@ -1470,7 +1484,8 @@ def finance_integrity_page(
             "last_check": last_check,
             "audit_rows": audit_rows,
             "pagination": pagination,
-            "action_labels": AUDIT_ACTION_LABELS,
+            "action_labels": visible_action_labels,
+            "show_all": is_show_all,
             "filters": {"action": action, "q": q.strip()},
             "page_url": lambda p: _page_url(
                 "/tresorerie/integrite",
@@ -1478,6 +1493,7 @@ def finance_integrity_page(
                 year_id=active_year["id"] if active_year else None,
                 action=action,
                 q=q.strip(),
+                show_all="1" if is_show_all else None,
             ),
         },
         actor=actor,
