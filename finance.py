@@ -47,33 +47,38 @@ PAYMENT_METHODS: tuple[tuple[str, str], ...] = (
 PAYMENT_METHOD_MAP = dict(PAYMENT_METHODS)
 
 ENTRY_TYPE_LABELS = {
-    "income": "Recette",
-    "expense": "Dépense",
-    "reversal": "Contre-passation",
+    "income": "Entrée",
+    "expense": "Sortie",
+    "reversal": "Annulation",
 }
 
 AUDIT_ACTION_LABELS = {
     "login_success": "Connexion réussie",
     "login_failed": "Échec de connexion",
     "logout": "Déconnexion",
-    "user_created": "Création compte trésorerie",
-    "user_password_reset": "Réinitialisation mot de passe",
-    "user_activated": "Réactivation compte",
-    "user_deactivated": "Désactivation compte",
-    "year_created": "Création d'exercice",
-    "year_set_current": "Changement d'exercice actif",
-    "year_closed": "Clôture d'exercice",
-    "budget_updated": "Modification budget prévisionnel",
-    "tariffs_updated": "Modification tarifs cotisations",
-    "ledger_entry_created": "Nouvelle écriture comptable",
-    "ledger_entry_reversed": "Contre-passation d'écriture",
+    "user_created": "Création d'un accès",
+    "user_password_reset": "Changement de mot de passe",
+    "user_activated": "Réactivation d'un accès",
+    "user_deactivated": "Désactivation d'un accès",
+    "year_created": "Création d'une année",
+    "year_updated": "Modification de l'année",
+    "year_set_current": "Changement d'année active",
+    "year_closed": "Clôture de l'année",
+    "category_created": "Nouvelle catégorie",
+    "category_renamed": "Catégorie renommée",
+    "category_toggled": "Catégorie masquée / affichée",
+    "budget_updated": "Modification du budget prévu",
+    "tariffs_updated": "Modification des tarifs de cotisation",
+    "ledger_entry_created": "Nouvelle opération",
+    "ledger_entry_corrected": "Correction d'opération",
+    "ledger_entry_reversed": "Annulation d'opération",
     "dues_payment_recorded": "Encaissement cotisation",
-    "dues_exemption_recorded": "Exonération cotisation",
+    "dues_exemption_recorded": "Dispense de cotisation",
     "dues_event_reversed": "Annulation cotisation",
-    "export_xlsx": "Export bilan Excel (.xlsx)",
-    "export_csv": "Export bilan CSV",
-    "integrity_verified": "Vérification d'intégrité SHA-256",
-    "transparency_toggled": "Bascule page publique /transparence",
+    "export_xlsx": "Téléchargement Excel",
+    "export_csv": "Téléchargement CSV",
+    "integrity_verified": "Vérification de sécurité",
+    "transparency_toggled": "Affichage public modifié",
 }
 
 MIN_FINANCE_PASSWORD_LEN = 12
@@ -711,18 +716,162 @@ def get_finance_year(conn: sqlite3.Connection, year_id: int | None = None) -> di
 
 
 def list_finance_categories(
-    conn: sqlite3.Connection, kind: str | None = None
+    conn: sqlite3.Connection,
+    kind: str | None = None,
+    *,
+    include_inactive: bool = False,
 ) -> list[dict[str, Any]]:
+    active_sql = "" if include_inactive else "AND is_active = 1"
     if kind in ("income", "expense"):
         rows = conn.execute(
-            "SELECT * FROM finance_categories WHERE kind = ? AND is_active = 1 ORDER BY sort_order ASC, id ASC",
+            f"SELECT * FROM finance_categories WHERE kind = ? {active_sql} ORDER BY is_active DESC, sort_order ASC, id ASC",
             (kind,),
         ).fetchall()
     else:
+        where_sql = "" if include_inactive else "WHERE is_active = 1"
         rows = conn.execute(
-            "SELECT * FROM finance_categories WHERE is_active = 1 ORDER BY kind ASC, sort_order ASC, id ASC"
+            f"SELECT * FROM finance_categories {where_sql} ORDER BY kind ASC, is_active DESC, sort_order ASC, id ASC"
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+def create_finance_category(
+    conn: sqlite3.Connection,
+    *,
+    name: str,
+    kind: str,
+    actor: dict[str, Any],
+    ip_address: str = "",
+) -> int:
+    clean_name = (name or "").strip()[:60]
+    if len(clean_name) < 2:
+        raise ValueError("Nom de catégorie trop court (minimum 2 caractères).")
+    if kind not in ("income", "expense"):
+        raise ValueError("Type de catégorie invalide (entrée ou sortie).")
+
+    with finance_immediate_tx(conn):
+        existing = conn.execute(
+            "SELECT id, is_active FROM finance_categories WHERE LOWER(name) = LOWER(?) AND kind = ?",
+            (clean_name, kind),
+        ).fetchone()
+        if existing:
+            if int(existing["is_active"]) == 0:
+                conn.execute(
+                    "UPDATE finance_categories SET is_active = 1, name = ? WHERE id = ?",
+                    (clean_name, int(existing["id"])),
+                )
+                _append_audit_in_tx(
+                    conn,
+                    actor=actor,
+                    action="category_toggled",
+                    target_type="finance_category",
+                    target_id=int(existing["id"]),
+                    details={"name": clean_name, "kind": kind, "is_active": 1},
+                    ip_address=ip_address,
+                )
+                return int(existing["id"])
+            raise ValueError(f"La catégorie « {clean_name} » existe déjà.")
+
+        max_order = conn.execute(
+            "SELECT COALESCE(MAX(sort_order), 0) FROM finance_categories WHERE kind = ?",
+            (kind,),
+        ).fetchone()[0]
+        cur = conn.execute(
+            "INSERT INTO finance_categories (name, kind, sort_order, is_active) VALUES (?, ?, ?, 1)",
+            (clean_name, kind, int(max_order) + 10),
+        )
+        cat_id = int(cur.lastrowid)
+        _append_audit_in_tx(
+            conn,
+            actor=actor,
+            action="category_created",
+            target_type="finance_category",
+            target_id=cat_id,
+            details={"name": clean_name, "kind": kind},
+            ip_address=ip_address,
+        )
+    return cat_id
+
+
+def rename_finance_category(
+    conn: sqlite3.Connection,
+    *,
+    category_id: int,
+    new_name: str,
+    actor: dict[str, Any],
+    ip_address: str = "",
+) -> dict[str, Any]:
+    clean_name = (new_name or "").strip()[:60]
+    if len(clean_name) < 2:
+        raise ValueError("Nom de catégorie trop court (minimum 2 caractères).")
+    with finance_immediate_tx(conn):
+        row = conn.execute(
+            "SELECT * FROM finance_categories WHERE id = ?", (int(category_id),)
+        ).fetchone()
+        if not row:
+            raise ValueError("Catégorie introuvable.")
+        if row["kind"] == "income" and row["name"] == "Cotisations":
+            raise ValueError("La catégorie « Cotisations » sert aux paiements des membres et ne peut pas être renommée.")
+        conflict = conn.execute(
+            "SELECT id FROM finance_categories WHERE LOWER(name) = LOWER(?) AND kind = ? AND id != ?",
+            (clean_name, row["kind"], int(category_id)),
+        ).fetchone()
+        if conflict:
+            raise ValueError(f"Une catégorie « {clean_name} » existe déjà.")
+        conn.execute(
+            "UPDATE finance_categories SET name = ? WHERE id = ?",
+            (clean_name, int(category_id)),
+        )
+        _append_audit_in_tx(
+            conn,
+            actor=actor,
+            action="category_renamed",
+            target_type="finance_category",
+            target_id=int(category_id),
+            details={"old_name": row["name"], "new_name": clean_name, "kind": row["kind"]},
+            ip_address=ip_address,
+        )
+    return {"id": int(category_id), "name": clean_name, "kind": row["kind"]}
+
+
+def toggle_finance_category_active(
+    conn: sqlite3.Connection,
+    *,
+    category_id: int,
+    is_active: bool,
+    actor: dict[str, Any],
+    ip_address: str = "",
+) -> dict[str, Any]:
+    flag = 1 if is_active else 0
+    with finance_immediate_tx(conn):
+        row = conn.execute(
+            "SELECT * FROM finance_categories WHERE id = ?", (int(category_id),)
+        ).fetchone()
+        if not row:
+            raise ValueError("Catégorie introuvable.")
+        if not is_active and row["kind"] == "income" and row["name"] == "Cotisations":
+            raise ValueError("La catégorie « Cotisations » reste toujours active pour les paiements des membres.")
+        if not is_active:
+            other_active = conn.execute(
+                "SELECT COUNT(*) FROM finance_categories WHERE kind = ? AND is_active = 1 AND id != ?",
+                (row["kind"], int(category_id)),
+            ).fetchone()[0]
+            if int(other_active) == 0:
+                raise ValueError("Gardez au moins une catégorie active pour ce type d'opération.")
+        conn.execute(
+            "UPDATE finance_categories SET is_active = ? WHERE id = ?",
+            (flag, int(category_id)),
+        )
+        _append_audit_in_tx(
+            conn,
+            actor=actor,
+            action="category_toggled",
+            target_type="finance_category",
+            target_id=int(category_id),
+            details={"name": row["name"], "kind": row["kind"], "is_active": flag},
+            ip_address=ip_address,
+        )
+    return dict(row)
 
 
 def compute_year_totals(conn: sqlite3.Connection, year_row: dict[str, Any]) -> dict[str, Any]:
@@ -875,7 +1024,7 @@ def set_current_finance_year(
     with finance_immediate_tx(conn):
         row = conn.execute("SELECT * FROM finance_years WHERE id = ?", (int(year_id),)).fetchone()
         if not row:
-            raise ValueError("Exercice introuvable.")
+            raise ValueError("Année introuvable.")
         conn.execute("UPDATE finance_years SET is_current = 0 WHERE is_current = 1")
         conn.execute("UPDATE finance_years SET is_current = 1 WHERE id = ?", (int(year_id),))
         _append_audit_in_tx(
@@ -888,6 +1037,82 @@ def set_current_finance_year(
             ip_address=ip_address,
         )
     return dict(row)
+
+
+def update_finance_year(
+    conn: sqlite3.Connection,
+    *,
+    year_id: int,
+    label: str,
+    start_date: str,
+    end_date: str,
+    opening_balance_cents: int,
+    reason: str = "",
+    actor: dict[str, Any],
+    ip_address: str = "",
+) -> dict[str, Any]:
+    """Modifie les réglages d'une année ouverte (nom, dates, argent au départ) avec trace dans l'historique."""
+    clean_label = (label or "").strip()[:40]
+    if len(clean_label) < 4:
+        raise ValueError("Nom d'année trop court (ex. 2026-2027).")
+    s_date = validate_iso_date(start_date, "Date de début")
+    e_date = validate_iso_date(end_date, "Date de fin")
+    if e_date <= s_date:
+        raise ValueError("La date de fin doit être après la date de début.")
+
+    with finance_immediate_tx(conn):
+        row = conn.execute("SELECT * FROM finance_years WHERE id = ?", (int(year_id),)).fetchone()
+        if not row:
+            raise ValueError("Année introuvable.")
+        if row["status"] != "open":
+            raise ValueError("Cette année est clôturée et ne peut plus être modifiée.")
+        conflict = conn.execute(
+            "SELECT id FROM finance_years WHERE label = ? AND id != ?",
+            (clean_label, int(year_id)),
+        ).fetchone()
+        if conflict:
+            raise ValueError(f"Une autre année s'appelle déjà « {clean_label} ».")
+
+        old_vals = {
+            "label": row["label"],
+            "start_date": row["start_date"],
+            "end_date": row["end_date"],
+            "opening_balance_cents": int(row["opening_balance_cents"]),
+        }
+        conn.execute(
+            """
+            UPDATE finance_years
+            SET label = ?, start_date = ?, end_date = ?, opening_balance_cents = ?
+            WHERE id = ?
+            """,
+            (clean_label, s_date, e_date, int(opening_balance_cents), int(year_id)),
+        )
+        _append_audit_in_tx(
+            conn,
+            actor=actor,
+            action="year_updated",
+            target_type="finance_year",
+            target_id=int(year_id),
+            details={
+                "year_label": clean_label,
+                "old": old_vals,
+                "new": {
+                    "label": clean_label,
+                    "start_date": s_date,
+                    "end_date": e_date,
+                    "opening_balance_cents": int(opening_balance_cents),
+                },
+                "reason": (reason or "").strip()[:300],
+            },
+            ip_address=ip_address,
+        )
+    return {
+        "id": int(year_id),
+        "label": clean_label,
+        "start_date": s_date,
+        "end_date": e_date,
+        "opening_balance_cents": int(opening_balance_cents),
+    }
 
 
 def update_year_dues_tariffs(
@@ -1471,6 +1696,146 @@ def reverse_ledger_entry(
     return rev
 
 
+def correct_ledger_entry(
+    conn: sqlite3.Connection,
+    *,
+    entry_id: int,
+    entry_date: str | None = None,
+    amount_cents: int | None = None,
+    category_id: int | None = None,
+    payment_method: str | None = None,
+    label: str | None = None,
+    counterparty: str | None = None,
+    reference_code: str | None = None,
+    notes: str | None = None,
+    receipt_filename: str | None = None,
+    receipt_sha256: str | None = None,
+    receipt_mime: str | None = None,
+    reason: str = "",
+    actor: dict[str, Any],
+    ip_address: str = "",
+) -> dict[str, Any]:
+    """Corrige une opération en 1 clic tout en préservant l'immutabilité (annulation + nouvelle ligne scellée)."""
+    clean_reason = (reason or "").strip()[:400] or "Correction d'opération"
+    ts = utc_now_iso()
+    today_iso = date.today().isoformat()
+
+    with finance_immediate_tx(conn):
+        orig = conn.execute("SELECT * FROM finance_ledger WHERE id = ?", (int(entry_id),)).fetchone()
+        if not orig:
+            raise ValueError("Opération introuvable.")
+        year_row = conn.execute(
+            "SELECT * FROM finance_years WHERE id = ?", (int(orig["year_id"]),)
+        ).fetchone()
+        if not year_row or year_row["status"] != "open":
+            raise ValueError("Impossible de modifier une opération d'une année clôturée.")
+        if orig["entry_type"] not in ("income", "expense"):
+            raise ValueError("Une annulation ne peut pas être modifiée.")
+        if conn.execute(
+            "SELECT id FROM finance_ledger WHERE reversal_of_id = ?", (int(entry_id),)
+        ).fetchone():
+            raise ValueError("Cette opération a déjà été annulée ou corrigée.")
+        if orig["member_id"] is not None:
+            dues_linked = conn.execute(
+                "SELECT id FROM finance_dues_events WHERE ledger_entry_id = ?", (int(entry_id),)
+            ).fetchone()
+            if dues_linked:
+                raise ValueError(
+                    "Cette opération provient d'une cotisation membre : corrigez-la depuis l'onglet Cotisations."
+                )
+
+        new_date = validate_iso_date(entry_date, "Date") if entry_date is not None else str(orig["entry_date"])
+        new_amount = int(amount_cents) if amount_cents is not None else int(orig["amount_cents"])
+        if new_amount <= 0:
+            raise ValueError("Le montant doit être supérieur à 0 DH.")
+        new_cat_id = int(category_id) if category_id is not None else int(orig["category_id"])
+        cat = conn.execute(
+            "SELECT id, name, kind FROM finance_categories WHERE id = ?", (new_cat_id,)
+        ).fetchone()
+        if not cat or cat["kind"] != orig["entry_type"]:
+            raise ValueError("La catégorie choisie ne correspond pas à ce type d'opération.")
+        new_pm = payment_method if payment_method is not None else str(orig["payment_method"])
+        if new_pm not in PAYMENT_METHOD_MAP:
+            raise ValueError("Moyen de paiement invalide.")
+        new_label = (label if label is not None else str(orig["label"])).strip()[:180]
+        if len(new_label) < 2:
+            raise ValueError("Veuillez indiquer une description claire.")
+        new_cp = (counterparty if counterparty is not None else str(orig["counterparty"] or "")).strip()[:140]
+        new_ref = (reference_code if reference_code is not None else str(orig["reference_code"] or "")).strip()[:80]
+        new_notes = (notes if notes is not None else str(orig["notes"] or "")).strip()[:800]
+
+        if receipt_filename:
+            final_rec_file = receipt_filename
+            final_rec_sha = receipt_sha256 or ""
+            final_rec_mime = receipt_mime or ""
+        else:
+            final_rec_file = str(orig["receipt_filename"] or "")
+            final_rec_sha = str(orig["receipt_sha256"] or "")
+            final_rec_mime = str(orig["receipt_mime"] or "")
+
+        opp_dir = "out" if orig["direction"] == "in" else "in"
+        rev = _insert_ledger_row_in_tx(
+            conn,
+            year_row=dict(year_row),
+            entry_date=today_iso,
+            entry_type="reversal",
+            direction=opp_dir,
+            amount_cents=int(orig["amount_cents"]),
+            category_id=int(orig["category_id"]),
+            payment_method=str(orig["payment_method"]),
+            label=f"Correction de {orig['entry_uid']} — {orig['label']}"[:180],
+            counterparty=str(orig["counterparty"] or ""),
+            reference_code=str(orig["entry_uid"]),
+            notes=f"Remplacée par une version corrigée ({clean_reason})",
+            reversal_of_id=int(orig["id"]),
+            reversal_reason=clean_reason,
+            member_id=None,
+            actor=actor,
+            created_at=ts,
+        )
+
+        new_entry = _insert_ledger_row_in_tx(
+            conn,
+            year_row=dict(year_row),
+            entry_date=new_date,
+            entry_type=str(orig["entry_type"]),
+            direction=str(orig["direction"]),
+            amount_cents=new_amount,
+            category_id=new_cat_id,
+            payment_method=new_pm,
+            label=new_label,
+            counterparty=new_cp,
+            reference_code=new_ref,
+            notes=new_notes,
+            member_id=None,
+            receipt_filename=final_rec_file,
+            receipt_sha256=final_rec_sha,
+            receipt_mime=final_rec_mime,
+            actor=actor,
+            created_at=ts,
+        )
+
+        _append_audit_in_tx(
+            conn,
+            actor=actor,
+            action="ledger_entry_corrected",
+            target_type="finance_ledger",
+            target_id=new_entry["id"],
+            details={
+                "old_uid": orig["entry_uid"],
+                "reversal_uid": rev["entry_uid"],
+                "entry_uid": new_entry["entry_uid"],
+                "old_amount_cents": int(orig["amount_cents"]),
+                "amount_cents": new_amount,
+                "reason": clean_reason,
+                "has_receipt": bool(final_rec_file),
+            },
+            ip_address=ip_address,
+            created_at=ts,
+        )
+    return new_entry
+
+
 def list_ledger_paginated(
     conn: sqlite3.Connection,
     *,
@@ -1482,6 +1847,7 @@ def list_ledger_paginated(
     date_from: str = "",
     date_to: str = "",
     q: str = "",
+    include_cancelled: bool = True,
     page: int = 1,
     per_page: int = 20,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -1491,6 +1857,9 @@ def list_ledger_paginated(
     if entry_type in ("income", "expense", "reversal"):
         conds.append("l.entry_type = ?")
         params.append(entry_type)
+    if not include_cancelled and entry_type != "reversal":
+        conds.append("l.entry_type != 'reversal'")
+        conds.append("NOT EXISTS (SELECT 1 FROM finance_ledger r WHERE r.reversal_of_id = l.id)")
     if category_id and int(category_id) > 0:
         conds.append("l.category_id = ?")
         params.append(int(category_id))
@@ -1566,6 +1935,12 @@ def list_ledger_paginated(
         item["payment_method_label"] = PAYMENT_METHOD_MAP.get(item["payment_method"], item["payment_method"])
         item["is_reversed"] = bool(item.get("reversed_by_uid"))
         item["can_reverse"] = (item["entry_type"] != "reversal") and not item["is_reversed"]
+        item["can_correct"] = (
+            item["entry_type"] in ("income", "expense")
+            and not item["is_reversed"]
+            and not item.get("dues_receipt_number")
+            and item.get("member_id") is None
+        )
         items.append(item)
     return items, pag
 
@@ -2356,7 +2731,7 @@ def build_annual_report(
     """Construit le bilan annuel (Prévu vs Réel, cotisations, et détails complets si demandés)."""
     year_id = int(year_row["id"])
     totals = compute_year_totals(conn, year_row)
-    categories = list_finance_categories(conn)
+    categories = list_finance_categories(conn, include_inactive=True)
     budgets_map = get_year_budgets_map(conn, year_id)
 
     actual_rows = conn.execute(
@@ -2387,6 +2762,8 @@ def build_annual_report(
         cid = int(cat["id"])
         planned = int(budgets_map.get(cid, 0))
         actual, ops_count = actual_map.get(cid, (0, 0))
+        if int(cat["is_active"]) == 0 and actual == 0 and planned == 0:
+            continue
         variance = actual - planned
         if planned > 0:
             pct = round((actual * 100.0) / planned, 1)
@@ -2394,16 +2771,20 @@ def build_annual_report(
         else:
             pct = 100.0 if actual > 0 else 0.0
             variance_pct = 0.0
+        total_for_kind = totals["total_income_cents"] if cat["kind"] == "income" else totals["total_expense_cents"]
+        share_pct = round((actual * 100.0) / total_for_kind, 1) if (total_for_kind > 0 and actual > 0) else 0.0
         line = {
             "category_id": cid,
             "name": cat["name"],
             "kind": cat["kind"],
+            "is_active": int(cat["is_active"]),
             "planned_cents": planned,
             "actual_cents": actual,
             "variance_cents": variance,
             "exec_pct": pct,
             "variance_pct": variance_pct,
             "bar_pct": min(100.0, max(0.0, pct)),
+            "share_pct": min(100.0, max(0.0, share_pct)),
             "ops_count": ops_count,
         }
         if cat["kind"] == "income":
@@ -2412,6 +2793,17 @@ def build_annual_report(
         else:
             planned_expense_total += planned
             expense_lines.append(line)
+
+    active_income_lines = sorted(
+        [ln for ln in income_lines if ln["actual_cents"] > 0],
+        key=lambda x: x["actual_cents"],
+        reverse=True,
+    )
+    active_expense_lines = sorted(
+        [ln for ln in expense_lines if ln["actual_cents"] > 0],
+        key=lambda x: x["actual_cents"],
+        reverse=True,
+    )
 
     payment_breakdown: list[dict[str, Any]] = []
     rev_rows: list[Any] = []
@@ -2489,6 +2881,9 @@ def build_annual_report(
         "expense_variance_total": totals["total_expense_cents"] - planned_expense_total,
         "income_lines": income_lines,
         "expense_lines": expense_lines,
+        "active_income_lines": active_income_lines,
+        "active_expense_lines": active_expense_lines,
+        "has_any_budget": (planned_income_total > 0 or planned_expense_total > 0),
         "payment_breakdown": payment_breakdown,
         "reversals": [dict(r) for r in rev_rows],
         "dues_summary": dues["summary"],

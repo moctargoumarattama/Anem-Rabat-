@@ -28,6 +28,8 @@ from finance import (
     close_finance_year,
     compute_dues_overview,
     compute_year_totals,
+    correct_ledger_entry,
+    create_finance_category,
     create_finance_year,
     export_bilan_csv,
     export_bilan_xlsx,
@@ -49,12 +51,15 @@ from finance import (
     parse_dh_to_cents,
     record_dues_exemption,
     record_dues_payment,
+    rename_finance_category,
     resolve_receipt_path,
     reverse_dues_event,
     reverse_ledger_entry,
     save_finance_receipt_bytes,
     set_current_finance_year,
+    toggle_finance_category_active,
     touch_finance_user_login,
+    update_finance_year,
     update_year_dues_tariffs,
     upsert_finance_budget,
     verify_finance_integrity,
@@ -322,7 +327,11 @@ def finance_dashboard(request: Request, year_id: int | None = Query(default=None
         recent_entries: list[dict[str, Any]] = []
         if active_year:
             recent_entries, _ = list_ledger_paginated(
-                conn, year_id=int(active_year["id"]), page=1, per_page=6
+                conn,
+                year_id=int(active_year["id"]),
+                include_cancelled=False,
+                page=1,
+                per_page=5,
             )
 
     return _render_finance(
@@ -337,12 +346,12 @@ def finance_dashboard(request: Request, year_id: int | None = Query(default=None
         },
         actor=actor,
         active_nav="dashboard",
-        page_title="Tableau de bord — Trésorerie ANEM Rabat",
+        page_title="Résumé — Trésorerie ANEM Rabat",
     )
 
 
 # ---------------------------------------------------------------------------
-# Grand Livre (/tresorerie/journal) & Contre-passation
+# Opérations (/tresorerie/journal) : ajout, correction en 1 clic, reçu & annulation
 # ---------------------------------------------------------------------------
 
 @router.get("/journal")
@@ -356,10 +365,12 @@ def finance_journal(
     date_from: str = Query(default=""),
     date_to: str = Query(default=""),
     q: str = Query(default=""),
+    show_cancelled: str = Query(default="0"),
     page: str = Query(default="1"),
     open_modal: str = Query(default=""),
 ):
     page_num = parse_page(page)
+    include_cancelled = show_cancelled in ("1", "true", "oui") or entry_type == "reversal"
     with db_session() as conn:
         actor, redir = _require_viewer_redirect(request, conn)
         if redir:
@@ -384,6 +395,7 @@ def finance_journal(
                 date_from=date_from,
                 date_to=date_to,
                 q=q,
+                include_cancelled=include_cancelled,
                 page=page_num,
                 per_page=20,
             )
@@ -402,6 +414,8 @@ def finance_journal(
             "payment_methods": PAYMENT_METHODS,
             "entries": entries,
             "pagination": pagination,
+            "show_cancelled": include_cancelled,
+            "cancelled_count": totals["reversals_count"] if totals else 0,
             "filters": {
                 "entry_type": entry_type,
                 "category_id": category_id,
@@ -424,11 +438,12 @@ def finance_journal(
                 date_from=date_from,
                 date_to=date_to,
                 q=q.strip(),
+                show_cancelled="1" if include_cancelled else None,
             ),
         },
         actor=actor,
         active_nav="journal",
-        page_title="Grand livre — Trésorerie ANEM Rabat",
+        page_title="Opérations — Trésorerie ANEM Rabat",
     )
 
 
@@ -547,10 +562,151 @@ def finance_journal_reverse(
 
     flash(
         request,
-        f"Opération annulée ({rev['entry_uid']} — {format_dh(rev['amount_cents'])}). L'opération d'origine reste visible dans l'historique.",
+        f"Opération annulée ({rev['entry_uid']} — {format_dh(rev['amount_cents'])}).",
         "success",
     )
     return RedirectResponse(f"/tresorerie/journal{_year_qs(target_year)}", status_code=303)
+
+
+@router.post("/journal/{entry_id}/correct")
+async def finance_journal_correct(
+    request: Request,
+    entry_id: int,
+    csrf_token: str = Form(...),
+    year_id: int = Form(...),
+    entry_date: str = Form(...),
+    amount_dh: str = Form(...),
+    category_id: int = Form(...),
+    payment_method: str = Form(...),
+    label: str = Form(...),
+    counterparty: str = Form(""),
+    reference_code: str = Form(""),
+    notes: str = Form(""),
+    reason: str = Form(""),
+    receipt: UploadFile | None = File(default=None),
+):
+    with db_session() as conn:
+        actor = _require_writer(request, conn)
+        _check_csrf(request, csrf_token)
+        year_row = get_finance_year(conn, year_id)
+    if not year_row:
+        flash(request, "Année introuvable.", "error")
+        return RedirectResponse("/tresorerie/journal", status_code=303)
+
+    receipt_filename = ""
+    receipt_sha256 = ""
+    receipt_mime = ""
+    saved_abs_path: Path | None = None
+
+    try:
+        amount_cents = parse_dh_to_cents(amount_dh, allow_zero=False, field_label="Le montant")
+        if receipt is not None and (receipt.filename or "").strip():
+            raw = await read_upload_limited(
+                receipt,
+                MAX_RECEIPT_BYTES,
+                "Fichier trop lourd (maximum 10 Mo).",
+            )
+            if raw:
+                receipt_filename, receipt_sha256, receipt_mime, saved_abs_path = await asyncio.to_thread(
+                    save_finance_receipt_bytes,
+                    raw,
+                    receipt.filename or "recu",
+                    str(year_row["label"]),
+                )
+
+        with db_session() as conn:
+            new_entry = correct_ledger_entry(
+                conn,
+                entry_id=entry_id,
+                entry_date=entry_date,
+                amount_cents=amount_cents,
+                category_id=category_id,
+                payment_method=payment_method,
+                label=label,
+                counterparty=counterparty,
+                reference_code=reference_code,
+                notes=notes,
+                receipt_filename=receipt_filename or None,
+                receipt_sha256=receipt_sha256 or None,
+                receipt_mime=receipt_mime or None,
+                reason=reason or "Correction d'opération",
+                actor=actor,
+                ip_address=get_client_ip(request),
+            )
+    except ValueError as exc:
+        if saved_abs_path is not None:
+            saved_abs_path.unlink(missing_ok=True)
+        flash(request, str(exc), "error")
+        return RedirectResponse(f"/tresorerie/journal{_year_qs(year_row['id'])}", status_code=303)
+    except Exception:
+        if saved_abs_path is not None:
+            saved_abs_path.unlink(missing_ok=True)
+        raise
+
+    flash(
+        request,
+        f"Opération corrigée ({format_dh(new_entry['amount_cents'])}).",
+        "success",
+    )
+    return RedirectResponse(f"/tresorerie/journal{_year_qs(year_row['id'])}", status_code=303)
+
+
+@router.post("/journal/{entry_id}/attach-receipt")
+async def finance_journal_attach_receipt(
+    request: Request,
+    entry_id: int,
+    csrf_token: str = Form(...),
+    year_id: int = Form(...),
+    receipt: UploadFile = File(...),
+):
+    with db_session() as conn:
+        actor = _require_writer(request, conn)
+        _check_csrf(request, csrf_token)
+        year_row = get_finance_year(conn, year_id)
+    if not year_row:
+        flash(request, "Année introuvable.", "error")
+        return RedirectResponse("/tresorerie/journal", status_code=303)
+
+    saved_abs_path: Path | None = None
+    try:
+        if not (receipt.filename or "").strip():
+            raise ValueError("Choisissez une photo (JPG/PNG/WebP) ou un fichier PDF.")
+        raw = await read_upload_limited(
+            receipt,
+            MAX_RECEIPT_BYTES,
+            "Fichier trop lourd (maximum 10 Mo).",
+        )
+        if not raw:
+            raise ValueError("Le fichier envoyé est vide.")
+        receipt_filename, receipt_sha256, receipt_mime, saved_abs_path = await asyncio.to_thread(
+            save_finance_receipt_bytes,
+            raw,
+            receipt.filename or "recu",
+            str(year_row["label"]),
+        )
+        with db_session() as conn:
+            correct_ledger_entry(
+                conn,
+                entry_id=entry_id,
+                receipt_filename=receipt_filename,
+                receipt_sha256=receipt_sha256,
+                receipt_mime=receipt_mime,
+                reason="Ajout du reçu / facture",
+                actor=actor,
+                ip_address=get_client_ip(request),
+            )
+    except ValueError as exc:
+        if saved_abs_path is not None:
+            saved_abs_path.unlink(missing_ok=True)
+        flash(request, str(exc), "error")
+        return RedirectResponse(f"/tresorerie/journal{_year_qs(year_row['id'])}", status_code=303)
+    except Exception:
+        if saved_abs_path is not None:
+            saved_abs_path.unlink(missing_ok=True)
+        raise
+
+    flash(request, "Photo / PDF du reçu ajouté à l'opération.", "success")
+    return RedirectResponse(f"/tresorerie/journal{_year_qs(year_row['id'])}", status_code=303)
 
 
 # ---------------------------------------------------------------------------
@@ -749,7 +905,7 @@ def finance_cotisations_exempt(
             flash(request, str(exc), "error")
             return RedirectResponse(f"/tresorerie/cotisations{_year_qs(year_id)}", status_code=303)
 
-    flash(request, "Exonération enregistrée et tracée dans le journal des cotisations.", "success")
+    flash(request, "Dispense enregistrée.", "success")
     return RedirectResponse(f"/tresorerie/cotisations{_year_qs(year_id)}", status_code=303)
 
 
@@ -776,7 +932,7 @@ def finance_cotisations_reverse(
             flash(request, str(exc), "error")
             return RedirectResponse(f"/tresorerie/cotisations{_year_qs(year_id)}", status_code=303)
 
-    flash(request, "Événement de cotisation contre-passé (annulation tracée en écriture seule).", "success")
+    flash(request, "Cotisation annulée.", "success")
     return RedirectResponse(f"/tresorerie/cotisations{_year_qs(year_id)}", status_code=303)
 
 
@@ -810,7 +966,7 @@ def finance_cotisations_tarifs(
             flash(request, str(exc), "error")
             return RedirectResponse(f"/tresorerie/cotisations{_year_qs(year_id)}", status_code=303)
 
-    flash(request, "Barème annuel des cotisations mis à jour et journalisé.", "success")
+    flash(request, "Tarifs des cotisations mis à jour.", "success")
     return RedirectResponse(f"/tresorerie/cotisations{_year_qs(year_id)}", status_code=303)
 
 
@@ -845,9 +1001,10 @@ def finance_budgets(request: Request, year_id: int | None = Query(default=None))
         if redir:
             return redir
         years, active_year = _select_year(conn, year_id)
-        categories = list_finance_categories(conn)
+        all_categories = list_finance_categories(conn, include_inactive=True)
+        active_categories = [c for c in all_categories if int(c["is_active"]) == 1]
         suggested_opening_cents, prev_year_label = get_suggested_opening_balance(conn)
-        report = build_annual_report(conn, active_year) if active_year else None
+        report = build_annual_report(conn, active_year, include_details=False) if active_year else None
         budgets_map = get_year_budgets_map(conn, int(active_year["id"])) if active_year else {}
 
     today = date.today()
@@ -861,9 +1018,9 @@ def finance_budgets(request: Request, year_id: int | None = Query(default=None))
         {
             "years": years,
             "active_year": active_year,
-            "categories": categories,
-            "income_categories": [c for c in categories if c["kind"] == "income"],
-            "expense_categories": [c for c in categories if c["kind"] == "expense"],
+            "categories": active_categories,
+            "income_categories": [c for c in all_categories if c["kind"] == "income"],
+            "expense_categories": [c for c in all_categories if c["kind"] == "expense"],
             "budgets_map": budgets_map,
             "report": report,
             "suggested_opening_cents": suggested_opening_cents,
@@ -874,7 +1031,7 @@ def finance_budgets(request: Request, year_id: int | None = Query(default=None))
         },
         actor=actor,
         active_nav="budgets",
-        page_title="Exercices & Budgets — Trésorerie ANEM Rabat",
+        page_title="Réglages & Catégories — Trésorerie ANEM Rabat",
     )
 
 
@@ -924,8 +1081,127 @@ def finance_budgets_create_year(
             flash(request, str(exc), "error")
             return RedirectResponse("/tresorerie/budgets", status_code=303)
 
-    flash(request, f"Exercice « {label.strip()} » créé avec succès.", "success")
+    flash(request, f"Année « {label.strip()} » créée.", "success")
     return RedirectResponse(f"/tresorerie/budgets?year_id={year_id}", status_code=303)
+
+
+@router.post("/budgets/update_year")
+def finance_budgets_update_year(
+    request: Request,
+    csrf_token: str = Form(...),
+    year_id: int = Form(...),
+    label: str = Form(...),
+    start_date: str = Form(...),
+    end_date: str = Form(...),
+    opening_balance_dh: str = Form("0"),
+    reason: str = Form(""),
+):
+    with db_session() as conn:
+        actor = _require_writer(request, conn)
+        _check_csrf(request, csrf_token)
+        try:
+            update_finance_year(
+                conn,
+                year_id=year_id,
+                label=label,
+                start_date=start_date,
+                end_date=end_date,
+                opening_balance_cents=parse_dh_to_cents(
+                    opening_balance_dh, allow_zero=True, allow_negative=True, field_label="Argent au départ"
+                ),
+                reason=reason,
+                actor=actor,
+                ip_address=get_client_ip(request),
+            )
+        except ValueError as exc:
+            flash(request, str(exc), "error")
+            return RedirectResponse(f"/tresorerie/budgets{_year_qs(year_id)}", status_code=303)
+
+    flash(request, f"Réglages de l'année « {label.strip()} » mis à jour.", "success")
+    return RedirectResponse(f"/tresorerie/budgets{_year_qs(year_id)}", status_code=303)
+
+
+@router.post("/budgets/categories/create")
+def finance_category_create(
+    request: Request,
+    csrf_token: str = Form(...),
+    kind: str = Form(...),
+    name: str = Form(...),
+    year_id: int | None = Form(default=None),
+):
+    with db_session() as conn:
+        actor = _require_writer(request, conn)
+        _check_csrf(request, csrf_token)
+        try:
+            create_finance_category(
+                conn,
+                name=name,
+                kind=kind,
+                actor=actor,
+                ip_address=get_client_ip(request),
+            )
+        except ValueError as exc:
+            flash(request, str(exc), "error")
+            return RedirectResponse(f"/tresorerie/budgets{_year_qs(year_id)}#categories", status_code=303)
+
+    flash(request, f"Catégorie « {name.strip()} » ajoutée.", "success")
+    return RedirectResponse(f"/tresorerie/budgets{_year_qs(year_id)}#categories", status_code=303)
+
+
+@router.post("/budgets/categories/{category_id}/rename")
+def finance_category_rename(
+    request: Request,
+    category_id: int,
+    csrf_token: str = Form(...),
+    new_name: str = Form(...),
+    year_id: int | None = Form(default=None),
+):
+    with db_session() as conn:
+        actor = _require_writer(request, conn)
+        _check_csrf(request, csrf_token)
+        try:
+            res = rename_finance_category(
+                conn,
+                category_id=category_id,
+                new_name=new_name,
+                actor=actor,
+                ip_address=get_client_ip(request),
+            )
+        except ValueError as exc:
+            flash(request, str(exc), "error")
+            return RedirectResponse(f"/tresorerie/budgets{_year_qs(year_id)}#categories", status_code=303)
+
+    flash(request, f"Catégorie renommée en « {res['name']} ».", "success")
+    return RedirectResponse(f"/tresorerie/budgets{_year_qs(year_id)}#categories", status_code=303)
+
+
+@router.post("/budgets/categories/{category_id}/toggle")
+def finance_category_toggle(
+    request: Request,
+    category_id: int,
+    csrf_token: str = Form(...),
+    is_active: str = Form(...),
+    year_id: int | None = Form(default=None),
+):
+    with db_session() as conn:
+        actor = _require_writer(request, conn)
+        _check_csrf(request, csrf_token)
+        enable = is_active.strip() in ("1", "true", "on")
+        try:
+            res = toggle_finance_category_active(
+                conn,
+                category_id=category_id,
+                is_active=enable,
+                actor=actor,
+                ip_address=get_client_ip(request),
+            )
+        except ValueError as exc:
+            flash(request, str(exc), "error")
+            return RedirectResponse(f"/tresorerie/budgets{_year_qs(year_id)}#categories", status_code=303)
+
+    lbl = "réaffichée" if enable else "masquée"
+    flash(request, f"Catégorie « {res['name']} » {lbl}.", "success")
+    return RedirectResponse(f"/tresorerie/budgets{_year_qs(year_id)}#categories", status_code=303)
 
 
 @router.post("/budgets/set_current")
@@ -976,7 +1252,7 @@ def finance_budgets_update(
             flash(request, str(exc), "error")
             return RedirectResponse(f"/tresorerie/budgets{_year_qs(year_id)}", status_code=303)
 
-    flash(request, "Ligne budgétaire enregistrée et tracée dans le journal d'audit.", "success")
+    flash(request, "Objectif de budget enregistré.", "success")
     return RedirectResponse(f"/tresorerie/budgets{_year_qs(year_id)}", status_code=303)
 
 
@@ -999,7 +1275,7 @@ def finance_budgets_close_year(
 
     flash(
         request,
-        f"Exercice clôturé après contrôle d'intégrité OK. Solde de clôture : {format_dh(totals['closing_balance_cents'])}.",
+        f"Année clôturée. Argent final en caisse : {format_dh(totals['closing_balance_cents'])}.",
         "success",
     )
     return RedirectResponse(f"/tresorerie/budgets{_year_qs(year_id)}", status_code=303)

@@ -537,6 +537,121 @@ def run_all_tests() -> None:
         print("[OK] 6. Cotisations liées à `members` (Partiel -> Payé -> Reçu WA -> Annulation -> Partiel + Exonéré)")
 
         # ------------------------------------------------------------------
+        # 6bis. Flexibilité : catégories modifiables, édition année ouverte, correction 1 clic & ajout reçu après coup
+        # ------------------------------------------------------------------
+        main.reset_rate_limiter()
+        # Créer, renommer, masquer et réafficher une catégorie
+        assert treso_client.post(
+            "/tresorerie/budgets/categories/create",
+            data={"csrf_token": csrf_treso, "year_id": str(year_id), "kind": "expense", "name": "Rupture Ramadan"},
+        ).status_code == 303
+        with database.db_session() as conn:
+            new_cat = conn.execute(
+                "SELECT id, name, is_active FROM finance_categories WHERE name='Rupture Ramadan' AND kind='expense'"
+            ).fetchone()
+            assert new_cat is not None and int(new_cat["is_active"]) == 1
+            custom_cat_id = int(new_cat["id"])
+
+        assert treso_client.post(
+            f"/tresorerie/budgets/categories/{custom_cat_id}/rename",
+            data={"csrf_token": csrf_treso, "year_id": str(year_id), "new_name": "Iftar Ramadan"},
+        ).status_code == 303
+        assert treso_client.post(
+            f"/tresorerie/budgets/categories/{custom_cat_id}/toggle",
+            data={"csrf_token": csrf_treso, "year_id": str(year_id), "is_active": "0"},
+        ).status_code == 303
+        assert treso_client.post(
+            f"/tresorerie/budgets/categories/{custom_cat_id}/toggle",
+            data={"csrf_token": csrf_treso, "year_id": str(year_id), "is_active": "1"},
+        ).status_code == 303
+
+        # Modifier l'année ouverte (solde de départ 500 -> 550 puis retour à 500 pour garder la suite exacte)
+        assert treso_client.post(
+            "/tresorerie/budgets/update_year",
+            data={
+                "csrf_token": csrf_treso,
+                "year_id": str(year_id),
+                "label": "2026-2027",
+                "start_date": "2026-09-01",
+                "end_date": "2027-08-31",
+                "opening_balance_dh": "550.00",
+            },
+        ).status_code == 303
+        with database.db_session() as conn:
+            assert finance.get_finance_year(conn, year_id)["opening_balance_cents"] == 55000
+        assert treso_client.post(
+            "/tresorerie/budgets/update_year",
+            data={
+                "csrf_token": csrf_treso,
+                "year_id": str(year_id),
+                "label": "2026-2027",
+                "start_date": "2026-09-01",
+                "end_date": "2027-08-31",
+                "opening_balance_dh": "500.00",
+            },
+        ).status_code == 303
+
+        # Ajouter une dépense sans reçu (40 DH), la corriger en 1 clic (50 DH), puis ajouter la photo PDF après coup
+        assert treso_client.post(
+            "/tresorerie/journal",
+            data={
+                "csrf_token": csrf_treso,
+                "year_id": str(year_id),
+                "entry_type": "expense",
+                "entry_date": "2026-10-22",
+                "amount_dh": "40.00",
+                "category_id": str(custom_cat_id),
+                "payment_method": "especes",
+                "label": "Achat dattes (erreur montant)",
+            },
+        ).status_code == 303
+        with database.db_session() as conn:
+            e_tmp_id = conn.execute("SELECT id FROM finance_ledger ORDER BY id DESC LIMIT 1").fetchone()["id"]
+            assert finance.compute_year_totals(conn, finance.get_finance_year(conn, year_id))["expenses_without_receipt_count"] == 1
+
+        assert treso_client.post(
+            f"/tresorerie/journal/{e_tmp_id}/correct",
+            data={
+                "csrf_token": csrf_treso,
+                "year_id": str(year_id),
+                "entry_date": "2026-10-22",
+                "amount_dh": "50.00",
+                "category_id": str(custom_cat_id),
+                "payment_method": "especes",
+                "label": "Achat dattes Iftar",
+                "reason": "Correction 40 -> 50 DH",
+            },
+        ).status_code == 303
+        with database.db_session() as conn:
+            e_cor_id = conn.execute("SELECT id FROM finance_ledger ORDER BY id DESC LIMIT 1").fetchone()["id"]
+            # Solde : 820,00 - 50,00 = 770,00 DH (77000 centimes)
+            assert finance.compute_year_totals(conn, finance.get_finance_year(conn, year_id))["closing_balance_cents"] == 77000
+
+        # Ajout du reçu PDF après coup sur la dépense corrigée
+        assert treso_client.post(
+            f"/tresorerie/journal/{e_cor_id}/attach-receipt",
+            data={"csrf_token": csrf_treso, "year_id": str(year_id)},
+            files={"receipt": ("recu_dattes.pdf", pdf_bytes, "application/pdf")},
+        ).status_code == 303
+        with database.db_session() as conn:
+            t_after = finance.compute_year_totals(conn, finance.get_finance_year(conn, year_id))
+            assert t_after["expenses_without_receipt_count"] == 0, "Le compteur sans reçu devrait retomber à 0"
+            assert t_after["closing_balance_cents"] == 77000
+        # Annule cette dépense de test pour retrouver 820,00 DH avant la suite
+        with database.db_session() as conn:
+            e_att_id = conn.execute("SELECT id FROM finance_ledger ORDER BY id DESC LIMIT 1").fetchone()["id"]
+        assert treso_client.post(
+            f"/tresorerie/journal/{e_att_id}/reverse",
+            data={"csrf_token": csrf_treso, "year_id": str(year_id), "reason": "Nettoyage test"},
+        ).status_code == 303
+        # Lecture seule bloquée (403) sur création catégorie & édition année
+        assert lect_client.post(
+            "/tresorerie/budgets/categories/create",
+            data={"csrf_token": csrf_lect, "kind": "expense", "name": "Interdit"},
+        ).status_code == 403
+        print("[OK] 6bis. Catégories modifiables, édition année ouverte, correction 1 clic & ajout reçu après coup")
+
+        # ------------------------------------------------------------------
         # 3. Triggers SQLite : UPDATE et DELETE directs bloqués sur les 3 tables append-only
         # ------------------------------------------------------------------
         with database.db_session() as conn:
@@ -566,9 +681,9 @@ def run_all_tests() -> None:
         with database.db_session() as conn:
             integ_ok = finance.verify_finance_integrity(conn)
             assert integ_ok["ok"], f"Intégrité devrait être OK : {integ_ok}"
-            assert integ_ok["ledger"]["count"] == 6
+            assert integ_ok["ledger"]["count"] == 12
             assert integ_ok["dues"]["count"] == 4
-            assert integ_ok["receipts"]["count"] == 2
+            assert integ_ok["receipts"]["count"] == 3
 
         # Copie WAL-safe de test via SQLite .backup() pour simuler une altération SQL
         tamper_db = tmp_root / "tamper_copy.db"

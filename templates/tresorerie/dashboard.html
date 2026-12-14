@@ -4,7 +4,7 @@
 <div class="fin-head">
   <div>
     <h1>Trésorerie ANEM Rabat</h1>
-    <p>Caisse, cotisations et budget de l'association.</p>
+    <p>L'état clair de la caisse et des cotisations de l'association.</p>
   </div>
   {% if years %}
   <div class="fin-head-controls">
@@ -26,68 +26,64 @@
 <div class="fin-card">
   <h2>Aucune année ouverte</h2>
   <p class="muted" style="margin:.45rem 0 1rem;">
-    Créez la première année (ex. 2026-2027) avec l'argent de départ et le tarif des cotisations pour commencer.
+    Commencez par créer l'année en cours (ex. 2026-2027) avec l'argent au départ et les tarifs de cotisation.
   </p>
   {% if can_write %}
   <a href="/tresorerie/budgets" class="btn btn-primary">+ Créer la première année</a>
   {% else %}
-  <p class="muted">Mode lecture seule — la trésorière doit d'abord ouvrir la première année depuis son espace dédié.</p>
+  <p class="muted">En mode lecture seule — la trésorière ouvre l'année depuis son lien de connexion dédié.</p>
   {% endif %}
 </div>
 {% else %}
 
 {% if is_site_admin and not can_write %}
 <div class="fin-banner fin-banner--muted">
-  <span><strong>Mode lecture seule (Admin)</strong> — Vous pouvez tout consulter et vérifier. Seule la trésorière connectée sur son lien dédié peut ajouter ou annuler des opérations.</span>
-  <a href="/admin/tresorerie-comptes" class="btn btn-outline btn-sm">Gérer l'accès trésorière</a>
+  <span><strong>Lecture seule (Admin)</strong> — Seule la trésorière connectée sur son lien dédié peut ajouter ou modifier des opérations.</span>
+  <a href="/admin/tresorerie-comptes" class="btn btn-outline btn-sm" data-no-spa>Gérer l'accès trésorière</a>
 </div>
 {% endif %}
 
 {% if active_year.status == 'closed' %}
 <div class="fin-banner fin-banner--muted">
-  <span><strong>Année {{ active_year.label }} clôturée</strong> le {{ active_year.closed_at[:10] }} par {{ active_year.closed_by_name }}. Plus aucune opération possible.</span>
+  <span><strong>Année {{ active_year.label }} clôturée</strong> le {{ active_year.closed_at[:10] }}. Les comptes sont verrouillés en consultation.</span>
   <a href="/tresorerie/bilan?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Voir le bilan</a>
 </div>
 {% endif %}
 
 {% if report.totals.expenses_without_receipt_count > 0 %}
 <div class="fin-banner fin-banner--warn">
-  <span><strong>À compléter :</strong> {{ report.totals.expenses_without_receipt_count }} dépense(s) n'ont pas encore de photo ou PDF de reçu.</span>
-  <a href="/tresorerie/journal?year_id={{ active_year.id }}&entry_type=expense&has_receipt=no" class="btn btn-outline btn-sm">Voir ces dépenses</a>
+  <span><strong>À compléter :</strong> {{ report.totals.expenses_without_receipt_count }} sortie(s) d'argent n'ont pas encore de photo ou PDF du reçu.</span>
+  <a href="/tresorerie/journal?year_id={{ active_year.id }}&entry_type=expense&has_receipt=no" class="btn btn-outline btn-sm">Ajouter les reçus</a>
 </div>
 {% endif %}
 
+<!-- 3 actions principales ultra-claires -->
 {% if can_write and active_year.status == 'open' %}
-<div class="fin-actions-bar">
-  <a href="/tresorerie/journal?year_id={{ active_year.id }}&open_modal=income" class="btn btn-primary btn-sm">+ Ajouter une recette</a>
-  <a href="/tresorerie/journal?year_id={{ active_year.id }}&open_modal=expense" class="btn btn-accent btn-sm">+ Ajouter une dépense</a>
-  <a href="/tresorerie/cotisations?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Encaisser une cotisation</a>
-  <a href="/tresorerie/bilan?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Voir le bilan annuel</a>
-</div>
-{% else %}
-<div class="fin-actions-bar">
-  <a href="/tresorerie/bilan?year_id={{ active_year.id }}" class="btn btn-primary btn-sm">Voir le bilan annuel</a>
-  <a href="/tresorerie/integrite" class="btn btn-outline btn-sm">Vérifier l'intégrité</a>
+<div class="fin-quick-actions">
+  <a href="/tresorerie/journal?year_id={{ active_year.id }}&open_modal=income" class="fin-quick-btn fin-quick-btn--in">+ Entrée d'argent</a>
+  <a href="/tresorerie/journal?year_id={{ active_year.id }}&open_modal=expense" class="fin-quick-btn fin-quick-btn--out">+ Sortie d'argent</a>
+  <a href="/tresorerie/cotisations?year_id={{ active_year.id }}" class="fin-quick-btn fin-quick-btn--dues">Encaisser une cotisation</a>
 </div>
 {% endif %}
 
-<section class="fin-kpi-grid fin-kpi-grid--4" aria-label="Résumé des comptes">
+<!-- 4 chiffres essentiels -->
+<section class="fin-kpi-grid fin-kpi-grid--4" aria-label="Résumé de la caisse">
   <article class="fin-kpi fin-kpi--primary">
     <span class="fin-kpi-label">Argent en caisse</span>
     <span class="fin-kpi-value">{{ format_dh(report.totals.closing_balance_cents) }}</span>
-    <span class="fin-kpi-sub">Départ : {{ format_dh(report.totals.opening_balance_cents) }}</span>
+    <span class="fin-kpi-sub">Au départ : {{ format_dh(report.totals.opening_balance_cents) }}</span>
   </article>
 
   <article class="fin-kpi">
-    <span class="fin-kpi-label">Entrées</span>
-    <span class="fin-kpi-value fin-kpi-value--in">{{ format_dh(report.totals.total_income_cents) }}</span>
-    <span class="fin-kpi-sub">Prévu : {{ format_dh(report.planned_income_total) }}</span>
+    <span class="fin-kpi-label">Total entré</span>
+    <span class="fin-kpi-value fin-kpi-value--in">+{{ format_dh(report.totals.total_income_cents) }}</span>
+    <span class="fin-kpi-sub">Année {{ active_year.label }}</span>
   </article>
 
   <article class="fin-kpi">
-    <span class="fin-kpi-label">Sorties</span>
-    <span class="fin-kpi-value fin-kpi-value--out">{{ format_dh(report.totals.total_expense_cents) }}</span>
-    <span class="fin-kpi-sub">Prévu : {{ format_dh(report.planned_expense_total) }}</span>
+    <span class="fin-kpi-label">Total sorti</span>
+    <span class="fin-kpi-value fin-kpi-value--out">-{{ format_dh(report.totals.total_expense_cents) }}</span>
+    <span class="fin-kpi-sub">Année {{ active_year.label }}</span>
   </article>
 
   <article class="fin-kpi">
@@ -99,101 +95,111 @@
   </article>
 </section>
 
+<!-- D'où vient l'argent / Où est parti l'argent (sans Prévu vs Réel ni lignes à 0 DH) -->
 <div class="fin-grid-2">
   <section class="fin-card">
     <div class="fin-card-head">
-      <h2>Recettes — Prévu vs Réel</h2>
-      <a href="/tresorerie/budgets?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Gérer le budget</a>
+      <h2>D'où vient l'argent</h2>
+      {% if can_write and active_year.status == 'open' %}
+      <a href="/tresorerie/budgets?year_id={{ active_year.id }}#categories" class="btn btn-outline btn-sm">Catégories</a>
+      {% endif %}
     </div>
+    {% if report.active_income_lines %}
     <div class="fin-bar-list">
-      {% for line in report.income_lines %}
+      {% for line in report.active_income_lines %}
       <div>
         <div class="fin-bar-item-top">
           <span class="fin-bar-name">{{ line.name }}</span>
           <span class="fin-bar-nums">
-            <strong>{{ format_dh(line.actual_cents) }}</strong> / {{ format_dh(line.planned_cents) }}
+            <strong>{{ format_dh(line.actual_cents) }}</strong> ({{ line.share_pct|round|int }} %)
           </span>
         </div>
-        <div class="fin-bar-track" role="img" aria-label="{{ line.name }} : {{ line.exec_pct }} % réalisé">
-          <div class="fin-bar-fill" style="width: {{ line.bar_pct }}%;"></div>
-        </div>
-        <div class="fin-bar-meta">
-          <span>Réalisation : {{ line.exec_pct }} %</span>
-          <span>Écart : {{ format_dh(line.variance_cents, signed=True) }}{% if line.planned_cents > 0 %} ({{ '%+.1f'|format(line.variance_pct) }} %){% endif %}</span>
+        <div class="fin-bar-track" role="img" aria-label="{{ line.name }} : {{ line.share_pct }} %">
+          <div class="fin-bar-fill" style="width: {{ line.share_pct }}%;"></div>
         </div>
       </div>
       {% endfor %}
     </div>
+    {% else %}
+    <div class="fin-empty-state">Aucune entrée d'argent enregistrée pour le moment.</div>
+    {% endif %}
   </section>
 
   <section class="fin-card">
     <div class="fin-card-head">
-      <h2>Dépenses — Prévu vs Réel</h2>
-      <a href="/tresorerie/budgets?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Gérer le budget</a>
+      <h2>Où est parti l'argent</h2>
+      {% if can_write and active_year.status == 'open' %}
+      <a href="/tresorerie/budgets?year_id={{ active_year.id }}#categories" class="btn btn-outline btn-sm">Catégories</a>
+      {% endif %}
     </div>
+    {% if report.active_expense_lines %}
     <div class="fin-bar-list">
-      {% for line in report.expense_lines %}
+      {% for line in report.active_expense_lines %}
       <div>
         <div class="fin-bar-item-top">
           <span class="fin-bar-name">{{ line.name }}</span>
           <span class="fin-bar-nums">
-            <strong>{{ format_dh(line.actual_cents) }}</strong> / {{ format_dh(line.planned_cents) }}
+            <strong>{{ format_dh(line.actual_cents) }}</strong> ({{ line.share_pct|round|int }} %)
           </span>
         </div>
-        <div class="fin-bar-track" role="img" aria-label="{{ line.name }} : {{ line.exec_pct }} % consommé">
-          <div class="fin-bar-fill {% if line.planned_cents > 0 and line.actual_cents > line.planned_cents %}fin-bar-fill--over{% else %}fin-bar-fill--expense{% endif %}" style="width: {{ line.bar_pct }}%;"></div>
-        </div>
-        <div class="fin-bar-meta">
-          <span>Exécution : {{ line.exec_pct }} %</span>
-          <span>Écart : {{ format_dh(line.variance_cents, signed=True) }}{% if line.planned_cents > 0 %} ({{ '%+.1f'|format(line.variance_pct) }} %){% endif %}</span>
+        <div class="fin-bar-track" role="img" aria-label="{{ line.name }} : {{ line.share_pct }} %">
+          <div class="fin-bar-fill fin-bar-fill--expense" style="width: {{ line.share_pct }}%;"></div>
         </div>
       </div>
       {% endfor %}
     </div>
+    {% else %}
+    <div class="fin-empty-state">Aucune sortie d'argent enregistrée pour le moment.</div>
+    {% endif %}
   </section>
 </div>
 
+<!-- 5 dernières opérations -->
 <section class="fin-card">
   <div class="fin-card-head">
     <h2>Dernières opérations</h2>
-    <a href="/tresorerie/journal?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Voir tout &rarr;</a>
+    <a href="/tresorerie/journal?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Tout voir &rarr;</a>
   </div>
   {% if recent_entries %}
   <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Dernières opérations">
     <table class="fin-table fin-table--stack">
       <thead>
         <tr>
-          <th>N°</th>
           <th>Date</th>
-          <th>Catégorie</th>
           <th>Description</th>
-          <th>Montant</th>
-          <th>Par</th>
+          <th>Catégorie</th>
+          <th class="fin-num">Montant</th>
+          <th>Reçu</th>
         </tr>
       </thead>
       <tbody>
         {% for e in recent_entries %}
-        <tr class="{% if e.is_reversed %}is-reversed{% elif e.entry_type == 'reversal' %}is-reversal{% endif %}">
-          <td data-label="N°"><span class="fin-mono">{{ e.entry_uid }}</span></td>
+        <tr>
           <td data-label="Date">{{ e.entry_date }}</td>
+          <td data-label="Description"><strong>{{ e.label }}</strong></td>
           <td data-label="Catégorie">{{ e.category_name }}</td>
-          <td data-label="Description">
-            <span class="fin-row-title">{{ e.label }}</span>
-            {% if e.is_reversed %}<span class="fin-badge fin-badge--muted">Annulée</span>{% endif %}
-            {% if e.entry_type == 'reversal' %}<span class="fin-badge fin-badge--reversal">Annulation</span>{% endif %}
-          </td>
           <td data-label="Montant" class="fin-num">
             {% if e.direction == 'in' %}<span class="fin-kpi-value--in">+{{ format_dh(e.amount_cents) }}</span>
             {% else %}<span class="fin-kpi-value--out">-{{ format_dh(e.amount_cents) }}</span>{% endif %}
           </td>
-          <td data-label="Par">{{ e.created_by_name }}</td>
+          <td data-label="Reçu">
+            {% if e.receipt_filename %}
+            <a href="/tresorerie/justificatifs/{{ e.id }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Voir reçu</a>
+            {% elif e.dues_receipt_number %}
+            <a href="/tresorerie/recus/{{ e.dues_receipt_number }}" class="fin-badge fin-badge--info">{{ e.dues_receipt_number }}</a>
+            {% elif e.entry_type == 'expense' %}
+            <span class="fin-badge fin-badge--warn">Pas de reçu</span>
+            {% else %}
+            <span class="muted">—</span>
+            {% endif %}
+          </td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
   {% else %}
-  <p class="muted">Aucune opération enregistrée pour l'année {{ active_year.label }}.</p>
+  <div class="fin-empty-state">Aucune opération enregistrée pour l'année {{ active_year.label }}.</div>
   {% endif %}
 </section>
 {% endif %}

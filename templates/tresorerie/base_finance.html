@@ -1,7 +1,7 @@
 {% extends "admin/base_admin.html" if is_site_admin else "tresorerie/_standalone_base.html" %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="/static/css/finance.css?v=2">
+<link rel="stylesheet" href="/static/css/finance.css?v=3">
 {% endblock %}
 
 {% block admin_content %}
@@ -10,7 +10,7 @@
     <a href="/tresorerie{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav == 'dashboard' %}aria-current="page"{% endif %}>Résumé</a>
     <a href="/tresorerie/journal{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav == 'journal' %}aria-current="page"{% endif %}>Opérations</a>
     <a href="/tresorerie/cotisations{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav == 'cotisations' %}aria-current="page"{% endif %}>Cotisations</a>
-    <a href="/tresorerie/bilan{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav in ('bilan', 'budgets', 'integrite') %}aria-current="page"{% endif %}>Bilan &amp; Année</a>
+    <a href="/tresorerie/bilan{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav in ('bilan', 'budgets', 'integrite') %}aria-current="page"{% endif %}>Bilan &amp; Réglages</a>
   </div>
   {% if is_site_admin %}
   <span class="fin-role-chip fin-role-chip--lecture">Lecture seule (Admin)</span>

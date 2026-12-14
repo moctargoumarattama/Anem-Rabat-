@@ -3,8 +3,8 @@
 {% block finance_content %}
 <div class="fin-head">
   <div>
-    <h1>Vérification &amp; Historique</h1>
-    <p>Contrôlez que les montants et les reçus sont intacts, et voyez qui a fait quoi.</p>
+    <h1>Historique &amp; Sécurité</h1>
+    <p>Vérifiez en un clic que tous les montants et les reçus sont intacts, et consultez qui a fait quoi.</p>
   </div>
   <div class="fin-head-controls">
     <a href="/tresorerie/bilan" class="btn btn-outline btn-sm">&larr; Retour au bilan</a>
@@ -18,53 +18,18 @@
 {% if integrity.ok %}
 <div class="fin-banner">
   <span>
-    <strong>Tout est en ordre</strong> — Les {{ integrity.ledger.count }} opération(s), {{ integrity.dues.count }} cotisation(s) et {{ integrity.receipts.count }} justificatif(s) sont intacts.
+    <strong>Tout est en ordre ✓</strong> — {{ integrity.ledger.count }} opération(s), {{ integrity.dues.count }} cotisation(s) et {{ integrity.receipts.count }} reçu(s) intacts.
   </span>
-  <span class="fin-badge fin-badge--ok">Vérifié le {{ integrity.checked_at[:10] }}</span>
+  <span class="fin-badge fin-badge--ok">Contrôle OK</span>
 </div>
 {% else %}
 <div class="fin-banner fin-banner--err">
   <span>
-    <strong>Attention : anomalie détectée</strong> — Au moins une ligne ou un justificatif a été modifié hors de l'application.
+    <strong>Attention : anomalie détectée</strong> — Au moins une ligne ou un reçu a été modifié hors de l'application.
   </span>
   <span class="fin-badge fin-badge--err">À vérifier</span>
 </div>
 {% endif %}
-
-<!-- Cartes détaillées simples -->
-<section class="fin-kpi-grid fin-kpi-grid--4" aria-label="État des vérifications">
-  <article class="fin-kpi">
-    <span class="fin-kpi-label">Cahier de caisse</span>
-    <span class="fin-kpi-value {% if integrity.ledger.ok %}fin-kpi-value--ok{% else %}fin-kpi-value--err{% endif %}">
-      {{ 'OK' if integrity.ledger.ok else 'Anomalie' }} ({{ integrity.ledger.count }})
-    </span>
-    <span class="fin-kpi-sub">Toutes les entrées et sorties</span>
-  </article>
-
-  <article class="fin-kpi">
-    <span class="fin-kpi-label">Cotisations</span>
-    <span class="fin-kpi-value {% if integrity.dues.ok %}fin-kpi-value--ok{% else %}fin-kpi-value--err{% endif %}">
-      {{ 'OK' if integrity.dues.ok else 'Anomalie' }} ({{ integrity.dues.count }})
-    </span>
-    <span class="fin-kpi-sub">Paiements &amp; exonérations</span>
-  </article>
-
-  <article class="fin-kpi">
-    <span class="fin-kpi-label">Historique des actions</span>
-    <span class="fin-kpi-value {% if integrity.audit.ok %}fin-kpi-value--ok{% else %}fin-kpi-value--err{% endif %}">
-      {{ 'OK' if integrity.audit.ok else 'Anomalie' }} ({{ integrity.audit.count }})
-    </span>
-    <span class="fin-kpi-sub">Connexions, budgets, exports</span>
-  </article>
-
-  <article class="fin-kpi">
-    <span class="fin-kpi-label">Justificatifs (photos/PDF)</span>
-    <span class="fin-kpi-value {% if integrity.receipts.ok and integrity.triggers.ok %}fin-kpi-value--ok{% else %}fin-kpi-value--err{% endif %}">
-      {{ 'OK' if (integrity.receipts.ok and integrity.triggers.ok) else 'Anomalie' }} ({{ integrity.receipts.count }})
-    </span>
-    <span class="fin-kpi-sub">Protégés contre la suppression</span>
-  </article>
-</section>
 
 {% if not integrity.ok %}
 <section class="fin-card" style="border-color:#FECACA;background:#FEF2F2;">
@@ -73,21 +38,13 @@
     {% for err in integrity.ledger.errors %}<li>Opération #{{ err.id }} : {{ err.reason }}</li>{% endfor %}
     {% for err in integrity.dues.errors %}<li>Cotisation #{{ err.id }} : {{ err.reason }}</li>{% endfor %}
     {% for err in integrity.audit.errors %}<li>Historique #{{ err.id }} : {{ err.reason }}</li>{% endfor %}
-    {% for err in integrity.receipts.errors %}<li>Justificatif {{ err.entry_uid }} (#{{ err.id }}) : {{ err.reason }}</li>{% endfor %}
-    {% for trig in integrity.triggers.missing %}<li>Verrou de sécurité manquant : <code>{{ trig }}</code></li>{% endfor %}
+    {% for err in integrity.receipts.errors %}<li>Reçu {{ err.entry_uid }} (#{{ err.id }}) : {{ err.reason }}</li>{% endfor %}
+    {% for trig in integrity.triggers.missing %}<li>Protection manquante : <code>{{ trig }}</code></li>{% endfor %}
   </ul>
 </section>
 {% endif %}
 
-<section class="fin-card" style="background:#F8FAFC;border-color:#CBD5E1;">
-  <h2 style="margin-bottom:.35rem;">Comment vos comptes sont protégés</h2>
-  <p style="margin:0;font-size:.88rem;color:#334155;line-height:1.55;">
-    Une fois enregistrée, aucune somme ni aucun reçu ne peut être modifié ou supprimé en cachette.
-    En complément, gardez une copie du bilan PDF après chaque Assemblée Générale et demandez à l'administrateur de sauvegarder régulièrement le serveur.
-  </p>
-</section>
-
-<!-- Historique des actions -->
+<!-- Historique clair des actions -->
 <section class="fin-card">
   <div class="fin-card-head">
     <h2>Historique des actions ({{ pagination.total }})</h2>
@@ -99,9 +56,9 @@
       <input type="search" id="au-q" name="q" value="{{ filters.q }}" placeholder="Nom, référence, détail...">
     </div>
     <div class="field">
-      <label for="au-act">Type d'action</label>
+      <label for="au-act">Action</label>
       <select id="au-act" name="action">
-        <option value="">Toutes les actions</option>
+        <option value="">Toutes</option>
         {% for code, lbl in action_labels.items() %}
         <option value="{{ code }}" {% if filters.action == code %}selected{% endif %}>{{ lbl }}</option>
         {% endfor %}
@@ -132,13 +89,17 @@
           <td data-label="Action"><span class="fin-badge fin-badge--muted">{{ row.action_label }}</span></td>
           <td data-label="Détails">
             {% set d = row.details or {} %}
-            {% if d.get('year_label') %}{{ d['year_label'] }}{% endif %}
-            {% if d.get('entry_uid') %} · {{ d['entry_uid'] }}{% endif %}
-            {% if d.get('receipt_number') %} · {{ d['receipt_number'] }}{% endif %}
-            {% if d.get('member_name') %} · {{ d['member_name'] }}{% endif %}
-            {% if d.get('username') %} · {{ d['username'] }}{% endif %}
-            {% if d.get('amount_cents') %} · <strong>{{ format_dh(d['amount_cents']) }}</strong>{% endif %}
-            {% if d.get('reason') %} ({{ d['reason'] }}){% endif %}
+            {% set parts = [] %}
+            {% if d.get('year_label') %}{% set _ = parts.append(d['year_label']) %}{% endif %}
+            {% if d.get('label') %}{% set _ = parts.append(d['label']) %}{% endif %}
+            {% if d.get('name') %}{% set _ = parts.append(d['name']) %}{% endif %}
+            {% if d.get('new_name') %}{% set _ = parts.append(d['new_name']) %}{% endif %}
+            {% if d.get('member_name') %}{% set _ = parts.append(d['member_name']) %}{% endif %}
+            {% if d.get('receipt_number') %}{% set _ = parts.append(d['receipt_number']) %}{% endif %}
+            {% if d.get('username') %}{% set _ = parts.append(d['username']) %}{% endif %}
+            {% if d.get('amount_cents') %}{% set _ = parts.append(format_dh(d['amount_cents'])) %}{% endif %}
+            {% if d.get('reason') %}{% set _ = parts.append(d['reason']) %}{% endif %}
+            {{ parts | join(' · ') if parts else '—' }}
           </td>
         </tr>
         {% endfor %}
@@ -159,7 +120,7 @@
   </nav>
   {% endif %}
   {% else %}
-  <p class="muted">Aucune action trouvée pour ce filtre.</p>
+  <div class="fin-empty-state">Aucune action trouvée.</div>
   {% endif %}
 </section>
 {% endblock %}
