@@ -1,25 +1,60 @@
 {% extends "base.html" %}
+{% import "_icons.html" as ico %}
 
 {% block content %}
-<section class="section">
-  <div class="container empty-box empty-box--large" style="max-width:640px;">
-    <img src="/static/uploads/brand/logo-anem.webp" alt="ANEM Rabat" width="76" height="76" style="margin:0 auto 0.9rem;border-radius:50%;">
-    <span class="chip chip--warn">Mode hors-ligne</span>
-    <h1 style="margin-top:0.5rem;">Pas de connexion internet</h1>
-    <p class="muted-small">
-      Vous pouvez toujours consulter votre liste de pièces (Carte de séjour) ou le Guide déjà enregistrés sur votre téléphone, ou appeler les urgences au Maroc :
-    </p>
+<section class="section section--tight">
+  <div class="container offline-shell" data-offline-page>
+    <div class="offline-hero-card">
+      <img src="/static/uploads/brand/logo-anem.webp" alt="ANEM Rabat" width="72" height="72" class="offline-logo">
+      <span class="chip chip--warn">Mode hors-ligne</span>
+      <h1>Connexion Internet interrompue</h1>
+      <p class="offline-lead">
+        Pas d'inquiétude : vos brouillons de formulaires et votre checklist restent enregistrés sur cet appareil.
+        Vous pouvez continuer à visiter les pages déjà consultées ci-dessous.
+      </p>
 
-    <div class="urgent-numbers" style="margin:1.2rem 0;">
-      <a class="urgent-pill" href="tel:19"><strong>19</strong><span>Police</span></a>
-      <a class="urgent-pill" href="tel:15"><strong>15</strong><span>Pompiers</span></a>
-      <a class="urgent-pill" href="tel:177"><strong>177</strong><span>Gendarmerie</span></a>
-      <a class="urgent-pill urgent-pill--soft" href="/carte-sejour"><strong>Pièces</strong><span>Carte séjour</span></a>
+      <div class="offline-draft-note" id="offline-draft-note" hidden>
+        <span aria-hidden="true">📝</span>
+        <span id="offline-draft-count">Vos saisies en cours sont sauvegardées en brouillon.</span>
+      </div>
+
+      <div class="card-actions" style="justify-content:center;margin-top:1rem;">
+        <button type="button" class="btn btn-primary" data-reload-page>Réessayer maintenant</button>
+        <a href="/" class="btn btn-outline">{{ ico.home() }}<span>Accueil</span></a>
+      </div>
     </div>
 
-    <div class="card-actions" style="justify-content:center;">
-      <button type="button" class="btn btn-primary" data-reload-page>Réessayer</button>
-      <a href="/" class="btn btn-outline">Accueil</a>
+    <!-- Pages déjà visitées / disponibles immédiatement hors connexion -->
+    <div class="offline-visited-card">
+      <div class="offline-visited-head">
+        <h2>Pages déjà consultées (disponibles hors connexion)</h2>
+        <span class="chip chip--ok" id="offline-visited-badge">En mémoire</span>
+      </div>
+      <div class="offline-visited-grid" id="offline-visited-list">
+        <a href="/" class="offline-page-link">
+          <strong>Accueil — ANEM Rabat</strong>
+          <span>Disponible hors-ligne</span>
+        </a>
+        <a href="/carte-sejour" class="offline-page-link">
+          <strong>Checklist Carte de Séjour</strong>
+          <span>Disponible hors-ligne</span>
+        </a>
+        <a href="/guide" class="offline-page-link">
+          <strong>Guide du nouvel arrivant</strong>
+          <span>Disponible hors-ligne</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Numéros d'urgence Maroc toujours accessibles -->
+    <div class="offline-urgent-card">
+      <p class="offline-urgent-title">Numéros d'urgence au Maroc (fonctionnent sans Internet)</p>
+      <div class="urgent-numbers">
+        <a class="urgent-pill" href="tel:19"><strong>19</strong><span>Police</span></a>
+        <a class="urgent-pill" href="tel:15"><strong>15</strong><span>Pompiers</span></a>
+        <a class="urgent-pill" href="tel:177"><strong>177</strong><span>Gendarmerie</span></a>
+        <a class="urgent-pill urgent-pill--soft" href="/carte-sejour"><strong>Pièces</strong><span>Carte séjour</span></a>
+      </div>
     </div>
   </div>
 </section>

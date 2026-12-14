@@ -121,9 +121,113 @@
     }
   };
 
+  const VISITED_PAGES_KEY = 'anem_visited_pages_v1';
+  const DRAFT_PREFIX = 'anem_draft_v1:';
+  const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+  const FRIENDLY_PAGE_TITLES = {
+    '/': 'Accueil — ANEM Rabat',
+    '/guide': 'Guide du nouvel arrivant',
+    '/carte-sejour': 'Checklist Carte de Séjour',
+    '/logement': 'Logement & Colocation',
+    '/colis': 'Colis, Kilos & Valises',
+    '/services': 'Services de la communauté',
+    '/evenements': 'Événements & Agenda',
+    '/galerie': 'Galerie Photos & Vidéos',
+    '/bureau': 'Bureau Exécutif ANEM Rabat',
+    '/contact': 'Contacts & Boîte à idées',
+  };
+
+  const readVisitedPages = () => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(VISITED_PAGES_KEY) || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const recordVisitedPage = () => {
+    if (document.body?.dataset.spaScope === 'admin') return;
+    const p = window.location.pathname || '/';
+    if (p === '/offline' || p.startsWith('/admin') || p.startsWith('/annonce/') || p.startsWith('/api/')) return;
+    const h1 = (document.querySelector('main h1')?.textContent || '').replace(/\s+/g, ' ').trim();
+    const fallback = (document.title || '').split('—')[0].trim();
+    const title = FRIENDLY_PAGE_TITLES[p] || h1 || fallback || p;
+    const list = readVisitedPages().filter((item) => item && item.path !== p);
+    list.unshift({ path: p, title: title.slice(0, 80), ts: Date.now() });
+    try {
+      localStorage.setItem(VISITED_PAGES_KEY, JSON.stringify(list.slice(0, 20)));
+    } catch {}
+  };
+
+  const getDraftStorageKey = (form) => {
+    if (!(form instanceof HTMLFormElement)) return '';
+    if (form.hasAttribute('data-no-draft')) return '';
+    const method = (form.getAttribute('method') || 'GET').toUpperCase();
+    const isPosterStudioForm = form.id === 'poster-form';
+    if (method !== 'POST' && !isPosterStudioForm) return '';
+    const rawAction = form.getAttribute('action') || window.location.pathname;
+    let actionPath = window.location.pathname;
+    try {
+      actionPath = new URL(rawAction, window.location.origin).pathname;
+    } catch {}
+    // Jamais de brouillon sur login, mots de passe, déconnexion ou boutons de modération/suppression
+    if (
+      actionPath === '/admin/login' ||
+      actionPath === '/admin/logout' ||
+      actionPath.includes('/password') ||
+      /\/(delete|reject|approve|activate|toggle|extend|purge-expired|read)$/.test(actionPath)
+    ) {
+      return '';
+    }
+    const idTag = form.id ? `#${form.id}` : '';
+    return `${DRAFT_PREFIX}${window.location.pathname}|${actionPath}${idTag}`;
+  };
+
+  const isDraftableField = (el) => {
+    if (!el || el.disabled) return false;
+    const tag = el.tagName;
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') return false;
+    const key = el.name || el.id;
+    if (!key) return false;
+    if (key === 'csrf_token' || key === 'website' || key === 'token' || key === 'remove_media_ids') return false;
+    if (tag === 'INPUT') {
+      const t = (el.type || 'text').toLowerCase();
+      if (t === 'hidden' || t === 'password' || t === 'file' || t === 'submit' || t === 'button' || t === 'reset') {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const clearFormDraft = (form) => {
+    const key = getDraftStorageKey(form);
+    if (!key) return;
+    try {
+      localStorage.removeItem(key);
+    } catch {}
+    const banner = form.querySelector('.draft-banner');
+    if (banner) banner.remove();
+  };
+
+  const countActiveDrafts = () => {
+    let n = 0;
+    try {
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(DRAFT_PREFIX)) n += 1;
+      }
+    } catch {}
+    return n;
+  };
+
   window.addEventListener('offline', () => syncNetworkBanner(true));
   window.addEventListener('online', () => {
     syncNetworkBanner(true);
+    if (document.querySelector('[data-offline-page]')) {
+      window.setTimeout(() => window.location.reload(), 600);
+      return;
+    }
     if (document.body?.dataset.spaScope !== 'admin') {
       prefetchUrl(window.location.href, { force: true });
     }
@@ -1187,11 +1291,16 @@
           return;
         }
 
+        const parsedCheck = new DOMParser().parseFromString(html, 'text/html');
+        const respFlashes = extractFlashesFromRoot(parsedCheck);
+        const hasErrorFlash = respFlashes.some((f) => f.category === 'error');
+        const successFlash = respFlashes.find((f) => f.category === 'success');
+
+        if (!hasErrorFlash) {
+          clearFormDraft(form);
+        }
+
         if (hasFiles) {
-          const parsedCheck = new DOMParser().parseFromString(html, 'text/html');
-          const respFlashes = extractFlashesFromRoot(parsedCheck);
-          const hasErrorFlash = respFlashes.some((f) => f.category === 'error');
-          const successFlash = respFlashes.find((f) => f.category === 'success');
           if (!hasErrorFlash) {
             await uploadUi.showSuccess(successFlash ? successFlash.message : 'Enregistré avec succès !');
           } else {
@@ -2903,6 +3012,225 @@
           scrollToSlide(nextIdx, 'smooth');
         }, intervalMs);
       }
+    });
+
+    // 5p. Historique des pages visitées & rendu de la page hors-ligne (/offline)
+    recordVisitedPage();
+    const offlinePage = root.querySelector('[data-offline-page]');
+    if (offlinePage) {
+      const listEl = offlinePage.querySelector('#offline-visited-list');
+      const badgeEl = offlinePage.querySelector('#offline-visited-badge');
+      const draftNote = offlinePage.querySelector('#offline-draft-note');
+      const draftCountEl = offlinePage.querySelector('#offline-draft-count');
+      const draftsN = countActiveDrafts();
+      if (draftNote && draftCountEl && draftsN > 0) {
+        draftCountEl.textContent =
+          draftsN === 1
+            ? '1 brouillon de formulaire est sauvegardé sur cet appareil.'
+            : `${draftsN} brouillons de formulaires sont sauvegardés sur cet appareil.`;
+        draftNote.hidden = false;
+      }
+
+      if (listEl) {
+        (async () => {
+          const visited = readVisitedPages();
+          const visitedMap = new Map(visited.map((v) => [v.path, v]));
+          const cachedPaths = new Set();
+
+          if ('caches' in window) {
+            try {
+              const keys = await window.caches.keys();
+              for (const k of keys) {
+                const cache = await window.caches.open(k);
+                const reqs = await cache.keys();
+                for (const r of reqs) {
+                  const u = new URL(r.url);
+                  if (u.origin !== window.location.origin) continue;
+                  const p = u.pathname;
+                  if (
+                    p === '/offline' ||
+                    p.startsWith('/static/') ||
+                    p.startsWith('/api/') ||
+                    p.startsWith('/admin') ||
+                    p.startsWith('/annonce/') ||
+                    u.search
+                  ) {
+                    continue;
+                  }
+                  cachedPaths.add(p);
+                }
+              }
+            } catch {}
+          }
+
+          // Ordonne d'abord les pages effectivement visitées par l'utilisateur (plus récentes en premier), puis les pages pré-cachées
+          const ordered = [];
+          for (const v of visited) {
+            if (cachedPaths.size === 0 || cachedPaths.has(v.path)) {
+              ordered.push({ path: v.path, title: v.title, recent: true });
+            }
+          }
+          for (const p of cachedPaths) {
+            if (!visitedMap.has(p)) {
+              ordered.push({ path: p, title: FRIENDLY_PAGE_TITLES[p] || p, recent: false });
+            }
+          }
+
+          if (!ordered.length) return;
+          listEl.textContent = '';
+          const frag = document.createDocumentFragment();
+          ordered.slice(0, 12).forEach((item) => {
+            const a = document.createElement('a');
+            a.href = item.path;
+            a.className = 'offline-page-link';
+            const st = document.createElement('strong');
+            st.textContent = item.title;
+            const sp = document.createElement('span');
+            sp.textContent = item.recent ? 'Déjà consultée • Hors-ligne ✓' : 'Disponible hors-ligne ✓';
+            a.append(st, sp);
+            frag.appendChild(a);
+          });
+          listEl.appendChild(frag);
+          if (badgeEl) {
+            badgeEl.textContent = `${ordered.length} page${ordered.length > 1 ? 's' : ''} prête${ordered.length > 1 ? 's' : ''}`;
+          }
+        })();
+      }
+    }
+
+    // 5q. Mémoire automatique des formulaires (brouillons localStorage, 0 perte si coupure ou F5)
+    root.querySelectorAll('form').forEach((form) => {
+      if (form.dataset.draftBound === '1') return;
+      const draftKey = getDraftStorageKey(form);
+      if (!draftKey) return;
+      const draftFields = Array.from(form.elements || []).filter(isDraftableField);
+      if (!draftFields.some((el) => el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['checkbox', 'radio'].includes((el.type || '').toLowerCase())))) {
+        return;
+      }
+      form.dataset.draftBound = '1';
+
+      const readDraft = () => {
+        try {
+          const raw = localStorage.getItem(draftKey);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object' || !parsed.fields) return null;
+          if (parsed.ts && Date.now() - Number(parsed.ts) > DRAFT_MAX_AGE_MS) {
+            localStorage.removeItem(draftKey);
+            return null;
+          }
+          return parsed;
+        } catch {
+          return null;
+        }
+      };
+
+      const saveDraft = () => {
+        const fields = {};
+        let hasUserContent = false;
+        const radioGroups = new Set();
+        for (const el of draftFields) {
+          const key = el.name || el.id;
+          const type = el.tagName === 'INPUT' ? (el.type || 'text').toLowerCase() : el.tagName.toLowerCase();
+          if (type === 'radio') {
+            if (radioGroups.has(key)) continue;
+            radioGroups.add(key);
+            const checked = form.querySelector(`input[type="radio"][name="${CSS.escape(el.name)}"]:checked`);
+            if (checked) {
+              fields[`radio:${key}`] = checked.value;
+              if (!checked.defaultChecked) hasUserContent = true;
+            }
+          } else if (type === 'checkbox') {
+            fields[`check:${key}`] = Boolean(el.checked);
+            if (el.checked !== el.defaultChecked) hasUserContent = true;
+          } else {
+            const val = el.value || '';
+            fields[`val:${key}`] = val;
+            const defVal = el.tagName === 'SELECT'
+              ? (Array.from(el.options).find((o) => o.defaultSelected)?.value ?? el.options[0]?.value ?? '')
+              : (el.defaultValue || '');
+            if (val.trim() !== '' && val !== defVal) {
+              hasUserContent = true;
+            }
+          }
+        }
+        try {
+          if (hasUserContent) {
+            localStorage.setItem(draftKey, JSON.stringify({ ts: Date.now(), fields }));
+          } else {
+            localStorage.removeItem(draftKey);
+          }
+        } catch {}
+      };
+
+      // Restauration automatique si un brouillon existe
+      const saved = readDraft();
+      if (saved && saved.fields) {
+        let restoredAny = false;
+        for (const el of draftFields) {
+          const key = el.name || el.id;
+          const type = el.tagName === 'INPUT' ? (el.type || 'text').toLowerCase() : el.tagName.toLowerCase();
+          if (type === 'radio') {
+            const targetVal = saved.fields[`radio:${key}`];
+            if (typeof targetVal === 'string' && el.value === targetVal && !el.checked) {
+              el.checked = true;
+              restoredAny = true;
+            }
+          } else if (type === 'checkbox') {
+            const targetChk = saved.fields[`check:${key}`];
+            if (typeof targetChk === 'boolean' && el.checked !== targetChk) {
+              el.checked = targetChk;
+              restoredAny = true;
+            }
+          } else {
+            const targetVal = saved.fields[`val:${key}`];
+            if (typeof targetVal === 'string' && targetVal !== el.value) {
+              el.value = targetVal;
+              restoredAny = true;
+            }
+          }
+        }
+
+        if (restoredAny) {
+          // Met à jour compteurs, aperçu Studio Affiches, etc.
+          draftFields.forEach((el) => {
+            if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
+              el.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+          });
+          form.dispatchEvent(new Event('input', { bubbles: true }));
+          if (!form.querySelector('.draft-banner')) {
+            const banner = document.createElement('div');
+            banner.className = 'draft-banner';
+            banner.setAttribute('role', 'status');
+            banner.innerHTML = '<span>📝 Brouillon mémorisé restauré automatiquement.</span>';
+            const clearBtn = document.createElement('button');
+            clearBtn.type = 'button';
+            clearBtn.className = 'btn btn-ghost-dark btn-xs';
+            clearBtn.textContent = 'Effacer';
+            clearBtn.addEventListener('click', () => {
+              clearFormDraft(form);
+              form.reset();
+              form.dispatchEvent(new Event('input', { bubbles: true }));
+              showToast('Brouillon effacé.', 'info', { title: 'Formulaire' });
+            });
+            banner.appendChild(clearBtn);
+            form.prepend(banner);
+          }
+        }
+      }
+
+      let draftTimer = null;
+      const scheduleSave = () => {
+        window.clearTimeout(draftTimer);
+        draftTimer = window.setTimeout(saveDraft, 220);
+      };
+      form.addEventListener('input', scheduleSave);
+      form.addEventListener('change', scheduleSave);
+      form.addEventListener('reset', () => {
+        window.clearTimeout(draftTimer);
+        clearFormDraft(form);
+      });
     });
 
     // 5o. Studio Affiches Hybride HD (/admin/affiches — chargé à la demande, 0 Ko ailleurs)

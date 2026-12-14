@@ -1,9 +1,9 @@
 /* Service Worker PWA — ANEM Rabat (Zéro écran blanc, gestion réseau 4G/hors-ligne, SWR rapide) */
-const CACHE_NAME = 'anem-rabat-pwa-v51';
+const CACHE_NAME = 'anem-rabat-pwa-v52';
 const CORE_ASSETS = [
   '/offline',
-  '/static/css/main.css?v=46',
-  '/static/js/app.js?v=42',
+  '/static/css/main.css?v=47',
+  '/static/js/app.js?v=43',
   '/static/js/checklist.js?v=11',
   '/static/uploads/brand/logo-anem.webp',
   '/static/uploads/brand/icon-192.png',
@@ -25,9 +25,8 @@ self.addEventListener('install', (event) => {
     caches
       .open(CACHE_NAME)
       .then(async (cache) => {
-        await cache.addAll(CORE_ASSETS).catch(() => {});
         await Promise.allSettled(
-          WARM_PAGES.map((u) =>
+          [...CORE_ASSETS, ...WARM_PAGES].map((u) =>
             fetch(u, { credentials: 'same-origin' })
               .then((res) => (res && res.ok ? cache.put(u, res) : null))
               .catch(() => null),
@@ -78,10 +77,19 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // Ne jamais mettre en cache l'administration, l'API recherche, les liens privés ni les vidéos lourdes
-  if (url.pathname.startsWith('/admin')) return;
+
+  // Routes sensibles (/admin, /annonce/) : jamais mises en cache, mais si actualisées hors-ligne -> page /offline (zéro écran blanc!)
+  if (url.pathname.startsWith('/admin') || url.pathname.startsWith('/annonce/')) {
+    if (req.mode === 'navigate') {
+      event.respondWith(
+        fetch(req).catch(() => caches.match('/offline').then((r) => r || Response.error())),
+      );
+    }
+    return;
+  }
+
+  // API, vidéos lourdes, exports : jamais mis en cache
   if (url.pathname.startsWith('/api/')) return;
-  if (url.pathname.startsWith('/annonce/')) return;
   if (url.pathname.startsWith('/static/uploads/videos/') && /\.(mp4|webm)$/i.test(url.pathname)) return;
   if (url.pathname.endsWith('.ics') || url.pathname.endsWith('.csv')) return;
 
@@ -134,32 +142,38 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Pages HTML publiques : Course réseau rapide (650 ms max si en cache) + revalidation en arrière-plan (0 écran blanc)
+  // Pages HTML publiques : Course réseau rapide (650 ms max si en cache) + secours /offline avec pages visitées (0 écran blanc)
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {
-      const cached = await cache.match(req);
+      const exactCached = await cache.match(req);
+      const pathCached = exactCached || (url.search ? await cache.match(url.pathname) : null);
+
       const networkPromise = fetch(req)
         .then((res) => {
           if (res && res.ok && (res.headers.get('content-type') || '').includes('text/html')) {
             cache.put(req, res.clone());
+            // Garde aussi la version propre du chemin principal à jour pour un repli hors-ligne fiable
+            if (!url.search) {
+              cache.put(url.pathname, res.clone());
+            }
           }
           return res;
         })
         .catch(() => null);
 
-      // Si déjà en cache : on attend au maximum 650 ms le réseau frais, sinon on sert le cache instantanément
-      if (cached) {
+      // Si déjà en cache : attend au max 650 ms le réseau frais, sinon sert instantanément le cache
+      if (exactCached) {
         const fastNetwork = await Promise.race([
           networkPromise,
           new Promise((resolve) => setTimeout(() => resolve(null), 650)),
         ]);
         if (fastNetwork) return fastNetwork;
         event.waitUntil(networkPromise);
-        return cached;
+        return exactCached;
       }
 
-      // Page jamais mise en cache : attente réseau bornée (4 s) puis secours hors-ligne propre
-      const fresh = await fetchWithTimeout(req, 4000)
+      // Page jamais en cache exact : attente réseau bornée (3,5 s), puis version chemin sans filtre, puis page /offline enrichie
+      const fresh = await fetchWithTimeout(req, 3500)
         .then((res) => {
           if (res && res.ok && (res.headers.get('content-type') || '').includes('text/html')) {
             event.waitUntil(cache.put(req, res.clone()));
@@ -169,6 +183,7 @@ self.addEventListener('fetch', (event) => {
         .catch(() => null);
 
       if (fresh) return fresh;
+      if (pathCached) return pathCached;
       return (await cache.match('/offline')) || Response.error();
     }),
   );
