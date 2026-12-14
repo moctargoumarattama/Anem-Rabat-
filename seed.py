@@ -26,11 +26,10 @@ DEFAULT_SETTINGS = [
     ("whatsapp_academique", "+212 785 214 376", "WhatsApp — Chargé Académique Scientifique", "contacts"),
     ("whatsapp_communication", "+227 89 69 99 14", "WhatsApp — Chargé Communication", "contacts"),
     ("whatsapp_sportif", "+212 614 856 377", "WhatsApp — Chargé Sportif", "contacts"),
-    ("email_association", "contact@anem-rabat.org", "Email officiel de l'association", "contacts"),
+    ("email_association", "anemrabat@gmail.com", "Email officiel de l'association", "contacts"),
     # Réseaux sociaux & albums externes
     ("social_instagram", "https://www.instagram.com/anem_rabat", "Lien Instagram", "reseaux"),
     ("social_facebook", "https://www.facebook.com/profile.php?id=61585466013805", "Lien Facebook", "reseaux"),
-    ("social_linkedin", "https://www.linkedin.com/company/anem-rabat", "Lien LinkedIn", "reseaux"),
     (
         "social_drive_album",
         "https://drive.google.com/drive/folders/1Q20P7Iqrvxpflx6N9pUF_iwhwPFZ5HzI",

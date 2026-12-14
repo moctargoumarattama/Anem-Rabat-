@@ -36,7 +36,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"></noscript>
-  <link rel="stylesheet" href="/static/css/main.css?v=45">
+  <link rel="stylesheet" href="/static/css/main.css?v=46">
   <noscript><style>#anem-preloader{display:none!important}</style></noscript>
   {% block head_extra %}{% endblock %}
 </head>
@@ -198,17 +198,17 @@
         </div>
 
         <div class="footer-actions">
-          <a href="/contact" class="footer-nav-link">Contact</a>
-          <a href="/contact#boite-idees" class="footer-nav-link">Boîte à idées</a>
+          <a href="/contact" class="footer-nav-link">{{ ico.mail() }}<span>Contact</span></a>
+          <a href="/contact#boite-idees" class="footer-nav-link">{{ ico.lightbulb() }}<span>Boîte à idées</span></a>
           <div class="footer-socials">
+            {% if settings.whatsapp_sg %}
+            <a href="{{ wa_url(settings.whatsapp_sg, 'Bonjour ANEM Rabat, je souhaite des renseignements.') }}" target="_blank" rel="noopener noreferrer" class="footer-social--wa">{{ ico.wa() }}<span>WhatsApp</span></a>
+            {% endif %}
             {% if settings.social_instagram %}
-            <a href="{{ settings.social_instagram }}" target="_blank" rel="noopener noreferrer">Instagram</a>
+            <a href="{{ settings.social_instagram }}" target="_blank" rel="noopener noreferrer" class="footer-social--ig">{{ ico.instagram() }}<span>Instagram</span></a>
             {% endif %}
             {% if settings.social_facebook %}
-            <a href="{{ settings.social_facebook }}" target="_blank" rel="noopener noreferrer">Facebook</a>
-            {% endif %}
-            {% if settings.social_linkedin %}
-            <a href="{{ settings.social_linkedin }}" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+            <a href="{{ settings.social_facebook }}" target="_blank" rel="noopener noreferrer" class="footer-social--fb">{{ ico.facebook() }}<span>Facebook</span></a>
             {% endif %}
           </div>
         </div>

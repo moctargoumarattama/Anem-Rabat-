@@ -4570,24 +4570,63 @@ dialog[open]::backdrop {
 }
 
 .footer-nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
   color: #E3EFEA;
   text-decoration: none;
   font-size: 0.88rem;
   font-weight: 600;
 }
+.footer-nav-link .ico { width: 16px; height: 16px; color: #F7B18A; flex-shrink: 0; }
 .footer-nav-link:hover { color: #F7B18A; text-decoration: underline; }
 
-.footer-socials { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.footer-socials { display: flex; flex-wrap: wrap; gap: 0.45rem; }
 .footer-socials a {
-  padding: 0.28rem 0.7rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.3rem 0.78rem;
   border-radius: 999px;
   border: 1.5px solid rgba(255, 255, 255, 0.28);
   color: var(--white);
   text-decoration: none;
   font-size: 0.8rem;
   font-weight: 600;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
 }
+.footer-socials a .ico { width: 15px; height: 15px; flex-shrink: 0; }
 .footer-socials a:hover { background: var(--brand-orange); border-color: var(--brand-orange); }
+.footer-socials a.footer-social--wa:hover { background: #15803D; border-color: #15803D; }
+.footer-socials a.footer-social--ig:hover { background: #C13584; border-color: #C13584; }
+.footer-socials a.footer-social--fb:hover { background: #1877F2; border-color: #1877F2; }
+
+.contact-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.48rem;
+}
+.contact-heading .ico {
+  width: 21px;
+  height: 21px;
+  color: var(--brand-green);
+  flex-shrink: 0;
+}
+.contact-email-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+}
+.contact-email-link .ico {
+  width: 17px;
+  height: 17px;
+  color: var(--brand-green);
+  flex-shrink: 0;
+}
+.btn-social--ig .ico { color: #C13584; }
+.btn-social--fb .ico { color: #1877F2; }
+.btn-social--ig:hover { border-color: #C13584; color: #9D174D; background: #FDF2F8; }
+.btn-social--fb:hover { border-color: #1877F2; color: #1D4ED8; background: #EFF6FF; }
 
 .footer-bottom {
   display: flex;

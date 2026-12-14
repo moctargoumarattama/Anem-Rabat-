@@ -17,7 +17,7 @@
   <div class="container contact-split">
     <!-- Colonne gauche (en haut sur mobile) : Contacts WhatsApp avec portraits -->
     <div class="contact-col">
-      <h2>Responsables sur WhatsApp</h2>
+      <h2 class="contact-heading">{{ ico.wa() }}<span>Responsables sur WhatsApp</span></h2>
       <div class="contact-list-compact">
         {% for c in contacts %}
         <div class="contact-row">
@@ -64,21 +64,21 @@
         <span class="feature-tag">Email &amp; Réseaux</span>
         {% if settings.email_association %}
         <div class="contact-email-row">
-          <a href="mailto:{{ settings.email_association }}" class="contact-num inline-link">{{ settings.email_association }}</a>
+          <a href="mailto:{{ settings.email_association }}" class="contact-num contact-email-link inline-link">{{ ico.mail() }}<span>{{ settings.email_association }}</span></a>
           <button type="button" class="btn btn-outline btn-xs" data-copy="{{ settings.email_association }}" aria-label="Copier l'adresse email">
             {{ ico.copy() }} <span>Copier</span>
           </button>
         </div>
         {% endif %}
         <div class="card-actions" style="margin-top:0;">
+          {% if settings.whatsapp_sg %}
+          <a href="{{ wa_url(settings.whatsapp_sg, 'Bonjour ANEM Rabat, je souhaite des renseignements.') }}" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-sm">{{ ico.wa() }}<span>WhatsApp</span></a>
+          {% endif %}
           {% if settings.social_instagram %}
-          <a href="{{ settings.social_instagram }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Instagram</a>
+          <a href="{{ settings.social_instagram }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm btn-social--ig">{{ ico.instagram() }}<span>Instagram</span></a>
           {% endif %}
           {% if settings.social_facebook %}
-          <a href="{{ settings.social_facebook }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Facebook</a>
-          {% endif %}
-          {% if settings.social_linkedin %}
-          <a href="{{ settings.social_linkedin }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">LinkedIn</a>
+          <a href="{{ settings.social_facebook }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm btn-social--fb">{{ ico.facebook() }}<span>Facebook</span></a>
           {% endif %}
         </div>
 
@@ -106,7 +106,7 @@
 
     <!-- Colonne droite (juste en dessous sur mobile) : Boîte à idées & signalements -->
     <div class="contact-col" id="boite-idees">
-      <h2>Boîte à idées &amp; signalements</h2>
+      <h2 class="contact-heading">{{ ico.lightbulb() }}<span>Boîte à idées &amp; signalements</span></h2>
       <form method="POST" action="/contact/feedback" class="card-form" aria-labelledby="feedback-form-title">
         <h3 id="feedback-form-title" class="visually-hidden">Envoyer une idée ou un signalement</h3>
 
