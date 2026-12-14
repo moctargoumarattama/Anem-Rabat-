@@ -283,6 +283,52 @@ p:last-child { margin-bottom: 0; }
   transform: scaleX(1);
 }
 
+/* ---------- Transitions douces entre pages (View Transitions API — même et multi-documents, 0 écran blanc) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+/* Bandeau réseau hors-ligne discret (zéro décalage si connecté) */
+.net-banner {
+  position: sticky;
+  top: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.45rem 1rem;
+  background: #7C2D12;
+  color: #FFF7ED;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.net-banner[hidden] {
+  display: none;
+}
+
+.net-banner--slow {
+  background: #0F4C3A;
+  color: #ECFDF5;
+}
+
+.net-banner-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #FDBA74;
+  flex-shrink: 0;
+}
+
+.net-banner--slow .net-banner-dot {
+  background: #6EE7B7;
+}
+
 /* ---------- Transitions douces entre pages (View Transitions API) ---------- */
 ::view-transition-old(root) {
   animation: 130ms ease-out both anemFadeOut;
@@ -960,8 +1006,10 @@ dialog.nav-drawer[open]::backdrop {
   line-height: 1.2;
   text-decoration: none;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   box-shadow: 0 2px 6px rgba(15, 42, 34, 0.08);
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease, transform 0.09s ease;
 }
 
 .btn:hover {
@@ -970,8 +1018,34 @@ dialog.nav-drawer[open]::backdrop {
 }
 
 .btn:active {
-  transform: translateY(0);
+  transform: translateY(0) scale(0.97);
   box-shadow: 0 1px 3px rgba(15, 42, 34, 0.12);
+}
+
+/* Réaction tactile instantanée sur tous les contrôles cliquables (mobile + PC) */
+.quick-card,
+.ai-suggestion-chip,
+.tab-btn,
+.nav-list a,
+.nav-drawer-link,
+.page-num,
+.header-ai-btn,
+.media-thumb-btn,
+.admin-nav a {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .quick-card:active,
+  .ai-suggestion-chip:active,
+  .tab-btn:active,
+  .nav-list a:active,
+  .nav-drawer-link:active,
+  .page-num:active,
+  .header-ai-btn:active {
+    transform: scale(0.97);
+  }
 }
 
 .btn-sm {
@@ -5228,6 +5302,214 @@ html.is-pwa-installed .pwa-banner {
   margin-bottom: 0.75rem;
 }
 
+.home-ai-answer-bar[hidden] {
+  display: none;
+}
+
+.home-ai-answer-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.ai-ready-pill {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.3rem;
+  padding: 0.18rem 0.6rem;
+  border-radius: 999px;
+  background: #E7F6EE;
+  color: #0B4F37;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.ai-ready-pill[hidden] {
+  display: none;
+}
+
+/* Panneau rassurant & animé pendant la recherche IA */
+.ai-thinking-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.85rem 0.95rem;
+  margin-bottom: 0.85rem;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #F1FBF6 0%, #FFF8F2 100%);
+  border: 1.5px solid #C5DFD2;
+}
+
+.ai-thinking-panel[hidden] {
+  display: none;
+}
+
+.ai-thinking-top {
+  display: flex;
+  align-items: center;
+  gap: 0.72rem;
+}
+
+.ai-thinking-orb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, #0F4C3A 0%, #197358 100%);
+  color: #FFFFFF;
+  box-shadow: 0 0 0 4px rgba(15, 76, 58, 0.12);
+}
+
+.ai-thinking-orb .ui-icon {
+  width: 19px;
+  height: 19px;
+}
+
+.ai-thinking-orb::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid rgba(224, 82, 6, 0.42);
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ai-thinking-orb {
+    animation: aiOrbBreathe 2.1s ease-in-out infinite;
+  }
+  .ai-thinking-orb::after {
+    animation: aiOrbRipple 2.1s ease-out infinite;
+  }
+}
+
+@keyframes aiOrbBreathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+@keyframes aiOrbRipple {
+  0% { transform: scale(0.92); opacity: 0.65; }
+  100% { transform: scale(1.38); opacity: 0; }
+}
+
+.ai-thinking-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.ai-thinking-step {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--brand-green-dark);
+  line-height: 1.3;
+}
+
+.ai-thinking-sub {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  line-height: 1.3;
+}
+
+/* Barre <progress> native indéterminée (compositor-only, accessible, sans saut) */
+.ai-thinking-progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: 0 solid;
+  border-radius: 999px;
+  overflow: clip;
+  background: rgba(15, 76, 58, 0.12);
+  container-type: inline-size;
+  --progress-bar-indeterminate-size: 38%;
+  --progress-bar-indeterminate-duration: 1.35s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-thinking-progress {
+    --progress-bar-indeterminate-duration: 10s;
+  }
+}
+
+.ai-thinking-progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.ai-thinking-progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #0F4C3A 0%, #E05206 100%);
+  border-radius: 999px;
+  animation: aiProgressSlide var(--progress-bar-indeterminate-duration) infinite ease-in-out;
+}
+
+.ai-thinking-progress::-moz-progress-bar {
+  background: linear-gradient(90deg, #0F4C3A 0%, #E05206 100%);
+  border-radius: 999px;
+  animation: aiProgressSlide var(--progress-bar-indeterminate-duration) infinite ease-in-out;
+}
+
+@keyframes aiProgressSlide {
+  from, to {
+    inline-size: var(--progress-bar-indeterminate-size);
+    margin-right: auto;
+  }
+  from { translate: -100%; }
+  to { translate: 100cqi; }
+}
+
+[data-ai-submit].is-loading {
+  opacity: 0.9;
+  cursor: progress;
+}
+
+[data-ai-submit].is-loading::before {
+  content: "";
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.38);
+  border-top-color: #FFFFFF;
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-ai-submit].is-loading::before {
+    animation: aiBtnSpin 0.75s linear infinite;
+  }
+}
+
+@keyframes aiBtnSpin {
+  to { transform: rotate(360deg); }
+}
+
+/* Entrée douce en cascade des cartes de résultats IA */
+@media (prefers-reduced-motion: no-preference) {
+  .ai-result-card.is-entering {
+    animation: aiCardReveal 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: var(--ai-stagger, 0ms);
+  }
+}
+
+@keyframes aiCardReveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .home-ai-answer {
   margin: 0;
   font-size: 0.94rem;
@@ -5798,6 +6080,14 @@ progress.upload-progress-bar::-moz-progress-bar {
 
 .admin-body .toast-region {
   top: 7.45rem;
+}
+
+html.is-offline .toast-region {
+  top: 7.2rem;
+}
+
+html.is-offline .admin-body .toast-region {
+  top: 9.6rem;
 }
 
 @media (max-width: 720px) {

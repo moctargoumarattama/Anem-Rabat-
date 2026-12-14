@@ -59,7 +59,7 @@
     progressDelayTimer = window.setTimeout(() => {
       topProgress.classList.remove('is-done');
       topProgress.classList.add('is-loading');
-    }, 65);
+    }, 25);
   };
 
   const finishTopBar = () => {
@@ -71,6 +71,64 @@
       window.setTimeout(() => topProgress.classList.remove('is-done'), 240);
     }
   };
+
+  // =========================================================================
+  // 2bis. Gestion intelligente du réseau (hors-ligne, 4G lente, reconnexion)
+  // =========================================================================
+  const netBanner = document.getElementById('anem-net-banner');
+  const netBannerText = document.getElementById('anem-net-text');
+  const getNetInfo = () => navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
+  const isSaveDataOr2g = () => {
+    const c = getNetInfo();
+    return Boolean(c && (c.saveData || c.effectiveType === '2g' || c.effectiveType === 'slow-2g'));
+  };
+
+  const syncNetworkBanner = (announce = false) => {
+    const offline = navigator.onLine === false;
+    document.documentElement.classList.toggle('is-offline', offline);
+    if (netBanner) {
+      netBanner.hidden = !offline;
+      netBanner.classList.remove('net-banner--slow');
+      if (offline && netBannerText) {
+        netBannerText.textContent = document.body?.dataset.spaScope === 'admin'
+          ? 'Connexion perdue — reconnexion automatique dès que le réseau revient.'
+          : 'Hors connexion — pages en mémoire et checklist toujours accessibles.';
+      }
+    }
+    if (announce && window.ANEM && typeof window.ANEM.toast === 'function') {
+      if (offline) {
+        window.ANEM.toast(
+          'Connexion coupée. Les pages déjà visitées et votre checklist restent accessibles.',
+          'warning',
+          { title: 'Mode hors-ligne', forceImmediate: true },
+        );
+      } else {
+        window.ANEM.toast('Connexion Internet rétablie ✓', 'success', { title: 'En ligne' });
+      }
+    }
+  };
+
+  const readSwCachedHtml = async (href) => {
+    if (!('caches' in window)) return null;
+    try {
+      const match = await window.caches.match(href);
+      if (!match || !match.ok) return null;
+      const ct = (match.headers.get('content-type') || '').toLowerCase();
+      if (!ct.includes('text/html')) return null;
+      return await match.text();
+    } catch {
+      return null;
+    }
+  };
+
+  window.addEventListener('offline', () => syncNetworkBanner(true));
+  window.addEventListener('online', () => {
+    syncNetworkBanner(true);
+    if (document.body?.dataset.spaScope !== 'admin') {
+      prefetchUrl(window.location.href, { force: true });
+    }
+  });
+  syncNetworkBanner(false);
 
   // =========================================================================
   // 3. Tiroir mobile moderne (<dialog> + swipe natif) & délégation flash
@@ -701,6 +759,7 @@
 
   function prefetchUrl(rawHref, { force = false } = {}) {
     if (!spaEnabled || !isEligibleUrl(rawHref)) return;
+    if (navigator.onLine === false || (!force && isSaveDataOr2g())) return;
     const url = new URL(rawHref, window.location.origin);
     const key = cacheKey(url);
     const existing = getCacheEntry(url);
@@ -737,9 +796,10 @@
   }
 
   const syncActiveNav = (pathname) => {
-    document.querySelectorAll('#primary-menu a[href], #mobile-nav-drawer .nav-drawer-links a[href]').forEach((a) => {
+    document.querySelectorAll('#primary-menu a[href], #mobile-nav-drawer .nav-drawer-links a[href], #admin-nav a[href]').forEach((a) => {
       const linkPath = new URL(a.href, window.location.origin).pathname;
-      const isMatch = linkPath === '/' ? pathname === '/' : pathname === linkPath || pathname.startsWith(`${linkPath}/`);
+      const isRoot = linkPath === '/' || linkPath === '/admin';
+      const isMatch = isRoot ? pathname === linkPath : pathname === linkPath || pathname.startsWith(`${linkPath}/`);
       if (isMatch) {
         a.setAttribute('aria-current', 'page');
       } else {
@@ -881,15 +941,54 @@
     }
 
     if (navAbortController) navAbortController.abort();
-    navAbortController = new AbortController();
+    const myController = new AbortController();
+    navAbortController = myController;
+    // Surlignage optimiste immédiat du lien cliqué (réaction visuelle en 0 ms avant la réponse réseau)
+    syncActiveNav(targetUrl.pathname);
+
+    // Si hors connexion : sert immédiatement depuis le cache Service Worker (0 ms, zéro écran blanc)
+    if (navigator.onLine === false) {
+      const swHtml = !isAdminScope ? await readSwCachedHtml(targetUrl.href) : null;
+      if (swHtml) {
+        pageCache.set(cacheKey(targetUrl), { html: swHtml, ts: Date.now() });
+        applyHtmlSwap(swHtml, targetUrl, { pushHistory, scrollTop, preserveInputId, useTransition });
+        return;
+      }
+      syncActiveNav(window.location.pathname);
+      showToast(
+        "Hors connexion : cette page n'est pas encore enregistrée sur votre appareil.",
+        'warning',
+        { title: 'Mode hors-ligne', forceImmediate: true },
+      );
+      return;
+    }
+
     startTopBar();
+    const fetchTimeoutId = window.setTimeout(() => myController.abort('timeout'), 9500);
+    let swFallbackTimer = null;
+    let swappedFromSw = false;
+
+    // Course anti-écran-figé : si le réseau dépasse 500 ms sur une page publique déjà en cache SW, on l'affiche tout de suite
+    if (!isAdminScope && !bypassCache) {
+      swFallbackTimer = window.setTimeout(async () => {
+        if (myController.signal.aborted || swappedFromSw) return;
+        const swHtml = await readSwCachedHtml(targetUrl.href);
+        if (swHtml && !myController.signal.aborted && !swappedFromSw) {
+          swappedFromSw = true;
+          pageCache.set(cacheKey(targetUrl), { html: swHtml, ts: Date.now() });
+          applyHtmlSwap(swHtml, targetUrl, { pushHistory, scrollTop, preserveInputId, useTransition });
+        }
+      }, 500);
+    }
 
     try {
       const res = await fetch(targetUrl.href, {
         credentials: 'same-origin',
-        signal: navAbortController.signal,
+        signal: myController.signal,
         headers: { 'X-Requested-With': 'ANEM-SPA' },
       });
+      window.clearTimeout(fetchTimeoutId);
+      window.clearTimeout(swFallbackTimer);
       // Si session admin expirée -> redirection login normale
       const finalUrl = new URL(res.url || targetUrl.href, window.location.origin);
       if (isAdminScope && finalUrl.pathname === '/admin/login') {
@@ -906,11 +1005,42 @@
       if (!isAdminScope) {
         pageCache.set(cacheKey(finalUrl), { html, ts: Date.now() });
       }
-      applyHtmlSwap(html, finalUrl, { pushHistory, scrollTop, preserveInputId, useTransition });
+      // Si on avait déjà affiché la version SW pendant la 4G lente, on met simplement à jour en douceur sans re-scroller
+      if (swappedFromSw) {
+        applyHtmlSwap(html, finalUrl, {
+          pushHistory: false,
+          scrollTop: false,
+          preserveInputId,
+          useTransition: false,
+        });
+      } else {
+        applyHtmlSwap(html, finalUrl, { pushHistory, scrollTop, preserveInputId, useTransition });
+      }
     } catch (err) {
-      if (err && err.name === 'AbortError') return;
-      window.location.href = targetUrl.href;
+      window.clearTimeout(fetchTimeoutId);
+      window.clearTimeout(swFallbackTimer);
+      const isTimeout = myController.signal.reason === 'timeout';
+      if (err && err.name === 'AbortError' && !isTimeout) return;
+      if (swappedFromSw) return;
+
+      // Secours silencieux sur le cache Service Worker : zéro écran blanc, zéro erreur navigateur
+      const swHtml = !isAdminScope ? await readSwCachedHtml(targetUrl.href) : null;
+      if (swHtml) {
+        applyHtmlSwap(swHtml, targetUrl, { pushHistory, scrollTop, preserveInputId, useTransition });
+        showToast('Affiché depuis la mémoire locale (réseau lent ou coupé).', 'info', { title: 'Réseau' });
+        return;
+      }
+      syncActiveNav(window.location.pathname);
+      showToast(
+        isTimeout
+          ? 'Le réseau met trop de temps à répondre. Réessayez dans un instant.'
+          : 'Connexion coupée. Vérifiez votre réseau puis réessayez.',
+        'warning',
+        { title: 'Réseau', forceImmediate: true },
+      );
     } finally {
+      window.clearTimeout(fetchTimeoutId);
+      window.clearTimeout(swFallbackTimer);
       finishTopBar();
     }
   }
@@ -955,6 +1085,20 @@
 
       if (form.dataset.submitting === '1') return;
 
+      if (method === 'GET') {
+        navigateTo(buildFilterUrl(form), { scrollTop: false, bypassCache: true });
+        return;
+      }
+
+      if (navigator.onLine === false) {
+        showToast(
+          'Vous êtes hors connexion. Vos informations restent saisies : réessayez dès que le réseau revient.',
+          'warning',
+          { title: 'Mode hors-ligne', forceImmediate: true },
+        );
+        return;
+      }
+
       // Demande confirmation moderne (modale native) si data-confirm est défini
       if (form.dataset.confirm) {
         form.dataset.submitting = '1';
@@ -963,12 +1107,6 @@
           delete form.dataset.submitting;
           return;
         }
-      }
-
-      if (method === 'GET') {
-        delete form.dataset.submitting;
-        navigateTo(buildFilterUrl(form), { scrollTop: false, bypassCache: true });
-        return;
       }
 
       form.dataset.submitting = '1';
@@ -1001,15 +1139,22 @@
           finalHref = xhrRes.url || window.location.href;
           html = xhrRes.html;
         } else {
-          const res = await fetch(actionUrl.href, {
-            method: 'POST',
-            body: formData,
-            credentials: 'same-origin',
-            headers: { 'X-Requested-With': 'ANEM-SPA' },
-          });
-          status = res.status || 200;
-          finalHref = res.url || window.location.href;
-          html = await res.text();
+          const postCtrl = new AbortController();
+          const postTimer = window.setTimeout(() => postCtrl.abort('timeout'), 20_000);
+          try {
+            const res = await fetch(actionUrl.href, {
+              method: 'POST',
+              body: formData,
+              credentials: 'same-origin',
+              signal: postCtrl.signal,
+              headers: { 'X-Requested-With': 'ANEM-SPA' },
+            });
+            status = res.status || 200;
+            finalHref = res.url || window.location.href;
+            html = await res.text();
+          } finally {
+            window.clearTimeout(postTimer);
+          }
         }
 
         const finalUrl = new URL(finalHref, window.location.origin);
@@ -1062,16 +1207,11 @@
         applyHtmlSwap(html, finalUrl, { pushHistory: true, scrollTop: !isAdminScope });
       } catch {
         uploadUi.close();
-        if (hasFiles) {
-          showToast(
-            "Connexion interrompue pendant l'envoi. Vérifiez votre réseau puis réessayez.",
-            'error',
-            { forceImmediate: true },
-          );
-        } else {
-          form.setAttribute('data-no-spa', '1');
-          form.submit();
-        }
+        showToast(
+          "Connexion interrompue pendant l'envoi. Vos informations restent saisies : vérifiez votre réseau puis réessayez.",
+          'error',
+          { title: 'Réseau', forceImmediate: true },
+        );
       } finally {
         delete form.dataset.submitting;
         finishTopBar();
@@ -1419,6 +1559,10 @@
     const aiInput = box.querySelector('[data-ai-input]');
     const aiSubmit = box.querySelector('[data-ai-submit]');
     const aiResults = box.querySelector('[data-ai-results]');
+    const aiThinking = box.querySelector('[data-ai-thinking]');
+    const aiStepEl = box.querySelector('[data-ai-step]');
+    const aiAnswerBar = box.querySelector('[data-ai-answer-bar]');
+    const aiReadyPill = box.querySelector('[data-ai-ready]');
     const aiAnswer = box.querySelector('[data-ai-answer]');
     const aiCards = box.querySelector('[data-ai-cards]');
     const aiClear = box.querySelector('[data-ai-clear]');
@@ -1426,6 +1570,63 @@
     const defaultSubmitLabel = aiSubmit ? aiSubmit.textContent : 'Demander';
     let aiAbort = null;
     let selectedCardIdx = -1;
+    let thinkingTimers = [];
+
+    const buildThinkingSteps = (queryStr) => {
+      const low = normalizeAiKey(queryStr);
+      let first = 'Lecture de votre question…';
+      if (/(logement|coloc|chambre|studio|appart|loyer|agdal|irfane|hassan|sale|bail)/.test(low)) {
+        first = 'Consultation des logements disponibles à Rabat…';
+      } else if (/(sejour|carte|papier|dossier|homolog|timbre|bourse|cite|moqataa|prefecture)/.test(low)) {
+        first = 'Vérification de la liste officielle carte de séjour…';
+      } else if (/(colis|kilo|valise|niamey|avion|vol|voyage|bagage)/.test(low)) {
+        first = 'Recherche dans les trajets colis & kilos à venir…';
+      } else if (/(coiff|couture|plat|cuisine|repar|pc|cours|service|tresse)/.test(low)) {
+        first = 'Parcours des services de la communauté…';
+      } else if (/(urgence|police|pompier|ambassade|sim|banque|tram|guide|bureau|sg)/.test(low)) {
+        first = 'Ouverture des repères pratiques et contacts officiels…';
+      }
+      return [
+        { delay: 0, text: first },
+        { delay: 850, text: 'Sélection des informations les plus récentes…' },
+        { delay: 2050, text: 'Préparation d’une réponse claire avec contacts directs…' },
+        { delay: 3600, text: 'Encore un instant, finalisation de vos résultats…' },
+      ];
+    };
+
+    const stopThinking = () => {
+      thinkingTimers.forEach((t) => window.clearTimeout(t));
+      thinkingTimers = [];
+      if (aiThinking) aiThinking.hidden = true;
+      if (aiAnswerBar) aiAnswerBar.hidden = false;
+      if (aiSubmit) {
+        aiSubmit.classList.remove('is-loading');
+        aiSubmit.disabled = false;
+        aiSubmit.textContent = defaultSubmitLabel;
+      }
+    };
+
+    const startThinking = (queryStr) => {
+      stopThinking();
+      if (aiResults) aiResults.hidden = false;
+      if (aiAnswerBar) aiAnswerBar.hidden = true;
+      if (aiReadyPill) aiReadyPill.hidden = true;
+      if (aiThinking) aiThinking.hidden = false;
+      if (aiSubmit) {
+        aiSubmit.disabled = true;
+        aiSubmit.classList.add('is-loading');
+        aiSubmit.textContent = 'Recherche…';
+      }
+      const steps = buildThinkingSteps(queryStr);
+      steps.forEach((step) => {
+        const id = window.setTimeout(() => {
+          if (aiStepEl) {
+            aiStepEl.textContent = step.text;
+          }
+        }, step.delay);
+        thinkingTimers.push(id);
+      });
+    };
 
     const getResultCards = () => (aiCards ? Array.from(aiCards.querySelectorAll('.ai-result-card')) : []);
 
@@ -1531,16 +1732,36 @@
       return article;
     };
 
-    const renderAiPayload = (data) => {
+    const renderAiPayload = (data, { animate = true } = {}) => {
+      stopThinking();
       selectedCardIdx = -1;
       if (aiResults) aiResults.hidden = false;
+      if (aiAnswerBar) aiAnswerBar.hidden = false;
       if (aiAnswer) aiAnswer.textContent = data.answer || '';
+      const list = Array.isArray(data.cards) ? data.cards : [];
+      if (aiReadyPill) {
+        if (list.length > 0) {
+          aiReadyPill.textContent = list.length === 1 ? '✓ 1 résultat pertinent' : `✓ ${list.length} résultats pertinents`;
+          aiReadyPill.hidden = false;
+        } else if (data.answer) {
+          aiReadyPill.textContent = '✓ Réponse prête';
+          aiReadyPill.hidden = false;
+        } else {
+          aiReadyPill.hidden = true;
+        }
+      }
       if (aiCards) {
         aiCards.textContent = '';
-        const list = Array.isArray(data.cards) ? data.cards : [];
         if (list.length) {
           const frag = document.createDocumentFragment();
-          list.forEach((c) => frag.appendChild(buildResultCard(c)));
+          list.forEach((c, idx) => {
+            const cardEl = buildResultCard(c);
+            if (animate) {
+              cardEl.classList.add('is-entering');
+              cardEl.style.setProperty('--ai-stagger', `${Math.min(idx, 5) * 45}ms`);
+            }
+            frag.appendChild(cardEl);
+          });
           aiCards.appendChild(frag);
           aiCards.hidden = false;
         } else {
@@ -1551,8 +1772,10 @@
 
     const resetSearch = ({ refocus = true } = {}) => {
       if (aiAbort) aiAbort.abort();
+      stopThinking();
       selectedCardIdx = -1;
       if (aiResults) aiResults.hidden = true;
+      if (aiReadyPill) aiReadyPill.hidden = true;
       if (aiCards) aiCards.textContent = '';
       if (aiInput) {
         aiInput.value = '';
@@ -1566,7 +1789,9 @@
       setActiveChip(q);
       selectedCardIdx = -1;
       if (q.length < 2) {
+        stopThinking();
         if (aiResults) aiResults.hidden = false;
+        if (aiReadyPill) aiReadyPill.hidden = true;
         if (aiAnswer) aiAnswer.textContent = 'Tapez au moins 2 caractères pour poser votre question.';
         if (aiCards) {
           aiCards.textContent = '';
@@ -1579,27 +1804,40 @@
       const key = normalizeAiKey(q);
       const cached = aiClientCache.get(key);
       if (cached && Date.now() - cached.ts < AI_CLIENT_CACHE_TTL_MS) {
-        renderAiPayload(cached.data);
+        renderAiPayload(cached.data, { animate: true });
+        return;
+      }
+
+      if (navigator.onLine === false) {
+        stopThinking();
+        if (aiResults) aiResults.hidden = false;
+        if (aiReadyPill) aiReadyPill.hidden = true;
+        if (aiAnswer) {
+          aiAnswer.textContent =
+            "Vous êtes hors connexion. L'assistant IA a besoin d'Internet, mais les pages déjà consultées et votre checklist Carte de séjour restent accessibles.";
+        }
+        if (aiCards) {
+          aiCards.textContent = '';
+          aiCards.hidden = true;
+        }
         return;
       }
 
       if (aiAbort) aiAbort.abort();
-      aiAbort = new AbortController();
+      const myAiAbort = new AbortController();
+      aiAbort = myAiAbort;
+      const aiTimeoutId = window.setTimeout(() => myAiAbort.abort('timeout'), 12_000);
 
-      if (aiResults) aiResults.hidden = false;
-      if (aiAnswer) aiAnswer.textContent = 'Recherche en cours…';
+      startThinking(q);
       renderSkeletons(isModal ? 2 : 3);
-      if (aiSubmit) {
-        aiSubmit.disabled = true;
-        aiSubmit.textContent = '…';
-      }
 
       try {
         const res = await fetch(`/api/recherche?q=${encodeURIComponent(q)}`, {
           credentials: 'same-origin',
-          signal: aiAbort.signal,
+          signal: myAiAbort.signal,
           headers: { Accept: 'application/json' },
         });
+        window.clearTimeout(aiTimeoutId);
         if (!res.ok) throw new Error('HTTP error');
         const data = await res.json();
         if (aiClientCache.size >= 40) {
@@ -1607,18 +1845,26 @@
           if (firstKey !== undefined) aiClientCache.delete(firstKey);
         }
         aiClientCache.set(key, { ts: Date.now(), data });
-        renderAiPayload(data);
+        renderAiPayload(data, { animate: true });
       } catch (err) {
-        if (err && err.name === 'AbortError') return;
+        window.clearTimeout(aiTimeoutId);
+        const isTimeout = myAiAbort.signal.reason === 'timeout';
+        if (err && err.name === 'AbortError' && !isTimeout) return;
+        stopThinking();
+        if (aiReadyPill) aiReadyPill.hidden = true;
         if (aiAnswer) {
-          aiAnswer.textContent = 'La recherche est momentanément indisponible. Réessayez dans un instant.';
+          aiAnswer.textContent = isTimeout
+            ? 'Le réseau est un peu lent. Réessayez votre question dans un instant.'
+            : 'La recherche est momentanément indisponible. Vérifiez votre connexion et réessayez.';
         }
         if (aiCards) {
           aiCards.textContent = '';
           aiCards.hidden = true;
         }
       } finally {
-        if (aiSubmit) {
+        window.clearTimeout(aiTimeoutId);
+        if (aiSubmit && (!aiThinking || aiThinking.hidden)) {
+          aiSubmit.classList.remove('is-loading');
           aiSubmit.disabled = false;
           aiSubmit.textContent = defaultSubmitLabel;
         }

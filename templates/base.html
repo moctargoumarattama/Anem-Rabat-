@@ -6,6 +6,7 @@
   <title>{{ page_title }}</title>
   <meta name="description" content="{{ page_description }}">
   <meta name="theme-color" content="#0F4C3A">
+  <style>html,body{background:#F5F8F6;color:#10221C}</style>
 
   <!-- Favicon & PWA (Android, iPhone/iPad, Ordinateur) -->
   <link rel="manifest" href="/manifest.webmanifest">
@@ -35,7 +36,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"></noscript>
-  <link rel="stylesheet" href="/static/css/main.css?v=43">
+  <link rel="stylesheet" href="/static/css/main.css?v=45">
   <noscript><style>#anem-preloader{display:none!important}</style></noscript>
   {% block head_extra %}{% endblock %}
 </head>
@@ -75,6 +76,11 @@
 
   <!-- Barre de progression fine (navigation instantanée sans rechargement) -->
   <div id="anem-top-progress" class="top-progress" aria-hidden="true"></div>
+  <!-- Bandeau réseau discret (affiché uniquement si la connexion est coupée) -->
+  <div id="anem-net-banner" class="net-banner" role="status" aria-live="polite" hidden>
+    <span class="net-banner-dot" aria-hidden="true"></span>
+    <span class="net-banner-text" id="anem-net-text">Hors connexion — pages en mémoire et checklist toujours accessibles.</span>
+  </div>
 
   <a class="skip-link" href="#contenu-principal">Aller directement au contenu</a>
 
@@ -425,9 +431,27 @@
         <button type="button" class="ai-suggestion-chip" data-ai-query="Urgences et Ambassade du Niger">Urgences &amp; Ambassade</button>
       </div>
 
-      <div class="home-ai-results" data-ai-results aria-live="polite" hidden>
-        <div class="home-ai-answer-bar">
-          <p class="home-ai-answer" data-ai-answer></p>
+      <div class="home-ai-results" data-ai-results hidden>
+        <div class="ai-thinking-panel" data-ai-thinking role="status" aria-live="polite" hidden>
+          <div class="ai-thinking-top">
+            <span class="ai-thinking-orb" aria-hidden="true">
+              <svg class="ui-icon" viewBox="0 0 24 24">
+                <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/>
+              </svg>
+            </span>
+            <div class="ai-thinking-copy">
+              <strong class="ai-thinking-step" data-ai-step>Lecture de votre question…</strong>
+              <span class="ai-thinking-sub">L'assistant vérifie uniquement les infos à jour d'ANEM Rabat</span>
+            </div>
+          </div>
+          <progress class="ai-thinking-progress" aria-label="Recherche en cours sur ANEM Rabat"></progress>
+        </div>
+
+        <div class="home-ai-answer-bar" data-ai-answer-bar>
+          <div class="home-ai-answer-wrap" role="status" aria-live="polite">
+            <span class="ai-ready-pill" data-ai-ready hidden></span>
+            <p class="home-ai-answer" data-ai-answer></p>
+          </div>
           <button type="button" class="btn btn-ghost-dark btn-xs" data-ai-clear>Effacer</button>
         </div>
         <div class="home-ai-cards" data-ai-cards></div>
@@ -510,7 +534,7 @@
   {% include "_ui_overlays.html" %}
 
   <script src="/static/js/checklist.js?v=11" defer></script>
-  <script src="/static/js/app.js?v=40" defer></script>
+  <script src="/static/js/app.js?v=42" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

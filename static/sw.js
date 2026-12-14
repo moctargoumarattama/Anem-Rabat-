@@ -1,24 +1,40 @@
-/* Service Worker PWA — ANEM Rabat (CacheFirst vérifié sur assets & photos, repli rapide 4G/hors-ligne) */
-const CACHE_NAME = 'anem-rabat-pwa-v48';
-const PRECACHE_URLS = [
-  '/',
+/* Service Worker PWA — ANEM Rabat (Zéro écran blanc, gestion réseau 4G/hors-ligne, SWR rapide) */
+const CACHE_NAME = 'anem-rabat-pwa-v50';
+const CORE_ASSETS = [
   '/offline',
-  '/carte-sejour',
-  '/guide',
-  '/static/css/main.css?v=43',
-  '/static/js/app.js?v=40',
+  '/static/css/main.css?v=45',
+  '/static/js/app.js?v=42',
   '/static/js/checklist.js?v=11',
   '/static/uploads/brand/logo-anem.webp',
   '/static/uploads/brand/icon-192.png',
+];
+const WARM_PAGES = [
+  '/',
+  '/carte-sejour',
+  '/guide',
+  '/logement',
+  '/colis',
+  '/services',
+  '/evenements',
+  '/bureau',
+  '/contact',
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
-      .then(() => self.skipWaiting())
-      .catch(() => self.skipWaiting()),
+      .then(async (cache) => {
+        await cache.addAll(CORE_ASSETS).catch(() => {});
+        await Promise.allSettled(
+          WARM_PAGES.map((u) =>
+            fetch(u, { credentials: 'same-origin' })
+              .then((res) => (res && res.ok ? cache.put(u, res) : null))
+              .catch(() => null),
+          ),
+        );
+      })
+      .then(() => self.skipWaiting()),
   );
 });
 
@@ -92,11 +108,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Photos & assets statiques : Cache-First vérifié (contourne tout ancien cache HTTP text/plain via reload au 1er miss)
+  // Photos & assets statiques : Cache-First vérifié
   if (url.pathname.startsWith('/static/')) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
-        // Ignore les paramètres de retry (?_r=1) pour un lookup propre en cache
         const cleanReq = url.searchParams.has('_r') ? new Request(url.origin + url.pathname) : req;
         if (!url.searchParams.has('_r')) {
           const cached = await cache.match(cleanReq);
@@ -119,18 +134,42 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Pages HTML : Network-First avec délai court (2,5 s) pour rester fluide même sur 4G congestionnée
+  // Pages HTML publiques : Course réseau rapide (650 ms max si en cache) + revalidation en arrière-plan (0 écran blanc)
   event.respondWith(
-    fetchWithTimeout(req, 2500)
-      .then((res) => {
-        if (res && res.ok && (res.headers.get('content-type') || '').includes('text/html')) {
-          const clone = res.clone();
-          event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)));
-        }
-        return res;
-      })
-      .catch(() =>
-        caches.match(req).then((cached) => cached || caches.match('/offline')),
-      ),
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const cached = await cache.match(req);
+      const networkPromise = fetch(req)
+        .then((res) => {
+          if (res && res.ok && (res.headers.get('content-type') || '').includes('text/html')) {
+            cache.put(req, res.clone());
+          }
+          return res;
+        })
+        .catch(() => null);
+
+      // Si déjà en cache : on attend au maximum 650 ms le réseau frais, sinon on sert le cache instantanément
+      if (cached) {
+        const fastNetwork = await Promise.race([
+          networkPromise,
+          new Promise((resolve) => setTimeout(() => resolve(null), 650)),
+        ]);
+        if (fastNetwork) return fastNetwork;
+        event.waitUntil(networkPromise);
+        return cached;
+      }
+
+      // Page jamais mise en cache : attente réseau bornée (4 s) puis secours hors-ligne propre
+      const fresh = await fetchWithTimeout(req, 4000)
+        .then((res) => {
+          if (res && res.ok && (res.headers.get('content-type') || '').includes('text/html')) {
+            event.waitUntil(cache.put(req, res.clone()));
+          }
+          return res;
+        })
+        .catch(() => null);
+
+      if (fresh) return fresh;
+      return (await cache.match('/offline')) || Response.error();
+    }),
   );
 });
