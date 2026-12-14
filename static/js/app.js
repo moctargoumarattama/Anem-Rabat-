@@ -2774,6 +2774,9 @@
             if (el) el.value = val || '';
           };
           setVal('#em-name', btn.dataset.memberName);
+          setVal('#em-status', btn.dataset.memberStatus || 'Étudiant');
+          setVal('#em-district', btn.dataset.memberDistrict);
+          setVal('#em-email', btn.dataset.memberEmail);
           setVal('#em-school', btn.dataset.memberSchool);
           setVal('#em-field', btn.dataset.memberField);
           setVal('#em-wa', btn.dataset.memberWa);

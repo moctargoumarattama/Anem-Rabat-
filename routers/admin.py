@@ -42,6 +42,7 @@ from posters import generate_qr_png_bytes
 from models import (
     ADMIN_LOGIN_MAX_FAILS,
     ADMIN_LOGIN_WINDOW_MINUTES,
+    MEMBER_PROFILE_STATUSES,
     SERVICE_CATEGORIES,
     TRAVEL_AD_TYPES,
     add_housing_media,
@@ -241,6 +242,23 @@ def admin_logout(request: Request, csrf_token: str = Form(...)):
 # Tableau de bord principal & Statistiques Membres
 # ---------------------------------------------------------------------------
 
+def _recensement_share_links(request: Request) -> dict[str, str]:
+    host = (request.url.hostname or "").lower()
+    if SITE_URL and host not in ("127.0.0.1", "localhost", "::1"):
+        base = SITE_URL.rstrip("/")
+    else:
+        base = str(request.base_url).rstrip("/")
+    rec_url = f"{base}/recensement"
+    share_msg = (
+        "Salam ! Le Bureau ANEM Rabat recense les étudiants, stagiaires et travailleurs nigériens "
+        f"à Rabat, Salé et Témara. Inscris-toi en 30 secondes ici : {rec_url}"
+    )
+    return {
+        "recensement_url": rec_url,
+        "recensement_wa_url": f"https://wa.me/?text={urlencode({'t': share_msg})[2:]}",
+    }
+
+
 @router.get("")
 @router.get("/")
 def admin_dashboard(request: Request):
@@ -258,6 +276,7 @@ def admin_dashboard(request: Request):
         {
             "counts": counts,
             "member_stats": member_stats,
+            **_recensement_share_links(request),
         },
         active_nav="dashboard",
         page_title="Tableau de bord — Admin ANEM Rabat",
@@ -265,33 +284,42 @@ def admin_dashboard(request: Request):
 
 
 # ---------------------------------------------------------------------------
-# Membres recensés (pagination 15/page + export CSV)
+# Membres recensés (pagination 20/page + recherche + filtre statut + export Excel)
 # ---------------------------------------------------------------------------
 
 @router.get("/members")
 def admin_members(
     request: Request,
     q: str = Query(default=""),
+    status: str = Query(default=""),
     page: str = Query(default="1"),
 ):
     redir = _require_admin_redirect(request)
     if redir:
         return redir
     page_num = parse_page(page)
+    clean_q = q.strip()[:120]
+    clean_status = status.strip() if status.strip() in MEMBER_PROFILE_STATUSES else ""
 
     with db_session() as conn:
         counts = _admin_counts(conn)
         member_stats = get_member_stats(conn)
-        if q.strip():
-            like = f"%{q.strip()}%"
-            where = "WHERE m.full_name LIKE ? OR m.school LIKE ? OR m.field_of_study LIKE ? OR m.whatsapp LIKE ?"
-            params = [like, like, like, like]
-        else:
-            where = ""
-            params = []
+        conds: list[str] = []
+        params: list[object] = []
+        if clean_status:
+            conds.append("COALESCE(NULLIF(TRIM(m.profile_status), ''), 'Étudiant') = ?")
+            params.append(clean_status)
+        if clean_q:
+            like = f"%{clean_q}%"
+            conds.append(
+                "(m.full_name LIKE ? OR m.school LIKE ? OR m.field_of_study LIKE ? "
+                "OR m.whatsapp LIKE ? OR m.email LIKE ? OR m.district LIKE ? OR m.profile_status LIKE ?)"
+            )
+            params.extend([like, like, like, like, like, like, like])
+        where = f"WHERE {' AND '.join(conds)}" if conds else ""
 
         total = conn.execute(f"SELECT COUNT(*) FROM members m {where}", params).fetchone()[0]
-        pagination = build_pagination(page_num, 15, total)
+        pagination = build_pagination(page_num, 20, total)
 
         rows = conn.execute(
             f"""
@@ -299,7 +327,7 @@ def admin_members(
                    (SELECT COUNT(*) FROM event_registrations er WHERE er.member_id = m.id) AS events_count
             FROM members m
             {where}
-            ORDER BY m.created_at DESC
+            ORDER BY m.created_at DESC, m.id DESC
             LIMIT ? OFFSET ?
             """,
             [*params, pagination["per_page"], pagination["offset"]],
@@ -312,9 +340,12 @@ def admin_members(
             "counts": counts,
             "member_stats": member_stats,
             "members": [dict(r) for r in rows],
-            "search_query": q,
+            "statuses": MEMBER_PROFILE_STATUSES,
+            "status_filter": clean_status,
+            "search_query": clean_q,
             "pagination": pagination,
-            "page_url": lambda p: _page_url("/admin/members", p, q=q),
+            "page_url": lambda p: _page_url("/admin/members", p, q=clean_q, status=clean_status),
+            **_recensement_share_links(request),
         },
         active_nav="members",
         page_title="Membres recensés — Admin ANEM Rabat",
@@ -341,24 +372,38 @@ def admin_members_export_csv(request: Request):
     with db_session() as conn:
         rows = conn.execute(
             """
-            SELECT m.id, m.full_name, m.school, m.field_of_study, m.whatsapp_display,
-                   m.created_at,
+            SELECT m.id, m.full_name, m.profile_status, m.district, m.school, m.field_of_study,
+                   m.email, m.whatsapp_display, m.created_at,
                    (SELECT COUNT(*) FROM event_registrations er WHERE er.member_id = m.id) AS events_count
             FROM members m
-            ORDER BY m.school ASC, m.full_name ASC
+            ORDER BY m.created_at DESC, m.full_name ASC
             """
         ).fetchall()
 
     buf = io.StringIO()
     buf.write("\ufeff")
     writer = csv.writer(buf, delimiter=";")
-    writer.writerow(["ID", "Nom complet", "École / Faculté", "Filière", "WhatsApp", "Participations événements", "Date recensement"])
+    writer.writerow([
+        "ID",
+        "Nom complet",
+        "Statut",
+        "Quartier",
+        "École / Entreprise",
+        "Filière / Métier",
+        "Email",
+        "WhatsApp",
+        "Participations événements",
+        "Date recensement",
+    ])
     for r in rows:
         writer.writerow([
             r["id"],
             _safe_csv_cell(r["full_name"]),
-            _safe_csv_cell(r["school"]),
-            _safe_csv_cell(r["field_of_study"]),
+            _safe_csv_cell(r["profile_status"] or "Étudiant"),
+            _safe_csv_cell(r["district"] or ""),
+            _safe_csv_cell(r["school"] or ""),
+            _safe_csv_cell(r["field_of_study"] or ""),
+            _safe_csv_cell(r["email"] or ""),
             _safe_csv_cell(r["whatsapp_display"]),
             r["events_count"],
             r["created_at"],
@@ -380,9 +425,12 @@ def admin_member_create(
     request: Request,
     csrf_token: str = Form(...),
     full_name: str = Form(...),
-    school: str = Form(...),
-    field_of_study: str = Form(...),
     whatsapp: str = Form(...),
+    email: str = Form(""),
+    district: str = Form(""),
+    profile_status: str = Form("Étudiant"),
+    school: str = Form(""),
+    field_of_study: str = Form(""),
 ):
     redir = _require_admin_redirect(request)
     if redir:
@@ -396,6 +444,9 @@ def admin_member_create(
                 school=school,
                 field_of_study=field_of_study,
                 whatsapp=whatsapp,
+                email=email,
+                district=district,
+                profile_status=profile_status,
             )
         except ValueError as exc:
             flash(request, str(exc), "error")
@@ -411,21 +462,27 @@ def admin_member_update(
     member_id: int,
     csrf_token: str = Form(...),
     full_name: str = Form(...),
-    school: str = Form(...),
-    field_of_study: str = Form(...),
     whatsapp: str = Form(...),
+    email: str = Form(""),
+    district: str = Form(""),
+    profile_status: str = Form("Étudiant"),
+    school: str = Form(""),
+    field_of_study: str = Form(""),
 ):
     redir = _require_admin_redirect(request)
     if redir:
         return redir
     _check_csrf(request, csrf_token)
 
-    clean_name = full_name.strip()
-    clean_school = school.strip()
-    clean_field = field_of_study.strip()
+    clean_name = full_name.strip()[:120]
+    clean_school = school.strip()[:120]
+    clean_field = field_of_study.strip()[:120]
+    clean_email = email.strip()[:120]
+    clean_district = district.strip()[:80]
+    clean_status = profile_status.strip() if profile_status.strip() in MEMBER_PROFILE_STATUSES else "Étudiant"
     wa_norm = normalize_whatsapp(whatsapp)
-    if len(clean_name) < 2 or not clean_school or not clean_field:
-        flash(request, "Veuillez renseigner le nom complet, l'école et la filière.", "error")
+    if len(clean_name) < 2:
+        flash(request, "Veuillez renseigner le nom complet.", "error")
         return RedirectResponse("/admin/members", status_code=303)
     if len(wa_norm) < 8:
         flash(request, "Numéro WhatsApp invalide.", "error")
@@ -450,10 +507,22 @@ def admin_member_update(
         conn.execute(
             """
             UPDATE members
-            SET full_name = ?, school = ?, field_of_study = ?, whatsapp = ?, whatsapp_display = ?
+            SET full_name = ?, school = ?, field_of_study = ?,
+                email = ?, district = ?, profile_status = ?,
+                whatsapp = ?, whatsapp_display = ?, updated_at = datetime('now')
             WHERE id = ?
             """,
-            (clean_name, clean_school, clean_field, wa_norm, wa_disp, member_id),
+            (
+                clean_name,
+                clean_school,
+                clean_field,
+                clean_email,
+                clean_district,
+                clean_status,
+                wa_norm,
+                wa_disp,
+                member_id,
+            ),
         )
     flash(request, f"Fiche de {clean_name} mise à jour.", "success")
     return RedirectResponse("/admin/members", status_code=303)

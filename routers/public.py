@@ -19,6 +19,7 @@ from media import delete_upload_file, save_uploaded_image, save_uploaded_video
 from models import (
     AD_TOKEN_MAX_FAILS,
     AD_TOKEN_WINDOW_MINUTES,
+    MEMBER_PROFILE_STATUSES,
     SERVICE_CATEGORIES,
     TRAVEL_AD_TYPES,
     add_housing_media,
@@ -49,6 +50,7 @@ from models import (
     record_security_failure,
     register_member_to_event,
     serialize_housing_for_viewer,
+    upsert_member,
 )
 from routers import flash, get_client_ip, parse_page, push_manage_notice, render_page
 
@@ -1472,3 +1474,84 @@ def submit_feedback(
 
     flash(request, "Merci ! Votre message a été transmis au Bureau Exécutif.", "success")
     return RedirectResponse("/contact#boite-idees", status_code=303)
+
+
+# ---------------------------------------------------------------------------
+# Recensement communautaire Rabat (lien partageable sur WhatsApp)
+# ---------------------------------------------------------------------------
+
+@router.get("/recensement")
+def recensement_page(request: Request, ok: str = Query(default="")):
+    rec_url = f"{_public_base_url(request)}/recensement"
+    share_text = (
+        "Salam ! Le Bureau ANEM Rabat recense les étudiants, stagiaires et travailleurs nigériens "
+        f"à Rabat, Salé et Témara. Inscris-toi en 30 secondes ici : {rec_url}"
+    )
+    return render_page(
+        request,
+        "recensement.html",
+        {
+            "statuses": MEMBER_PROFILE_STATUSES,
+            "done": ok == "1",
+            "share_text": share_text,
+        },
+        active_nav="recensement",
+        page_title="Recensement de la communauté — ANEM Rabat",
+        page_description="Inscrivez-vous en 30 secondes au recensement des étudiants, stagiaires et travailleurs nigériens de Rabat.",
+    )
+
+
+@router.post("/recensement")
+def recensement_submit(
+    request: Request,
+    first_name: str = Form(...),
+    last_name: str = Form(...),
+    whatsapp: str = Form(...),
+    email: str = Form(""),
+    district: str = Form(""),
+    profile_status: str = Form("Étudiant"),
+    school: str = Form(""),
+    field_of_study: str = Form(""),
+    website: str = Form(""),  # Honeypot anti-spam
+):
+    if website.strip():
+        flash(request, "Merci ! Votre inscription a bien été enregistrée.", "success")
+        return RedirectResponse("/recensement?ok=1", status_code=303)
+
+    fn = first_name.strip()
+    ln = last_name.strip()
+    if len(fn) < 2 or len(ln) < 2:
+        flash(request, "Veuillez indiquer votre prénom et votre nom.", "error")
+        return RedirectResponse("/recensement", status_code=303)
+
+    clean_email = email.strip()
+    if clean_email and ("@" not in clean_email or "." not in clean_email.split("@")[-1]):
+        flash(request, "L'adresse email semble invalide (ou laissez le champ vide).", "error")
+        return RedirectResponse("/recensement", status_code=303)
+
+    full_name = f"{fn} {ln}".strip()
+    client_ip = get_client_ip(request)
+    try:
+        with db_session() as conn:
+            if not check_and_record_submission(conn, client_ip, "recensement", max_per_hour=5):
+                flash(request, "Trop d'inscriptions envoyées récemment depuis cet appareil. Réessayez plus tard.", "warning")
+                return RedirectResponse("/recensement", status_code=303)
+            _, is_new = upsert_member(
+                conn,
+                full_name=full_name,
+                whatsapp=whatsapp,
+                school=school,
+                field_of_study=field_of_study,
+                email=clean_email,
+                district=district,
+                profile_status=profile_status,
+            )
+    except ValueError as exc:
+        flash(request, str(exc), "error")
+        return RedirectResponse("/recensement", status_code=303)
+
+    if is_new:
+        flash(request, f"Merci {fn} ! Vous êtes bien recensé(e) auprès de l'ANEM Rabat.", "success")
+    else:
+        flash(request, f"Merci {fn} ! Vos informations de recensement ont été mises à jour.", "success")
+    return RedirectResponse("/recensement?ok=1", status_code=303)

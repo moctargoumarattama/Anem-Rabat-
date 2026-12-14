@@ -494,40 +494,88 @@ def build_ics_payload(ev: dict[str, Any]) -> str:
 # Membres & Recensement (déduplication stricte par WhatsApp normalisé)
 # ---------------------------------------------------------------------------
 
+MEMBER_PROFILE_STATUSES: tuple[str, ...] = (
+    "Étudiant",
+    "Stagiaire",
+    "Travailleur",
+    "Autre",
+)
+
+
 def upsert_member(
     conn: sqlite3.Connection,
     *,
     full_name: str,
-    school: str,
-    field_of_study: str,
     whatsapp: str,
+    school: str = "",
+    field_of_study: str = "",
+    email: str = "",
+    district: str = "",
+    profile_status: str = "",
 ) -> tuple[int, bool]:
     normalized = normalize_whatsapp(whatsapp)
     if len(normalized) < 8:
         raise ValueError("Veuillez saisir un numéro WhatsApp valide (ex: +212 6XX XXX XXX ou +227 XX XX XX XX).")
     display = format_whatsapp_display(normalized)
 
+    clean_name = full_name.strip()[:120]
+    clean_school = school.strip()[:120]
+    clean_field = field_of_study.strip()[:120]
+    clean_email = email.strip()[:120]
+    clean_district = district.strip()[:80]
+    clean_status = profile_status.strip()
+    if clean_status and clean_status not in MEMBER_PROFILE_STATUSES:
+        clean_status = "Étudiant"
+
     existing = conn.execute(
-        "SELECT id FROM members WHERE whatsapp = ?", (normalized,)
+        "SELECT id, full_name, school, field_of_study, email, district, profile_status FROM members WHERE whatsapp = ?",
+        (normalized,),
     ).fetchone()
     if existing:
         conn.execute(
             """
             UPDATE members
-            SET full_name = ?, school = ?, field_of_study = ?,
-                whatsapp_display = ?, updated_at = datetime('now')
+            SET full_name = ?,
+                school = ?,
+                field_of_study = ?,
+                email = ?,
+                district = ?,
+                profile_status = ?,
+                whatsapp_display = ?,
+                updated_at = datetime('now')
             WHERE id = ?
             """,
-            (full_name.strip(), school.strip(), field_of_study.strip(), display, existing["id"]),
+            (
+                clean_name or existing["full_name"],
+                clean_school or existing["school"],
+                clean_field or existing["field_of_study"],
+                clean_email or existing["email"],
+                clean_district or existing["district"],
+                clean_status or existing["profile_status"] or "Étudiant",
+                display,
+                existing["id"],
+            ),
         )
         return int(existing["id"]), False
 
     cur = conn.execute(
         """
-        INSERT INTO members (full_name, school, field_of_study, whatsapp, whatsapp_display)
-        VALUES (?, ?, ?, ?, ?)
+        INSERT INTO members (
+            full_name, school, field_of_study, whatsapp, whatsapp_display,
+            email, district, profile_status
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """,
-        (full_name.strip(), school.strip(), field_of_study.strip(), normalized, display),
+        (
+            clean_name,
+            clean_school,
+            clean_field,
+            normalized,
+            display,
+            clean_email,
+            clean_district,
+            clean_status or "Étudiant",
+        ),
     )
     return int(cur.lastrowid), True
 
@@ -564,24 +612,48 @@ def register_member_to_event(
 
 def get_member_stats(conn: sqlite3.Connection) -> dict[str, Any]:
     total = conn.execute("SELECT COUNT(*) AS c FROM members").fetchone()["c"]
+    by_status = conn.execute(
+        """
+        SELECT COALESCE(NULLIF(TRIM(profile_status), ''), 'Étudiant') AS status_label, COUNT(*) AS count
+        FROM members
+        GROUP BY LOWER(COALESCE(NULLIF(TRIM(profile_status), ''), 'Étudiant'))
+        ORDER BY count DESC, status_label ASC
+        """
+    ).fetchall()
+    by_district = conn.execute(
+        """
+        SELECT TRIM(district) AS district, COUNT(*) AS count
+        FROM members
+        WHERE TRIM(district) != ''
+        GROUP BY LOWER(TRIM(district))
+        ORDER BY count DESC, district ASC
+        LIMIT 12
+        """
+    ).fetchall()
     by_school = conn.execute(
         """
-        SELECT school, COUNT(*) AS count
+        SELECT TRIM(school) AS school, COUNT(*) AS count
         FROM members
+        WHERE TRIM(school) != ''
         GROUP BY LOWER(TRIM(school))
         ORDER BY count DESC, school ASC
+        LIMIT 12
         """
     ).fetchall()
     by_field = conn.execute(
         """
-        SELECT field_of_study, COUNT(*) AS count
+        SELECT TRIM(field_of_study) AS field_of_study, COUNT(*) AS count
         FROM members
+        WHERE TRIM(field_of_study) != ''
         GROUP BY LOWER(TRIM(field_of_study))
         ORDER BY count DESC, field_of_study ASC
+        LIMIT 12
         """
     ).fetchall()
     return {
         "total": total,
+        "by_status": [dict(r) for r in by_status],
+        "by_district": [dict(r) for r in by_district],
         "by_school": [dict(r) for r in by_school],
         "by_field": [dict(r) for r in by_field],
     }

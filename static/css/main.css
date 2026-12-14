@@ -4220,6 +4220,61 @@ progress::-moz-progress-bar { background: var(--brand-green); border-radius: 999
   font-weight: 600;
 }
 
+/* ---------- Page Recensement (/recensement) ---------- */
+.recensement-shell {
+  max-width: 720px;
+}
+
+.recensement-success-card {
+  text-align: center;
+  background: #F1FAF5;
+  border: 1.5px solid #9AD0B7;
+  border-radius: 18px;
+  padding: 1.5rem 1.25rem;
+  margin-bottom: 1.25rem;
+  box-shadow: 0 6px 20px rgba(15, 76, 58, 0.08);
+}
+
+.recensement-success-ico {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 0.65rem;
+  border-radius: 50%;
+  background: var(--brand-green);
+  color: #FFFFFF;
+  font-size: 1.45rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+.recensement-success-card h2 {
+  font-size: 1.15rem;
+  color: var(--brand-green-dark);
+  margin: 0 0 0.4rem;
+}
+
+.recensement-success-card p {
+  margin: 0;
+  font-size: 0.92rem;
+  color: #2B493E;
+}
+
+.cs-pills--4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 600px) {
+  .cs-pills--4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.cs-pill--compact span {
+  text-align: center;
+  padding: 0.55rem 0.45rem;
+}
+
 /* ---------- Formulaires accessibles (standard moderne : halo focus, :user-invalid, étapes, dropzone) ---------- */
 .card-form {
   background: var(--surface);

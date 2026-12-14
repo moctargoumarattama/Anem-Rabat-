@@ -89,10 +89,13 @@ CREATE INDEX IF NOT EXISTS idx_events_date ON events (event_date);
 CREATE TABLE IF NOT EXISTS members (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     full_name TEXT NOT NULL,
-    school TEXT NOT NULL,
-    field_of_study TEXT NOT NULL,
+    school TEXT NOT NULL DEFAULT '',
+    field_of_study TEXT NOT NULL DEFAULT '',
     whatsapp TEXT NOT NULL UNIQUE,
     whatsapp_display TEXT NOT NULL,
+    email TEXT NOT NULL DEFAULT '',
+    district TEXT NOT NULL DEFAULT '',
+    profile_status TEXT NOT NULL DEFAULT 'Étudiant',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -326,6 +329,17 @@ def init_db() -> None:
                 conn.execute(
                     f"ALTER TABLE {ad_table} ADD COLUMN manage_token_hash TEXT NOT NULL DEFAULT ''"
                 )
+
+        # Colonnes recensement communauté Rabat (email, quartier, statut étudiant/stagiaire/travailleur)
+        mem_cols = {row["name"] for row in conn.execute("PRAGMA table_info(members)").fetchall()}
+        if "email" not in mem_cols:
+            conn.execute("ALTER TABLE members ADD COLUMN email TEXT NOT NULL DEFAULT ''")
+        if "district" not in mem_cols:
+            conn.execute("ALTER TABLE members ADD COLUMN district TEXT NOT NULL DEFAULT ''")
+        if "profile_status" not in mem_cols:
+            conn.execute("ALTER TABLE members ADD COLUMN profile_status TEXT NOT NULL DEFAULT 'Étudiant'")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_members_district ON members (district)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_members_status ON members (profile_status)")
 
         # Clé de configuration permettant de basculer publication directe / validation manuelle
         conn.execute(
