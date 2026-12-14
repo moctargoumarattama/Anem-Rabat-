@@ -3053,6 +3053,17 @@ def admin_finance_accounts_page(request: Request):
         users = list_finance_users(conn)
         transparency_enabled = is_public_transparency_enabled(conn)
 
+    host = (request.url.hostname or "").lower()
+    if SITE_URL and host not in ("127.0.0.1", "localhost", "::1"):
+        base = SITE_URL.rstrip("/")
+    else:
+        base = str(request.base_url).rstrip("/")
+    treasury_login_url = f"{base}/tresorerie/login"
+    wa_invite_msg = (
+        "Salam, voici le lien dédié pour vous connecter à votre espace Trésorerie ANEM Rabat : "
+        f"{treasury_login_url}"
+    )
+
     return render_page(
         request,
         "admin/tresorerie_comptes.html",
@@ -3063,6 +3074,8 @@ def admin_finance_accounts_page(request: Request):
             "assignable_roles": FINANCE_ASSIGNABLE_ROLES,
             "min_password_len": MIN_FINANCE_PASSWORD_LEN,
             "transparency_enabled": transparency_enabled,
+            "treasury_login_url": treasury_login_url,
+            "treasury_wa_url": f"https://wa.me/?text={urlencode({'t': wa_invite_msg})[2:]}",
         },
         active_nav="tresorerie_comptes",
         page_title="Comptes Trésorerie — Admin ANEM Rabat",

@@ -7,11 +7,35 @@
 {% block admin_content %}
 <div class="admin-head">
   <div>
-    <h1>Comptes Trésorerie &amp; Transparence</h1>
-    <p>Créez des accès dédiés pour la trésorière et les vérificateurs en lecture seule, sans donner accès au reste de l'administration.</p>
+    <h1>Comptes Trésorerie &amp; Accès</h1>
+    <p>Créez ici le compte de la trésorière et envoyez-lui son lien de connexion dédié. Depuis l'Admin, la trésorerie reste en lecture seule.</p>
   </div>
-  <a href="/tresorerie" class="btn btn-primary btn-sm" data-no-spa>Ouvrir la Trésorerie &rarr;</a>
+  <a href="/tresorerie" class="btn btn-outline btn-sm" data-no-spa>Consulter la Trésorerie (lecture) &rarr;</a>
 </div>
+
+<!-- Lien dédié à donner à la trésorière -->
+<section class="fin-card" style="background:#EFF8F3;border-color:#B7E4CE;">
+  <div class="fin-card-head" style="margin-bottom:.5rem;">
+    <h2>Lien dédié de connexion Trésorière</h2>
+    <span class="fin-badge fin-badge--in">À partager à la trésorière</span>
+  </div>
+  <p style="margin:0 0 .75rem;font-size:.9rem;color:var(--ink-muted);">
+    La trésorière se connecte directement sur ce lien privé avec son identifiant et son mot de passe (elle n'a pas accès au reste de l'Admin).
+  </p>
+  <div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;">
+    <input
+      type="text"
+      id="treasury-share-url"
+      value="{{ treasury_login_url }}"
+      readonly
+      aria-label="Lien de connexion trésorière"
+      style="flex:1 1 280px;padding:.55rem .75rem;border:1px solid #B7E4CE;border-radius:10px;background:#fff;font-family:ui-monospace,monospace;font-size:.86rem;"
+      onclick="this.select()"
+    >
+    <button type="button" class="btn btn-primary btn-sm" id="copy-treasury-link-btn">Copier le lien</button>
+    <a href="{{ treasury_wa_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Envoyer par WhatsApp</a>
+  </div>
+</section>
 
 <div class="fin-grid-2">
   <!-- Création d'un compte -->
@@ -181,6 +205,25 @@
 </dialog>
 
 <script>
+(() => {
+  const copyBtn = document.getElementById('copy-treasury-link-btn');
+  const urlInp = document.getElementById('treasury-share-url');
+  if (copyBtn && urlInp) {
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(urlInp.value);
+        copyBtn.textContent = 'Lien copié ✓';
+        setTimeout(() => { copyBtn.textContent = 'Copier le lien'; }, 2200);
+      } catch {
+        urlInp.select();
+        document.execCommand('copy');
+        copyBtn.textContent = 'Lien copié ✓';
+        setTimeout(() => { copyBtn.textContent = 'Copier le lien'; }, 2200);
+      }
+    });
+  }
+})();
+
 function openResetPwdModal(userId, username) {
   const dlg = document.getElementById('reset-fin-pwd-dialog');
   const form = document.getElementById('reset-fin-pwd-form');

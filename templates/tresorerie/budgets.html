@@ -3,12 +3,12 @@
 {% block finance_content %}
 <div class="fin-head">
   <div>
-    <h1>Exercices &amp; Budgets prévisionnels</h1>
-    <p>Ouvrez chaque exercice annuel avec report de solde, définissez le budget prévisionnel par catégorie et clôturez proprement en fin de mandat.</p>
+    <h1>Années &amp; Budget prévu</h1>
+    <p>Créez l'année de mandat, fixez les montants prévus par catégorie et clôturez à la fin du mandat.</p>
   </div>
   {% if can_write %}
   <div class="fin-head-controls">
-    <button type="button" class="btn btn-primary btn-sm" data-fin-open="modal-create-year">+ Nouvel exercice</button>
+    <button type="button" class="btn btn-primary btn-sm" data-fin-open="modal-create-year">+ Nouvelle année</button>
   </div>
   {% endif %}
 </div>
@@ -234,7 +234,7 @@
 <!-- Modale Clôture Exercice -->
 <dialog id="modal-close-year" class="fin-dialog" closedby="any" data-prefill-hook="prefillCloseYear" aria-labelledby="dlg-close-title">
   <div class="fin-dialog-head">
-    <h1 id="dlg-close-title">Clôturer un exercice</h1>
+    <h1 id="dlg-close-title">Clôturer l'année</h1>
     <button type="button" class="fin-dialog-close" data-fin-close aria-label="Fermer">&times;</button>
   </div>
   <form method="POST" action="/tresorerie/budgets/close_year" data-no-draft>
@@ -242,7 +242,7 @@
     <input type="hidden" name="year_id" id="close-year-id" value="">
     <div class="fin-dialog-body">
       <div class="fin-banner fin-banner--warn" style="margin:0;">
-        <span>La clôture vérifie automatiquement toute la chaîne SHA-256 et les justificatifs, puis verrouille définitivement l'exercice <strong id="close-year-label"></strong> en lecture seule.</span>
+        <span>L'application vérifie que les comptes sont en ordre, puis verrouille définitivement l'année <strong id="close-year-label"></strong> (plus aucune modification possible).</span>
       </div>
     </div>
     <div class="fin-dialog-foot">

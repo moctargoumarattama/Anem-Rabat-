@@ -3,13 +3,13 @@
 {% block finance_content %}
 <div class="fin-head fin-no-print">
   <div>
-    <h1>Bilan financier annuel</h1>
-    <p>Synthèse officielle prête pour l'Assemblée Générale, exportable en Excel (.xlsx), CSV ou PDF imprimable.</p>
+    <h1>Bilan de l'année</h1>
+    <p>Résumé officiel prêt pour l'Assemblée Générale, imprimable en PDF ou téléchargeable en Excel.</p>
   </div>
   <div class="fin-head-controls">
     {% if years %}
     <form method="GET" action="/tresorerie/bilan" class="fin-year-form">
-      <label for="b-year">Exercice</label>
+      <label for="b-year">Année</label>
       <select id="b-year" name="year_id" data-auto-submit>
         {% for y in years %}
         <option value="{{ y.id }}" {% if active_year and y.id == active_year.id %}selected{% endif %}>
@@ -233,7 +233,7 @@
 <!-- Contre-passations -->
 <section class="fin-card">
   <div class="fin-card-head">
-    <h2>Liste des contre-passations ({{ report.reversals|length }})</h2>
+    <h2>Opérations annulées ({{ report.reversals|length }})</h2>
   </div>
   {% if report.reversals %}
   <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Liste des contre-passations">

@@ -91,7 +91,8 @@ def _resolve_finance_actor(request: Request, conn) -> dict[str, Any] | None:
     """Résout l'utilisateur finance courant en vérifiant systématiquement son état actif en base."""
     admin_user = request.session.get("admin_user")
     if admin_user:
-        return make_actor(0, str(admin_user), "Administrateur ANEM Rabat", "admin")
+        # L'administrateur consulte la trésorerie en lecture seule ; la saisie est réservée au compte trésorière dédié
+        return make_actor(0, str(admin_user), "Administrateur (Lecture seule)", "lecture")
 
     fin_uid = request.session.get("finance_user_id")
     if not fin_uid:
@@ -121,10 +122,10 @@ def _require_writer(request: Request, conn) -> dict[str, Any]:
     actor = _resolve_finance_actor(request, conn)
     if actor is None:
         raise HTTPException(status_code=403, detail="Connexion requise pour cette action.")
-    if actor["role"] not in ("admin", "tresoriere"):
+    if actor["role"] != "tresoriere":
         raise HTTPException(
             status_code=403,
-            detail="Votre compte est en lecture seule : aucune écriture n'est autorisée.",
+            detail="Accès en lecture seule : seule la trésorière connectée sur son espace dédié peut enregistrer des opérations.",
         )
     return actor
 
@@ -141,7 +142,7 @@ def _render_finance(
     ctx = dict(context)
     ctx["finance_actor"] = actor
     ctx["finance_role_label"] = ROLE_LABELS.get(actor["role"], actor["role"])
-    ctx["can_write"] = actor["role"] in ("admin", "tresoriere")
+    ctx["can_write"] = actor["role"] == "tresoriere"
     ctx["is_site_admin"] = bool(request.session.get("admin_user"))
     return render_page(
         request,
@@ -507,13 +508,13 @@ async def finance_journal_create(
     if entry_type == "expense" and not receipt_filename:
         flash(
             request,
-            f"Écriture {entry['entry_uid']} enregistrée ({format_dh(amount_cents)}) — attention : aucun justificatif joint.",
+            f"Dépense {entry['entry_uid']} enregistrée ({format_dh(amount_cents)}). Pensez à joindre une photo ou un PDF du reçu la prochaine fois.",
             "warning",
         )
     else:
         flash(
             request,
-            f"Écriture {entry['entry_uid']} enregistrée ({format_dh(amount_cents)}) et scellée par SHA-256.",
+            f"Opération {entry['entry_uid']} enregistrée ({format_dh(amount_cents)}).",
             "success",
         )
     return RedirectResponse(f"/tresorerie/journal{_year_qs(year_row['id'])}", status_code=303)
@@ -545,7 +546,7 @@ def finance_journal_reverse(
 
     flash(
         request,
-        f"Contre-passation {rev['entry_uid']} créée ({format_dh(rev['amount_cents'])}). L'écriture d'origine reste archivée.",
+        f"Opération annulée ({rev['entry_uid']} — {format_dh(rev['amount_cents'])}). L'opération d'origine reste visible dans l'historique.",
         "success",
     )
     return RedirectResponse(f"/tresorerie/journal{_year_qs(target_year)}", status_code=303)
@@ -1166,15 +1167,14 @@ def finance_integrity_verify(request: Request, csrf_token: str = Form(...)):
     if res["ok"]:
         flash(
             request,
-            f"Contrôle d'intégrité réussi : {res['ledger']['count']} écriture(s), "
-            f"{res['dues']['count']} événement(s) cotisations, {res['audit']['count']} entrée(s) d'audit "
-            f"et {res['receipts']['count']} justificatif(s) intacts.",
+            f"Tout est en ordre : {res['ledger']['count']} opération(s), "
+            f"{res['dues']['count']} cotisation(s) et {res['receipts']['count']} justificatif(s) vérifiés.",
             "success",
         )
     else:
         flash(
             request,
-            "ALERTE : une anomalie a été détectée dans la chaîne cryptographique ou un justificatif. Voir le détail ci-dessous.",
+            "Attention : une anomalie a été détectée dans les comptes ou un justificatif. Voir le détail ci-dessous.",
             "error",
         )
     return RedirectResponse("/tresorerie/integrite", status_code=303)

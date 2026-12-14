@@ -72,11 +72,11 @@
   <footer style="padding-top:.9rem;border-top:1px solid #DCE7E1;display:flex;flex-wrap:wrap;justify-content:space-between;gap:.6rem;font-size:.78rem;color:var(--ink-muted);">
     <div>
       Encaissé par : <strong>{{ receipt.created_by_name }}</strong><br>
-      Référence grand livre : <span class="fin-mono">{{ receipt.entry_uid }}</span>
+      Référence opération : <span class="fin-mono">{{ receipt.entry_uid }}</span>
     </div>
     <div style="text-align:right;">
-      Horodatage UTC : <span class="fin-mono">{{ receipt.created_at }}</span><br>
-      Empreinte SHA-256 : <span class="fin-mono">{{ receipt.event_hash[:24] }}…</span>
+      Enregistré le : {{ receipt.created_at[:16].replace('T', ' ') }}<br>
+      Code de vérification : <span class="fin-mono">{{ receipt.event_hash[:16] }}</span>
     </div>
   </footer>
 </article>

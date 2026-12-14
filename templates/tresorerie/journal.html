@@ -3,13 +3,13 @@
 {% block finance_content %}
 <div class="fin-head">
   <div>
-    <h1>Grand livre des écritures</h1>
-    <p>Registre strictement en écriture seule : chaque opération est scellée par empreinte SHA-256. Une erreur se corrige par contre-passation tracée.</p>
+    <h1>Cahier de caisse (Opérations)</h1>
+    <p>Toutes les entrées et sorties d'argent. Pour éviter les erreurs, rien ne s'efface : en cas d'erreur, cliquez sur « Annuler ».</p>
   </div>
   <div class="fin-head-controls">
     {% if years %}
     <form method="GET" action="/tresorerie/journal" class="fin-year-form">
-      <label for="j-year">Exercice</label>
+      <label for="j-year">Année</label>
       <select id="j-year" name="year_id" data-auto-submit>
         {% for y in years %}
         <option value="{{ y.id }}" {% if active_year and y.id == active_year.id %}selected{% endif %}>
@@ -124,8 +124,8 @@
 <!-- Tableau Grand Livre -->
 <section class="fin-card">
   <div class="fin-card-head">
-    <h2>Écritures ({{ pagination.total if pagination else 0 }})</h2>
-    <span class="muted" style="font-size:.82rem;">Aucune modification ni suppression possible — écriture seule</span>
+    <h2>Opérations ({{ pagination.total if pagination else 0 }})</h2>
+    <span class="muted" style="font-size:.82rem;">Historique protégé : rien ne peut être modifié ou effacé</span>
   </div>
 
   {% if entries %}
@@ -156,28 +156,28 @@
           <td data-label="Date">{{ e.entry_date }}</td>
           <td data-label="Type & Catégorie">
             {% if e.entry_type == 'income' %}
-            <span class="fin-badge fin-badge--in">Recette</span>
+            <span class="fin-badge fin-badge--in">Entrée</span>
             {% elif e.entry_type == 'expense' %}
-            <span class="fin-badge fin-badge--out">Dépense</span>
+            <span class="fin-badge fin-badge--out">Sortie</span>
             {% else %}
-            <span class="fin-badge fin-badge--reversal">Contre-passation</span>
+            <span class="fin-badge fin-badge--reversal">Annulation</span>
             {% endif %}
             <div style="margin-top:.25rem;font-size:.82rem;color:var(--ink-muted);">{{ e.category_name }}</div>
           </td>
           <td data-label="Libellé">
             <div class="fin-row-title"><strong>{{ e.label }}</strong></div>
-            {% if e.counterparty %}<div style="font-size:.8rem;color:var(--ink-muted);">Tiers : {{ e.counterparty }}</div>{% endif %}
-            {% if e.reference_code %}<div style="font-size:.78rem;color:var(--ink-muted);">Réf. pièce : {{ e.reference_code }}</div>{% endif %}
+            {% if e.counterparty %}<div style="font-size:.8rem;color:var(--ink-muted);">Personne / Organisme : {{ e.counterparty }}</div>{% endif %}
+            {% if e.reference_code %}<div style="font-size:.78rem;color:var(--ink-muted);">N° reçu : {{ e.reference_code }}</div>{% endif %}
             {% if e.notes %}<div style="font-size:.78rem;color:var(--ink-muted);">{{ e.notes }}</div>{% endif %}
             {% if e.is_reversed %}
             <div style="margin-top:.3rem;">
-              <span class="fin-badge fin-badge--muted">Contre-passée par {{ e.reversed_by_uid }}</span>
-              {% if e.reversed_by_reason %}<div style="font-size:.78rem;color:#64748B;margin-top:.15rem;">Motif : {{ e.reversed_by_reason }}</div>{% endif %}
+              <span class="fin-badge fin-badge--muted">Annulée (voir {{ e.reversed_by_uid }})</span>
+              {% if e.reversed_by_reason %}<div style="font-size:.78rem;color:#64748B;margin-top:.15rem;">Raison : {{ e.reversed_by_reason }}</div>{% endif %}
             </div>
             {% elif e.entry_type == 'reversal' %}
             <div style="margin-top:.3rem;">
-              <span class="fin-badge fin-badge--reversal">Contre-passation de {{ e.reversal_of_uid }}</span>
-              {% if e.reversal_reason %}<div style="font-size:.78rem;color:#9A4A05;margin-top:.15rem;">Motif : {{ e.reversal_reason }}</div>{% endif %}
+              <span class="fin-badge fin-badge--reversal">Annulation de {{ e.reversal_of_uid }}</span>
+              {% if e.reversal_reason %}<div style="font-size:.78rem;color:#9A4A05;margin-top:.15rem;">Raison : {{ e.reversal_reason }}</div>{% endif %}
             </div>
             {% endif %}
           </td>
@@ -214,7 +214,7 @@
               data-entry-label="{{ e.label }}"
               data-entry-amount="{{ format_dh(e.amount_cents) }}"
             >
-              Contre-passer
+              Annuler
             </button>
             {% else %}
             <span class="muted" style="font-size:.8rem;">—</span>
@@ -393,7 +393,7 @@
 <!-- Modale Contre-passation (motif obligatoire) -->
 <dialog id="modal-reverse-entry" class="fin-dialog" closedby="any" data-prefill-hook="prefillReverseLedger" aria-labelledby="dlg-rev-title">
   <div class="fin-dialog-head">
-    <h1 id="dlg-rev-title">Contre-passer une écriture</h1>
+    <h1 id="dlg-rev-title">Annuler une opération</h1>
     <button type="button" class="fin-dialog-close" data-fin-close aria-label="Fermer">&times;</button>
   </div>
   <form method="POST" id="form-reverse-entry" data-no-draft>
@@ -401,19 +401,19 @@
     <input type="hidden" name="year_id" value="{{ active_year.id }}">
     <div class="fin-dialog-body">
       <div class="fin-banner fin-banner--warn" style="margin:0;">
-        <span>L'écriture d'origine ne sera pas supprimée : une écriture inverse sera ajoutée au grand livre pour annuler son effet sur le solde.</span>
+        <span>L'opération d'origine reste visible pour garder la trace. Une ligne d'annulation est ajoutée pour remettre la caisse à jour.</span>
       </div>
       <p style="margin:0;font-size:.9rem;">
-        Écriture : <strong id="rev-uid"></strong> — <span id="rev-label"></span> (<strong id="rev-amount"></strong>)
+        Opération : <strong id="rev-uid"></strong> — <span id="rev-label"></span> (<strong id="rev-amount"></strong>)
       </p>
       <div class="field">
-        <label for="rev-reason">Motif obligatoire de la contre-passation *</label>
-        <textarea id="rev-reason" name="reason" rows="3" required minlength="3" maxlength="400" placeholder="ex. Erreur de saisie du montant (doublon), remplacée par la bonne écriture." autofocus></textarea>
+        <label for="rev-reason">Pourquoi annuler cette opération ? *</label>
+        <textarea id="rev-reason" name="reason" rows="3" required minlength="3" maxlength="400" placeholder="ex. Erreur de montant ou saisie en double." autofocus></textarea>
       </div>
     </div>
     <div class="fin-dialog-foot">
-      <button type="button" class="btn btn-outline btn-sm" data-fin-close>Annuler</button>
-      <button type="submit" class="btn btn-accent btn-sm">Confirmer la contre-passation</button>
+      <button type="button" class="btn btn-outline btn-sm" data-fin-close>Retour</button>
+      <button type="submit" class="btn btn-accent btn-sm">Confirmer l'annulation</button>
     </div>
   </form>
 </dialog>

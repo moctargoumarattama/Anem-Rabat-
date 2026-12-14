@@ -3,13 +3,13 @@
 {% block finance_content %}
 <div class="fin-head">
   <div>
-    <h1>Tableau de bord Trésorerie</h1>
-    <p>Suivi budgétaire, cotisations et traçabilité cryptographique des comptes ANEM Rabat.</p>
+    <h1>Trésorerie ANEM Rabat</h1>
+    <p>L'essentiel de la caisse, des cotisations et du budget de l'association.</p>
   </div>
   {% if years %}
   <div class="fin-head-controls">
     <form method="GET" action="/tresorerie" class="fin-year-form">
-      <label for="dash-year">Exercice</label>
+      <label for="dash-year">Année</label>
       <select id="dash-year" name="year_id" data-auto-submit>
         {% for y in years %}
         <option value="{{ y.id }}" {% if active_year and y.id == active_year.id %}selected{% endif %}>
@@ -24,28 +24,35 @@
 
 {% if not active_year %}
 <div class="fin-card">
-  <h2>Aucun exercice financier ouvert</h2>
+  <h2>Aucune année ouverte</h2>
   <p class="muted" style="margin:.45rem 0 1rem;">
-    Créez le premier exercice annuel (ex. 2026-2027) avec le solde initial de caisse et les tarifs de cotisation pour démarrer.
+    Créez la première année (ex. 2026-2027) avec l'argent de départ et le tarif des cotisations pour commencer.
   </p>
   {% if can_write %}
-  <a href="/tresorerie/budgets" class="btn btn-primary">+ Créer le premier exercice</a>
+  <a href="/tresorerie/budgets" class="btn btn-primary">+ Créer la première année</a>
   {% else %}
-  <p class="muted">Connecté en lecture seule — demandez à la trésorière ou à l'administrateur d'ouvrir le premier exercice.</p>
+  <p class="muted">Mode lecture seule — la trésorière doit d'abord ouvrir la première année depuis son espace dédié.</p>
   {% endif %}
 </div>
 {% else %}
 
+{% if is_site_admin and not can_write %}
+<div class="fin-banner fin-banner--muted">
+  <span><strong>Mode lecture seule (Admin)</strong> — Vous pouvez tout consulter et vérifier. Seule la trésorière connectée sur son lien dédié peut ajouter ou annuler des opérations.</span>
+  <a href="/admin/tresorerie-comptes" class="btn btn-outline btn-sm">Gérer l'accès trésorière</a>
+</div>
+{% endif %}
+
 {% if active_year.status == 'closed' %}
 <div class="fin-banner fin-banner--muted">
-  <span><strong>Exercice {{ active_year.label }} clôturé</strong> le {{ active_year.closed_at[:10] }} par {{ active_year.closed_by_name }}. Aucune nouvelle écriture n'est possible sur cet exercice.</span>
-  <a href="/tresorerie/bilan?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Consulter le bilan</a>
+  <span><strong>Année {{ active_year.label }} clôturée</strong> le {{ active_year.closed_at[:10] }} par {{ active_year.closed_by_name }}. Plus aucune opération possible.</span>
+  <a href="/tresorerie/bilan?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Voir le bilan</a>
 </div>
 {% endif %}
 
 {% if report.totals.expenses_without_receipt_count > 0 %}
 <div class="fin-banner fin-banner--warn">
-  <span><strong>Attention :</strong> {{ report.totals.expenses_without_receipt_count }} dépense(s) active(s) sur cet exercice n'ont pas de justificatif joint.</span>
+  <span><strong>À compléter :</strong> {{ report.totals.expenses_without_receipt_count }} dépense(s) n'ont pas encore de photo ou PDF de reçu.</span>
   <a href="/tresorerie/journal?year_id={{ active_year.id }}&entry_type=expense&has_receipt=no" class="btn btn-outline btn-sm">Voir ces dépenses</a>
 </div>
 {% endif %}
@@ -64,53 +71,52 @@
 </div>
 {% endif %}
 
-<section class="fin-kpi-grid fin-kpi-grid--6" aria-label="Indicateurs financiers clés">
+<section class="fin-kpi-grid fin-kpi-grid--6" aria-label="Résumé des comptes">
   <article class="fin-kpi">
-    <span class="fin-kpi-label">Solde initial reporté</span>
+    <span class="fin-kpi-label">Caisse au départ</span>
     <span class="fin-kpi-value">{{ format_dh(report.totals.opening_balance_cents) }}</span>
-    <span class="fin-kpi-sub">Ouverture {{ active_year.start_date }}</span>
+    <span class="fin-kpi-sub">Au {{ active_year.start_date }}</span>
   </article>
 
   <article class="fin-kpi">
-    <span class="fin-kpi-label">Total recettes</span>
+    <span class="fin-kpi-label">Entrées (Recettes)</span>
     <span class="fin-kpi-value fin-kpi-value--in">{{ format_dh(report.totals.total_income_cents) }}</span>
     <span class="fin-kpi-sub">Prévu : {{ format_dh(report.planned_income_total) }}</span>
   </article>
 
   <article class="fin-kpi">
-    <span class="fin-kpi-label">Total dépenses</span>
+    <span class="fin-kpi-label">Sorties (Dépenses)</span>
     <span class="fin-kpi-value fin-kpi-value--out">{{ format_dh(report.totals.total_expense_cents) }}</span>
     <span class="fin-kpi-sub">Prévu : {{ format_dh(report.planned_expense_total) }}</span>
   </article>
 
   <article class="fin-kpi fin-kpi--primary">
-    <span class="fin-kpi-label">Solde net actuel</span>
+    <span class="fin-kpi-label">Argent en caisse</span>
     <span class="fin-kpi-value">{{ format_dh(report.totals.closing_balance_cents) }}</span>
-    <span class="fin-kpi-sub">{{ report.totals.entries_count }} écriture(s) au grand livre</span>
+    <span class="fin-kpi-sub">{{ report.totals.entries_count }} opération(s)</span>
   </article>
 
   <article class="fin-kpi">
-    <span class="fin-kpi-label">Cotisations encaissées</span>
+    <span class="fin-kpi-label">Cotisations reçues</span>
     <span class="fin-kpi-value fin-kpi-value--in">{{ format_dh(report.dues_summary.total_collected_cents) }}</span>
     <span class="fin-kpi-sub">
       {{ report.dues_summary.paid_count }} payés · {{ report.dues_summary.partial_count }} partiels ·
       {{ report.dues_summary.exempt_count }} exonérés · {{ report.dues_summary.unpaid_count }} non payés
-      (<strong>{{ report.dues_summary.recovery_rate_pct }} %</strong>)
     </span>
   </article>
 
   <article class="fin-kpi">
-    <span class="fin-kpi-label">Intégrité SHA-256</span>
+    <span class="fin-kpi-label">Contrôle des comptes</span>
     {% if last_integrity %}
       {% if last_integrity.ok %}
-      <span class="fin-kpi-value fin-kpi-value--ok">Vérifiée OK</span>
+      <span class="fin-kpi-value fin-kpi-value--ok">Tout est en ordre</span>
       {% else %}
-      <span class="fin-kpi-value fin-kpi-value--err">Anomalie</span>
+      <span class="fin-kpi-value fin-kpi-value--err">À vérifier</span>
       {% endif %}
-      <span class="fin-kpi-sub">{{ last_integrity.checked_at[:16].replace('T', ' ') }} UTC</span>
+      <span class="fin-kpi-sub">Vérifié le {{ last_integrity.checked_at[:10] }}</span>
     {% else %}
-      <span class="fin-kpi-value fin-kpi-value--warn">Non lancée</span>
-      <span class="fin-kpi-sub"><a href="/tresorerie/integrite">Lancer le contrôle &rarr;</a></span>
+      <span class="fin-kpi-value fin-kpi-value--warn">À lancer</span>
+      <span class="fin-kpi-sub"><a href="/tresorerie/integrite">Vérifier maintenant &rarr;</a></span>
     {% endif %}
   </article>
 </section>
@@ -171,45 +177,45 @@
 
 <section class="fin-card">
   <div class="fin-card-head">
-    <h2>Dernières écritures du grand livre</h2>
-    <a href="/tresorerie/journal?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Tout le grand livre &rarr;</a>
+    <h2>Dernières opérations</h2>
+    <a href="/tresorerie/journal?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Voir tout &rarr;</a>
   </div>
   {% if recent_entries %}
-  <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Dernières écritures">
+  <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Dernières opérations">
     <table class="fin-table fin-table--stack">
       <thead>
         <tr>
-          <th>Réf.</th>
+          <th>N°</th>
           <th>Date</th>
           <th>Catégorie</th>
-          <th>Libellé</th>
+          <th>Description</th>
           <th>Montant</th>
-          <th>Auteur</th>
+          <th>Par</th>
         </tr>
       </thead>
       <tbody>
         {% for e in recent_entries %}
         <tr class="{% if e.is_reversed %}is-reversed{% elif e.entry_type == 'reversal' %}is-reversal{% endif %}">
-          <td data-label="Réf."><span class="fin-mono">{{ e.entry_uid }}</span></td>
+          <td data-label="N°"><span class="fin-mono">{{ e.entry_uid }}</span></td>
           <td data-label="Date">{{ e.entry_date }}</td>
           <td data-label="Catégorie">{{ e.category_name }}</td>
-          <td data-label="Libellé">
+          <td data-label="Description">
             <span class="fin-row-title">{{ e.label }}</span>
-            {% if e.is_reversed %}<span class="fin-badge fin-badge--muted">Contre-passée</span>{% endif %}
-            {% if e.entry_type == 'reversal' %}<span class="fin-badge fin-badge--reversal">Contre-passation</span>{% endif %}
+            {% if e.is_reversed %}<span class="fin-badge fin-badge--muted">Annulée</span>{% endif %}
+            {% if e.entry_type == 'reversal' %}<span class="fin-badge fin-badge--reversal">Annulation</span>{% endif %}
           </td>
           <td data-label="Montant" class="fin-num">
             {% if e.direction == 'in' %}<span class="fin-kpi-value--in">+{{ format_dh(e.amount_cents) }}</span>
             {% else %}<span class="fin-kpi-value--out">-{{ format_dh(e.amount_cents) }}</span>{% endif %}
           </td>
-          <td data-label="Auteur">{{ e.created_by_name }}</td>
+          <td data-label="Par">{{ e.created_by_name }}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
   {% else %}
-  <p class="muted">Aucune écriture enregistrée sur l'exercice {{ active_year.label }} pour le moment.</p>
+  <p class="muted">Aucune opération enregistrée pour l'année {{ active_year.label }}.</p>
   {% endif %}
 </section>
 {% endif %}

@@ -164,7 +164,23 @@ def run_all_tests() -> None:
 
         acc_page = admin_client.get("/admin/tresorerie-comptes")
         assert acc_page.status_code == 200
+        assert "/tresorerie/login" in acc_page.text, "Lien dédié /tresorerie/login absent de /admin/tresorerie-comptes"
         csrf_acc = _extract_csrf(acc_page.text)
+
+        # Admin consulte /tresorerie en lecture seule (200 en GET, 403 en POST d'écriture)
+        r_admin_fin = admin_client.get("/tresorerie")
+        assert r_admin_fin.status_code == 200
+        assert "Mode lecture seule (Admin)" in r_admin_fin.text or "Lecture seule" in r_admin_fin.text
+        assert admin_client.post(
+            "/tresorerie/budgets/create_year",
+            data={
+                "csrf_token": _extract_csrf(r_admin_fin.text),
+                "label": "2026-2027",
+                "start_date": "2026-09-01",
+                "end_date": "2027-08-31",
+                "opening_balance_dh": "100",
+            },
+        ).status_code == 403, "Admin devrait être en lecture seule sur /tresorerie"
 
         # Mot de passe trop court (< 12 car.) refusé
         r_short = admin_client.post(
