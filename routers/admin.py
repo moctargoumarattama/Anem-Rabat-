@@ -47,6 +47,7 @@ from models import (
     TRAVEL_AD_TYPES,
     add_housing_media,
     attach_housing_media,
+    build_fts5_query,
     build_pagination,
     check_and_record_submission,
     clear_admin_login_failures,
@@ -56,6 +57,7 @@ from models import (
     create_housing_listing,
     create_travel_ad,
     format_date_fr,
+    fts5_is_enabled,
     get_admin_login_lock_minutes,
     get_admin_password_hash,
     get_event_by_id,
@@ -852,11 +854,23 @@ def admin_housing(
             )
 
         if clean_q:
-            like = f"%{clean_q}%"
-            conds.append(
-                "(title LIKE ? OR district LIKE ? OR housing_type LIKE ? OR contact_name LIKE ? OR whatsapp LIKE ? OR description LIKE ? OR CAST(id AS TEXT) = ?)"
-            )
-            params.extend([like, like, like, like, like, like, clean_q])
+            fts_q = build_fts5_query(clean_q) if fts5_is_enabled() else ""
+            if fts_q:
+                clean_id = clean_q.lstrip("#")
+                if re.search(r"\d{3,}", clean_q):
+                    conds.append(
+                        "(id IN (SELECT rowid FROM housing_fts WHERE housing_fts MATCH ?) OR CAST(id AS TEXT) = ? OR whatsapp LIKE ?)"
+                    )
+                    params.extend([fts_q, clean_id, f"%{re.sub(r'[^0-9]', '', clean_q)}%"])
+                else:
+                    conds.append("(id IN (SELECT rowid FROM housing_fts WHERE housing_fts MATCH ?) OR CAST(id AS TEXT) = ?)")
+                    params.extend([fts_q, clean_id])
+            else:
+                like = f"%{clean_q}%"
+                conds.append(
+                    "(title LIKE ? OR district LIKE ? OR housing_type LIKE ? OR contact_name LIKE ? OR whatsapp LIKE ? OR description LIKE ? OR CAST(id AS TEXT) = ?)"
+                )
+                params.extend([like, like, like, like, like, like, clean_q.lstrip("#")])
 
         where = f"WHERE {' AND '.join(conds)}" if conds else ""
         total = conn.execute(f"SELECT COUNT(*) FROM housing_listings {where}", params).fetchone()[0]
@@ -1845,11 +1859,23 @@ def admin_colis(
             conds.append("status = 'approved' AND travel_date >= date('now', 'localtime')")
 
         if clean_q:
-            like = f"%{clean_q}%"
-            conds.append(
-                "(title LIKE ? OR departure_city LIKE ? OR arrival_city LIKE ? OR contact_name LIKE ? OR whatsapp LIKE ? OR description LIKE ? OR CAST(id AS TEXT) = ?)"
-            )
-            params.extend([like, like, like, like, like, like, clean_q])
+            fts_q = build_fts5_query(clean_q) if fts5_is_enabled() else ""
+            if fts_q:
+                clean_id = clean_q.lstrip("#")
+                if re.search(r"\d{3,}", clean_q):
+                    conds.append(
+                        "(id IN (SELECT rowid FROM travel_ads_fts WHERE travel_ads_fts MATCH ?) OR CAST(id AS TEXT) = ? OR whatsapp LIKE ?)"
+                    )
+                    params.extend([fts_q, clean_id, f"%{re.sub(r'[^0-9]', '', clean_q)}%"])
+                else:
+                    conds.append("(id IN (SELECT rowid FROM travel_ads_fts WHERE travel_ads_fts MATCH ?) OR CAST(id AS TEXT) = ?)")
+                    params.extend([fts_q, clean_id])
+            else:
+                like = f"%{clean_q}%"
+                conds.append(
+                    "(title LIKE ? OR departure_city LIKE ? OR arrival_city LIKE ? OR contact_name LIKE ? OR whatsapp LIKE ? OR description LIKE ? OR CAST(id AS TEXT) = ?)"
+                )
+                params.extend([like, like, like, like, like, like, clean_q.lstrip("#")])
 
         where = f"WHERE {' AND '.join(conds)}" if conds else ""
         total = conn.execute(f"SELECT COUNT(*) FROM travel_ads {where}", params).fetchone()[0]
@@ -2117,11 +2143,23 @@ def admin_services(
             conds.append("status = 'approved' AND expires_at >= datetime('now')")
 
         if clean_q:
-            like = f"%{clean_q}%"
-            conds.append(
-                "(business_name LIKE ? OR category LIKE ? OR district LIKE ? OR whatsapp LIKE ? OR description LIKE ? OR CAST(id AS TEXT) = ?)"
-            )
-            params.extend([like, like, like, like, like, clean_q])
+            fts_q = build_fts5_query(clean_q) if fts5_is_enabled() else ""
+            if fts_q:
+                clean_id = clean_q.lstrip("#")
+                if re.search(r"\d{3,}", clean_q):
+                    conds.append(
+                        "(id IN (SELECT rowid FROM community_services_fts WHERE community_services_fts MATCH ?) OR CAST(id AS TEXT) = ? OR whatsapp LIKE ?)"
+                    )
+                    params.extend([fts_q, clean_id, f"%{re.sub(r'[^0-9]', '', clean_q)}%"])
+                else:
+                    conds.append("(id IN (SELECT rowid FROM community_services_fts WHERE community_services_fts MATCH ?) OR CAST(id AS TEXT) = ?)")
+                    params.extend([fts_q, clean_id])
+            else:
+                like = f"%{clean_q}%"
+                conds.append(
+                    "(business_name LIKE ? OR category LIKE ? OR district LIKE ? OR whatsapp LIKE ? OR description LIKE ? OR CAST(id AS TEXT) = ?)"
+                )
+                params.extend([like, like, like, like, like, clean_q.lstrip("#")])
 
         where = f"WHERE {' AND '.join(conds)}" if conds else ""
         total = conn.execute(f"SELECT COUNT(*) FROM community_services {where}", params).fetchone()[0]

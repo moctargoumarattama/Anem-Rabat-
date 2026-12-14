@@ -5,15 +5,31 @@ from __future__ import annotations
 import hashlib
 import hmac
 import math
+import re
 import secrets
 import sqlite3
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Any
 from urllib.parse import quote
 
 from config import build_whatsapp_url, format_whatsapp_display, normalize_whatsapp
+import database as _db
 from media import delete_upload_file, format_duration
+
+_FTS_WORD_RE = re.compile(r"[^\W_]+", re.UNICODE)
+
+
+def build_fts5_query(text: str, *, max_tokens: int = 6) -> str:
+    """Construit une requête FTS5 préfixe sûre (immunisée contre toute erreur de syntaxe FTS5)."""
+    tokens = _FTS_WORD_RE.findall(text or "")[:max_tokens]
+    if not tokens:
+        return ""
+    return " ".join(f'"{t}"*' for t in tokens)
+
+
+def fts5_is_enabled() -> bool:
+    return bool(getattr(_db, "FTS5_ENABLED", False))
 
 _SETTINGS_CACHE: dict[str, str] | None = None
 _SETTINGS_CACHE_TS: float = 0.0
@@ -254,6 +270,8 @@ def list_active_housing_paginated(
           AND COALESCE(approved_at, created_at) >= datetime('now', '-30 days')
     """
     params: list[Any] = []
+    use_fts = fts5_is_enabled()
+    fts_terms: list[str] = []
     for raw_tok in q.strip().split()[:6]:
         tok = raw_tok.strip().lower()
         if not tok:
@@ -263,9 +281,15 @@ def list_active_housing_paginated(
         elif tok in ("charges", "incluses"):
             where += " AND charges_incluses = 1"
         elif tok.isdigit() and int(tok) >= 100:
-            like = f"%{tok}%"
-            where += " AND (price_dh <= ? OR LOWER(title) LIKE ? OR LOWER(description) LIKE ?)"
-            params.extend([int(tok), like, like])
+            if use_fts:
+                where += " AND (price_dh <= ? OR id IN (SELECT rowid FROM housing_fts WHERE housing_fts MATCH ?))"
+                params.extend([int(tok), f'"{tok}"*'])
+            else:
+                like = f"%{tok}%"
+                where += " AND (price_dh <= ? OR LOWER(title) LIKE ? OR LOWER(description) LIKE ?)"
+                params.extend([int(tok), like, like])
+        elif use_fts:
+            fts_terms.append(tok)
         else:
             like = f"%{tok}%"
             where += (
@@ -273,6 +297,11 @@ def list_active_housing_paginated(
                 "OR LOWER(public_cible) LIKE ? OR LOWER(description) LIKE ? OR LOWER(contact_name) LIKE ?)"
             )
             params.extend([like, like, like, like, like, like])
+    if fts_terms:
+        fts_q = build_fts5_query(" ".join(fts_terms))
+        if fts_q:
+            where += " AND id IN (SELECT rowid FROM housing_fts WHERE housing_fts MATCH ?)"
+            params.append(fts_q)
     if district:
         where += " AND LOWER(district) = LOWER(?)"
         params.append(district.strip())
@@ -328,7 +357,7 @@ def create_housing_listing(
     status: str = "pending",
     manage_token_hash: str = "",
 ) -> int:
-    approved_at = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S") if status == "approved" else None
+    approved_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S") if status == "approved" else None
     clean_cible = public_cible.strip() if public_cible.strip() in ("Mixte", "Filles", "Garçons") else "Mixte"
     cur = conn.execute(
         """
@@ -459,7 +488,7 @@ def build_ics_payload(ev: dict[str, Any]) -> str:
     date_compact = ev["event_date"].replace("-", "")
     start_hhmm = (ev.get("start_time") or "10:00").replace(":", "") + "00"
     end_hhmm = (ev.get("end_time") or "13:00").replace(":", "") + "00"
-    now_utc = datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
+    now_utc = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
     def esc(val: str) -> str:
         return (
@@ -477,7 +506,7 @@ def build_ics_payload(ev: dict[str, Any]) -> str:
         "CALSCALE:GREGORIAN",
         "METHOD:PUBLISH",
         "BEGIN:VEVENT",
-        f"UID:anemrabat-event-{ev['id']}@anem-rabat.org",
+        f"UID:anemrabat-event-{ev['id']}@anemrabat.site",
         f"DTSTAMP:{now_utc}",
         f"DTSTART;TZID=Africa/Casablanca:{date_compact}T{start_hhmm}",
         f"DTEND;TZID=Africa/Casablanca:{date_compact}T{end_hhmm}",
@@ -1429,24 +1458,43 @@ def list_active_travel_ads_paginated(
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     where = "WHERE status = 'approved' AND travel_date >= date('now', 'localtime')"
     params: list[Any] = []
+    use_fts = fts5_is_enabled()
+    fts_terms: list[str] = []
     for raw_tok in q.strip().split()[:6]:
         tok = raw_tok.strip().lower()
         if not tok:
             continue
-        like = f"%{tok}%"
         type_match = ""
         if tok.startswith("kilo") or tok == "kg":
-            type_match = " OR ad_type = 'kilos_vente'"
+            type_match = "ad_type = 'kilos_vente'"
         elif tok.startswith("colis"):
-            type_match = " OR ad_type = 'colis_accepte'"
+            type_match = "ad_type = 'colis_accepte'"
         elif tok.startswith("valis"):
-            type_match = " OR ad_type = 'valise_vente'"
-        where += (
-            f" AND (LOWER(title) LIKE ? OR LOWER(departure_city) LIKE ? OR LOWER(arrival_city) LIKE ? "
-            f"OR LOWER(capacity_or_weight) LIKE ? OR LOWER(price_text) LIKE ? "
-            f"OR LOWER(description) LIKE ? OR LOWER(contact_name) LIKE ? OR travel_date LIKE ?{type_match})"
-        )
-        params.extend([like, like, like, like, like, like, like, like])
+            type_match = "ad_type = 'valise_vente'"
+
+        if use_fts:
+            tok_fts = build_fts5_query(tok, max_tokens=2)
+            if type_match and tok_fts:
+                where += f" AND ({type_match} OR id IN (SELECT rowid FROM travel_ads_fts WHERE travel_ads_fts MATCH ?))"
+                params.append(tok_fts)
+            elif type_match:
+                where += f" AND {type_match}"
+            elif tok_fts:
+                fts_terms.append(tok)
+        else:
+            like = f"%{tok}%"
+            tm_sql = f" OR {type_match}" if type_match else ""
+            where += (
+                f" AND (LOWER(title) LIKE ? OR LOWER(departure_city) LIKE ? OR LOWER(arrival_city) LIKE ? "
+                f"OR LOWER(capacity_or_weight) LIKE ? OR LOWER(price_text) LIKE ? "
+                f"OR LOWER(description) LIKE ? OR LOWER(contact_name) LIKE ? OR travel_date LIKE ?{tm_sql})"
+            )
+            params.extend([like, like, like, like, like, like, like, like])
+    if fts_terms:
+        fts_q = build_fts5_query(" ".join(fts_terms))
+        if fts_q:
+            where += " AND id IN (SELECT rowid FROM travel_ads_fts WHERE travel_ads_fts MATCH ?)"
+            params.append(fts_q)
     if ad_type and ad_type in TRAVEL_AD_TYPES:
         where += " AND ad_type = ?"
         params.append(ad_type)
@@ -1536,16 +1584,23 @@ def list_active_services_paginated(
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     where = "WHERE status = 'approved' AND expires_at >= datetime('now')"
     params: list[Any] = []
-    for raw_tok in q.strip().split()[:6]:
-        tok = raw_tok.strip().lower()
-        if not tok:
-            continue
-        like = f"%{tok}%"
-        where += (
-            " AND (LOWER(business_name) LIKE ? OR LOWER(category) LIKE ? OR LOWER(district) LIKE ? "
-            "OR LOWER(price_hint) LIKE ? OR LOWER(description) LIKE ?)"
-        )
-        params.extend([like, like, like, like, like])
+    if q.strip():
+        if fts5_is_enabled():
+            fts_q = build_fts5_query(q)
+            if fts_q:
+                where += " AND id IN (SELECT rowid FROM community_services_fts WHERE community_services_fts MATCH ?)"
+                params.append(fts_q)
+        else:
+            for raw_tok in q.strip().split()[:6]:
+                tok = raw_tok.strip().lower()
+                if not tok:
+                    continue
+                like = f"%{tok}%"
+                where += (
+                    " AND (LOWER(business_name) LIKE ? OR LOWER(category) LIKE ? OR LOWER(district) LIKE ? "
+                    "OR LOWER(price_hint) LIKE ? OR LOWER(description) LIKE ?)"
+                )
+                params.extend([like, like, like, like, like])
     if category and category in SERVICE_CATEGORIES:
         where += " AND category = ?"
         params.append(category)

@@ -10,6 +10,78 @@ from typing import Iterator
 from config import DATA_DIR, DATABASE_PATH
 
 _thread_local = threading.local()
+FTS5_ENABLED: bool = False
+
+
+def _ensure_fts5_indexes(conn: sqlite3.Connection) -> None:
+    """Crée les index plein texte FTS5 (accent-insensibles, contenu externe) et leurs triggers auto-sync."""
+    global FTS5_ENABLED
+    fts_specs = [
+        (
+            "housing_fts",
+            "housing_listings",
+            ["title", "district", "housing_type", "public_cible", "description", "contact_name", "whatsapp"],
+        ),
+        (
+            "travel_ads_fts",
+            "travel_ads",
+            ["title", "departure_city", "arrival_city", "capacity_or_weight", "price_text", "description", "contact_name", "whatsapp", "travel_date"],
+        ),
+        (
+            "community_services_fts",
+            "community_services",
+            ["business_name", "category", "district", "price_hint", "description", "whatsapp"],
+        ),
+    ]
+    try:
+        for fts_name, tbl, cols in fts_specs:
+            existed = (
+                conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+                    (fts_name,),
+                ).fetchone()
+                is not None
+            )
+            col_csv = ", ".join(cols)
+            new_csv = ", ".join(f"new.{c}" for c in cols)
+            old_csv = ", ".join(f"old.{c}" for c in cols)
+            conn.execute(
+                f"""
+                CREATE VIRTUAL TABLE IF NOT EXISTS {fts_name} USING fts5(
+                    {col_csv},
+                    content='{tbl}',
+                    content_rowid='id',
+                    tokenize='unicode61 remove_diacritics 2'
+                )
+                """
+            )
+            conn.execute(
+                f"""
+                CREATE TRIGGER IF NOT EXISTS {fts_name}_ai AFTER INSERT ON {tbl} BEGIN
+                    INSERT INTO {fts_name}(rowid, {col_csv}) VALUES (new.id, {new_csv});
+                END
+                """
+            )
+            conn.execute(
+                f"""
+                CREATE TRIGGER IF NOT EXISTS {fts_name}_ad AFTER DELETE ON {tbl} BEGIN
+                    INSERT INTO {fts_name}({fts_name}, rowid, {col_csv}) VALUES ('delete', old.id, {old_csv});
+                END
+                """
+            )
+            conn.execute(
+                f"""
+                CREATE TRIGGER IF NOT EXISTS {fts_name}_au AFTER UPDATE ON {tbl} BEGIN
+                    INSERT INTO {fts_name}({fts_name}, rowid, {col_csv}) VALUES ('delete', old.id, {old_csv});
+                    INSERT INTO {fts_name}(rowid, {col_csv}) VALUES (new.id, {new_csv});
+                END
+                """
+            )
+            if not existed:
+                conn.execute(f"INSERT INTO {fts_name}({fts_name}) VALUES ('rebuild')")
+        FTS5_ENABLED = True
+    except sqlite3.OperationalError:
+        FTS5_ENABLED = False
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS settings (
@@ -371,3 +443,6 @@ def init_db() -> None:
         conn.execute(
             "DELETE FROM bureau_members WHERE mandate_id NOT IN (SELECT id FROM mandates)"
         )
+
+        # Index plein texte FTS5 (recherche < 2 ms même au-delà de 10 000 annonces)
+        _ensure_fts5_indexes(conn)

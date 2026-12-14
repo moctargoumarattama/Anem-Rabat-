@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import unicodedata
 import uuid
+import weakref
 from pathlib import Path
 from typing import Tuple
 
@@ -26,6 +27,20 @@ _UPLOAD_CHUNK_BYTES = 256 * 1024  # Lecture bornée par morceaux de 256 Ko
 
 # Protection contre les images piégées (decompression bombs) sur petits serveurs Linux/ARM
 Image.MAX_IMAGE_PIXELS = 40_000_000
+
+# 1 seul encodage vidéo FFmpeg à la fois par boucle asyncio (évite tout pic CPU sur petit VPS)
+_VIDEO_SEMAPHORES: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def _get_video_semaphore() -> asyncio.Semaphore:
+    loop = asyncio.get_running_loop()
+    sem = _VIDEO_SEMAPHORES.get(loop)
+    if sem is None:
+        sem = asyncio.Semaphore(1)
+        _VIDEO_SEMAPHORES[loop] = sem
+    return sem
 
 
 async def read_upload_limited(upload: UploadFile, max_bytes: int, too_large_msg: str) -> bytes:
@@ -311,7 +326,8 @@ async def save_uploaded_video(
     out_name = f"{slug}-{uuid.uuid4().hex[:8]}{ext}"
     dest = UPLOADS_DIR / "videos" / out_name
     await asyncio.to_thread(dest.write_bytes, raw)
-    w, h, dur, poster_url = await asyncio.to_thread(optimize_video_file, dest)
+    async with _get_video_semaphore():
+        w, h, dur, poster_url = await asyncio.to_thread(optimize_video_file, dest)
     return f"/static/uploads/videos/{out_name}", w, h, dur, poster_url
 
 

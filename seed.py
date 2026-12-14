@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from config import UPLOADS_DIR
 from database import db_session, init_db
@@ -502,8 +502,8 @@ def seed_all() -> None:
 
         # 5. Annonces Logement & Colocation (3 validées récentes + 1 en attente + 1 expirée > 30j)
         if conn.execute("SELECT COUNT(*) FROM housing_listings").fetchone()[0] == 0:
-            now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
-            old_str = (datetime.utcnow() - timedelta(days=42)).strftime("%Y-%m-%d %H:%M:%S")
+            now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+            old_str = (datetime.now(timezone.utc) - timedelta(days=42)).strftime("%Y-%m-%d %H:%M:%S")
             seed_housing = [
                 (
                     "Chambre en colocation calme proche Tramway",
