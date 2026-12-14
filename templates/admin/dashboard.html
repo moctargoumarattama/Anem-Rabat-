@@ -91,24 +91,28 @@
   </a>
 </div>
 
-<!-- Lien public de recensement à partager dans les groupes WhatsApp -->
+<!-- Lien public de recensement à partager (compact + QR code en 1 clic) -->
 <section class="admin-share-strip" aria-label="Lien de recensement">
   <div class="admin-share-copy">
-    <span class="chip chip--ok">Lien de recensement Rabat</span>
-    <strong>Recenser les Nigériens de Rabat (étudiants, stagiaires, travailleurs)</strong>
-    <p class="muted-small">Envoyez ce lien dans vos groupes WhatsApp : chaque inscription arrive automatiquement ici.</p>
-    <code class="admin-share-url">{{ recensement_url }}</code>
+    <strong>Recenser la communauté à Rabat (étudiants, stagiaires, travailleurs)</strong>
+    <p class="muted-small">Partagez le lien ou le QR code : chaque inscription apparaît automatiquement ici.</p>
   </div>
   <div class="inline-actions">
     <button type="button" class="btn btn-primary btn-sm" data-copy="{{ recensement_url }}">
       Copier le lien
     </button>
     <a href="{{ recensement_wa_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-sm">
-      Partager sur WhatsApp
+      WhatsApp
     </a>
-    <a href="/recensement" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
-      Voir le formulaire
-    </a>
+    <button
+      type="button"
+      class="btn btn-outline btn-sm"
+      data-lightbox-src="/admin/affiches/qr.png?url={{ recensement_url | urlencode }}"
+      data-lightbox-type="image"
+      data-lightbox-caption="QR code — Recensement ANEM Rabat ({{ recensement_url }})"
+    >
+      QR code
+    </button>
   </div>
 </section>
 

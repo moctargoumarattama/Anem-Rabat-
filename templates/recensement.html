@@ -7,7 +7,7 @@
     <span class="badge-pill">Communauté nigérienne à Rabat</span>
     <h1>Recensement ANEM Rabat</h1>
     <p class="page-lead">
-      Étudiant(e), stagiaire ou travailleur à Rabat, Salé ou Témara ? Enregistrez-vous en 30 secondes pour recevoir les infos importantes et faciliter l'entraide.
+      Étudiant(e), stagiaire ou travailleur à Rabat, Salé ou Témara ? Inscrivez-vous en 20 secondes.
     </p>
   </div>
 </section>
@@ -19,9 +19,9 @@
       <div class="recensement-success-ico" aria-hidden="true">✓</div>
       <h2>Merci ! Votre inscription est bien enregistrée.</h2>
       <p>
-        Vos coordonnées ont été transmises au Bureau Exécutif ANEM Rabat. Vous pouvez partager ce lien à vos camarades ou collègues nigériens de Rabat.
+        Vos coordonnées ont été transmises au Bureau Exécutif ANEM Rabat. Faites tourner le lien à vos camarades ou collègues nigériens à Rabat.
       </p>
-      <div class="card-actions" style="justify-content:center;margin-top:1rem;">
+      <div class="card-actions" style="justify-content:center;margin-top:1.1rem;">
         <a
           href="https://wa.me/?text={{ share_text | urlencode }}"
           target="_blank"
@@ -32,10 +32,12 @@
         </a>
         <a href="/" class="btn btn-outline btn-sm">{{ ico.home() }} Retour à l'accueil</a>
       </div>
+      <p class="muted-small" style="margin-top:1rem;">
+        <a href="/recensement" class="inline-link">Inscrire une autre personne ou modifier mes infos</a>
+      </p>
     </div>
-    {% endif %}
-
-    <form method="POST" action="/recensement" class="card-form recensement-form" aria-labelledby="rec-form-title">
+    {% else %}
+    <form method="POST" action="/recensement" class="card-form recensement-form" data-recensement-form aria-labelledby="rec-form-title">
       <h2 id="rec-form-title" class="visually-hidden">Formulaire de recensement</h2>
 
       <div class="hp-field" aria-hidden="true">
@@ -43,87 +45,85 @@
         <input type="text" id="rec-website" name="website" tabindex="-1" autocomplete="off">
       </div>
 
-      <div class="form-step-group">
-        <div class="form-step-head">
-          <span class="form-step-num">1</span>
-          <strong>Vos coordonnées principales</strong>
+      <div class="form-row-2">
+        <div class="field">
+          <label for="rec-first">Prénom <span aria-hidden="true">*</span></label>
+          <input type="text" id="rec-first" name="first_name" required minlength="2" maxlength="60" autocomplete="given-name" placeholder="Ex : Abdoulaye">
         </div>
-
-        <div class="form-row-2">
-          <div class="field">
-            <label for="rec-first">Prénom <span aria-hidden="true">*</span></label>
-            <input type="text" id="rec-first" name="first_name" required minlength="2" maxlength="60" autocomplete="given-name" placeholder="Ex : Abdoulaye">
-          </div>
-          <div class="field">
-            <label for="rec-last">Nom <span aria-hidden="true">*</span></label>
-            <input type="text" id="rec-last" name="last_name" required minlength="2" maxlength="60" autocomplete="family-name" placeholder="Ex : Moussa">
-          </div>
-        </div>
-
-        <div class="form-row-2">
-          <div class="field">
-            <label for="rec-wa">Numéro WhatsApp <span aria-hidden="true">*</span></label>
-            <input type="tel" id="rec-wa" name="whatsapp" required autocomplete="tel" maxlength="24" placeholder="+212 6XX XXX XXX ou +227...">
-          </div>
-          <div class="field">
-            <label for="rec-email">Email <span class="muted-small">(optionnel)</span></label>
-            <input type="email" id="rec-email" name="email" autocomplete="email" maxlength="120" placeholder="exemple@gmail.com">
-          </div>
+        <div class="field">
+          <label for="rec-last">Nom <span aria-hidden="true">*</span></label>
+          <input type="text" id="rec-last" name="last_name" required minlength="2" maxlength="60" autocomplete="family-name" placeholder="Ex : Moussa">
         </div>
       </div>
 
-      <div class="form-step-group">
-        <div class="form-step-head">
-          <span class="form-step-num">2</span>
-          <strong>Situation &amp; quartier à Rabat <span class="muted-small">(optionnel)</span></strong>
+      <div class="form-row-2">
+        <div class="field">
+          <label for="rec-wa">Numéro WhatsApp <span aria-hidden="true">*</span></label>
+          <input
+            type="tel"
+            id="rec-wa"
+            name="whatsapp"
+            required
+            autocomplete="tel"
+            maxlength="24"
+            placeholder="+212 6XX XXX XXX ou +227..."
+            data-validate-wa
+            aria-describedby="rec-wa-err"
+          >
+          <span class="field-error-msg" id="rec-wa-err" role="alert" aria-live="polite"></span>
         </div>
+        <div class="field">
+          <label for="rec-email">Email <span class="muted-small">(optionnel)</span></label>
+          <input type="email" id="rec-email" name="email" autocomplete="email" maxlength="120" placeholder="exemple@gmail.com">
+        </div>
+      </div>
 
-        <fieldset class="cs-fieldset">
-          <legend>Votre statut</legend>
-          <div class="cs-pills cs-pills--4">
-            {% for st in statuses %}
-            <label class="cs-pill cs-pill--compact">
-              <input type="radio" name="profile_status" value="{{ st }}" {% if loop.first %}checked{% endif %}>
-              <span><strong>{{ st }}</strong></span>
-            </label>
-            {% endfor %}
-          </div>
-        </fieldset>
+      <fieldset class="cs-fieldset">
+        <legend>Votre statut <span class="muted-small">(optionnel)</span></legend>
+        <div class="cs-pills cs-pills--4">
+          {% for st in statuses %}
+          <label class="cs-pill cs-pill--compact">
+            <input type="radio" name="profile_status" value="{{ st }}" {% if loop.first %}checked{% endif %}>
+            <span><strong>{{ st }}</strong></span>
+          </label>
+          {% endfor %}
+        </div>
+      </fieldset>
 
-        <div class="form-row-2">
-          <div class="field">
-            <label for="rec-district">Quartier (Rabat / Salé / Témara)</label>
-            <input type="text" id="rec-district" name="district" list="rabat-districts" maxlength="80" placeholder="Ex : Agdal, Madinat Al Irfane, Salé…">
-            <datalist id="rabat-districts">
-              <option value="Agdal">
-              <option value="Madinat Al Irfane">
-              <option value="Hassan">
-              <option value="Océan / Akkari">
-              <option value="Takaddoum / Kamra">
-              <option value="Hay Riad">
-              <option value="Souissi">
-              <option value="Salé">
-              <option value="Témara">
-            </datalist>
-          </div>
-
-          <div class="field">
-            <label for="rec-school">École / Faculté (ou entreprise)</label>
-            <input type="text" id="rec-school" name="school" maxlength="120" placeholder="Ex : FSR, ENSIAS, Sup MTI…">
-          </div>
+      <div class="form-row-2">
+        <div class="field">
+          <label for="rec-district">Quartier <span class="muted-small">(optionnel)</span></label>
+          <input type="text" id="rec-district" name="district" list="rabat-districts" maxlength="80" placeholder="Ex : Agdal, Madinat Al Irfane, Salé…">
+          <datalist id="rabat-districts">
+            <option value="Agdal">
+            <option value="Madinat Al Irfane">
+            <option value="Hassan">
+            <option value="Océan / Akkari">
+            <option value="Takaddoum / Kamra">
+            <option value="Hay Riad">
+            <option value="Souissi">
+            <option value="Salé">
+            <option value="Témara">
+          </datalist>
         </div>
 
         <div class="field">
-          <label for="rec-field">Filière ou métier / domaine</label>
-          <input type="text" id="rec-field" name="field_of_study" maxlength="120" placeholder="Ex : Informatique, Médecine, Droit, Comptabilité, Ingénieur…">
+          <label for="rec-school"><span data-rec-school-label>École / Faculté</span> <span class="muted-small">(optionnel)</span></label>
+          <input type="text" id="rec-school" name="school" maxlength="120" placeholder="Ex : FSR, ENSIAS, Sup MTI…">
         </div>
+      </div>
+
+      <div class="field">
+        <label for="rec-field"><span data-rec-field-label>Filière</span> <span class="muted-small">(optionnel)</span></label>
+        <input type="text" id="rec-field" name="field_of_study" maxlength="120" placeholder="Ex : Informatique, Médecine, Droit, Gestion…">
       </div>
 
       <button type="submit" class="btn btn-primary btn-block">Enregistrer mon inscription</button>
       <p class="form-privacy-note">
-        Confidentiel — réservé uniquement au Bureau Exécutif ANEM Rabat pour mieux accompagner la communauté. Si vous êtes déjà inscrit(e), vos infos seront simplement mises à jour.
+        Confidentiel — réservé au Bureau Exécutif ANEM Rabat. Déjà inscrit(e) ? Vos infos seront simplement mises à jour.
       </p>
     </form>
+    {% endif %}
   </div>
 </section>
 {% endblock %}

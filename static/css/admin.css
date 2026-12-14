@@ -1485,19 +1485,6 @@
   margin: 0;
 }
 
-.admin-share-url {
-  display: inline-block;
-  margin-top: 0.2rem;
-  padding: 0.24rem 0.6rem;
-  border-radius: 8px;
-  background: #E4F2EB;
-  color: var(--brand-green-dark);
-  font-size: 0.82rem;
-  font-weight: 700;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-
 @media (max-width: 480px) {
   .admin-brand-sub { display: none; }
   .admin-topbar-actions .btn-sm {

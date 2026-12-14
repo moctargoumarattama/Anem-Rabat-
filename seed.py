@@ -630,23 +630,7 @@ def seed_all() -> None:
                     (alb_2024, url_2024, "Remise d'attestation — Concours inter-villes du 18 décembre 2024"),
                 )
 
-        # 7. Quelques membres de démonstration pour les statistiques SQL
-        if conn.execute("SELECT COUNT(*) FROM members").fetchone()[0] == 0:
-            demo_members = [
-                ("Abdou Razak Mahamadou", "Faculté des Sciences de Rabat (FSR)", "Informatique", "212611000001", "+212 611 000 001"),
-                ("Mariama Seydou", "ENSIAS", "Génie Logiciel", "212611000002", "+212 611 000 002"),
-                ("Ismaël Oumarou", "Sup MTI Rabat", "Réseaux & Télécoms", "212611000003", "+212 611 000 003"),
-                ("Hadjara Moussa", "Faculté de Médecine et de Pharmacie", "Médecine", "212611000004", "+212 611 000 004"),
-                ("Sani Abdoulaye", "Faculté des Sciences de Rabat (FSR)", "Mathématiques Appliquées", "212611000005", "+212 611 000 005"),
-                ("Zeinabou Adamou", "FSJES Agdal", "Économie & Gestion", "212611000006", "+212 611 000 006"),
-            ]
-            conn.executemany(
-                """
-                INSERT INTO members (full_name, school, field_of_study, whatsapp, whatsapp_display)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                demo_members,
-            )
+        # 7. Les membres recensés démarrent à zéro (remplis via /recensement, les événements ou /admin/members)
 
         # 8. Exemple dans la Boîte à idées
         if conn.execute("SELECT COUNT(*) FROM feedback").fetchone()[0] == 0:

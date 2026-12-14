@@ -3355,6 +3355,55 @@
         });
       });
     });
+
+    // 5t. Adaptation dynamique des champs sur /recensement selon le statut choisi
+    const recForm = root.querySelector('[data-recensement-form]');
+    if (recForm && recForm.dataset.statusBound !== '1') {
+      recForm.dataset.statusBound = '1';
+      const schoolLabel = recForm.querySelector('[data-rec-school-label]');
+      const schoolInput = recForm.querySelector('#rec-school');
+      const fieldLabel = recForm.querySelector('[data-rec-field-label]');
+      const fieldInput = recForm.querySelector('#rec-field');
+      const labelsByStatus = {
+        'Étudiant': {
+          school: 'École / Faculté',
+          schoolPh: 'Ex : FSR, ENSIAS, Sup MTI…',
+          field: 'Filière',
+          fieldPh: 'Ex : Informatique, Médecine, Droit, Gestion…',
+        },
+        'Stagiaire': {
+          school: "Structure d'accueil / École",
+          schoolPh: 'Ex : ONCF, OCP, Cabinet, ENSIAS…',
+          field: 'Domaine de stage',
+          fieldPh: 'Ex : Développement web, Finance, Génie civil…',
+        },
+        'Travailleur': {
+          school: 'Entreprise / Organisation',
+          schoolPh: 'Ex : Bank of Africa, Cabinet, Indépendant…',
+          field: 'Métier / Domaine',
+          fieldPh: 'Ex : Ingénieur, Comptable, Commerce, Santé…',
+        },
+        'Autre': {
+          school: 'Établissement / Organisation',
+          schoolPh: 'Ex : Association, Entreprise…',
+          field: 'Activité / Domaine',
+          fieldPh: 'Ex : Entrepreneuriat, Recherche…',
+        },
+      };
+      const syncStatusLabels = (status) => {
+        const cfg = labelsByStatus[status] || labelsByStatus['Étudiant'];
+        if (schoolLabel) schoolLabel.textContent = cfg.school;
+        if (schoolInput) schoolInput.placeholder = cfg.schoolPh;
+        if (fieldLabel) fieldLabel.textContent = cfg.field;
+        if (fieldInput) fieldInput.placeholder = cfg.fieldPh;
+      };
+      recForm.querySelectorAll('input[name="profile_status"]').forEach((radio) => {
+        radio.addEventListener('change', () => {
+          if (radio.checked) syncStatusLabels(radio.value);
+        });
+        if (radio.checked) syncStatusLabels(radio.value);
+      });
+    }
   }
 
   // =========================================================================
