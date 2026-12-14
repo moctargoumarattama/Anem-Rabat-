@@ -1443,6 +1443,7 @@ def finance_bilan_export_csv(request: Request, year_id: int | None = Query(defau
 @router.get("/integrite")
 def finance_integrity_page(
     request: Request,
+    year_id: int | None = Query(default=None),
     action: str = Query(default=""),
     q: str = Query(default=""),
     page: str = Query(default="1"),
@@ -1452,6 +1453,7 @@ def finance_integrity_page(
         actor, redir = _require_viewer_redirect(request, conn)
         if redir:
             return redir
+        years, active_year = _select_year(conn, year_id)
         integrity = verify_finance_integrity(conn, actor=None, record_audit=False)
         last_check = get_last_integrity_check(conn)
         audit_rows, pagination = list_audit_log_paginated(
@@ -1462,6 +1464,8 @@ def finance_integrity_page(
         request,
         "tresorerie/integrite.html",
         {
+            "years": years,
+            "active_year": active_year,
             "integrity": integrity,
             "last_check": last_check,
             "audit_rows": audit_rows,
@@ -1469,12 +1473,16 @@ def finance_integrity_page(
             "action_labels": AUDIT_ACTION_LABELS,
             "filters": {"action": action, "q": q.strip()},
             "page_url": lambda p: _page_url(
-                "/tresorerie/integrite", p, action=action, q=q.strip()
+                "/tresorerie/integrite",
+                p,
+                year_id=active_year["id"] if active_year else None,
+                action=action,
+                q=q.strip(),
             ),
         },
         actor=actor,
         active_nav="integrite",
-        page_title="Intégrité & Audit — Trésorerie ANEM Rabat",
+        page_title="Historique & Contrôle — Trésorerie ANEM Rabat",
     )
 
 

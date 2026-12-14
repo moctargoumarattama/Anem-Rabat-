@@ -651,28 +651,6 @@
   color: #B91C1C;
 }
 
-/* Pied discret de sécurité en bas du bilan */
-.fin-quiet-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  padding: 0.6rem 0 0.2rem;
-  font-size: 0.8rem;
-  color: var(--ink-muted);
-}
-
-.fin-quiet-footer a {
-  color: var(--ink-muted);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.fin-quiet-footer a:hover {
-  color: var(--brand-green-dark);
-}
-
 .fin-empty-state {
   padding: 1.2rem 1rem;
   text-align: center;

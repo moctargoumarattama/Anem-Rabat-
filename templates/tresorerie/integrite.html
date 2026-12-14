@@ -3,15 +3,23 @@
 {% block finance_content %}
 <div class="fin-head">
   <div>
-    <h1>Historique &amp; Sécurité</h1>
-    <p>Vérifiez en un clic que tous les montants et les reçus sont intacts, et consultez qui a fait quoi.</p>
+    <h1>Bilan &amp; Réglages</h1>
+    <p>Vérifiez en un clic que tous les montants et reçus sont intacts, et voyez qui a fait quoi.</p>
   </div>
   <div class="fin-head-controls">
-    <a href="/tresorerie/bilan" class="btn btn-outline btn-sm">&larr; Retour au bilan</a>
     <form method="POST" action="/tresorerie/integrite/verify" class="inline-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <button type="submit" class="btn btn-primary btn-sm">Vérifier maintenant</button>
     </form>
+  </div>
+</div>
+
+<!-- Switch simple entre Bilan, Réglages et Historique & Contrôle -->
+<div class="fin-segmented-row">
+  <div class="fin-segmented" role="tablist" aria-label="Bilan et réglages">
+    <a href="/tresorerie/bilan{% if active_year %}?year_id={{ active_year.id }}{% endif %}">Bilan de l'année</a>
+    <a href="/tresorerie/budgets{% if active_year %}?year_id={{ active_year.id }}{% endif %}">Réglages &amp; Catégories</a>
+    <a href="/tresorerie/integrite{% if active_year %}?year_id={{ active_year.id }}{% endif %}" class="is-active">Historique &amp; Contrôle</a>
   </div>
 </div>
 
