@@ -1,0 +1,1180 @@
+"""Routes Trésorerie & Cotisations (/tresorerie*) — rôles séparés, CSRF, append-only, justificatifs privés."""
+
+from __future__ import annotations
+
+import asyncio
+import secrets
+from datetime import date
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlencode
+
+from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.responses import FileResponse, RedirectResponse, Response
+
+from config import (
+    ensure_csrf_token,
+    verify_csrf_token,
+    verify_password,
+)
+from database import db_session
+from finance import (
+    AUDIT_ACTION_LABELS,
+    MAX_RECEIPT_BYTES,
+    PAYMENT_METHODS,
+    ROLE_LABELS,
+    add_ledger_entry,
+    build_annual_report,
+    close_finance_year,
+    compute_dues_overview,
+    compute_year_totals,
+    create_finance_year,
+    export_bilan_csv,
+    export_bilan_xlsx,
+    format_dh,
+    get_dues_receipt_details,
+    get_finance_user_by_id,
+    get_finance_user_by_username,
+    get_finance_year,
+    get_last_integrity_check,
+    get_suggested_opening_balance,
+    get_year_budgets_map,
+    list_audit_log_paginated,
+    list_finance_categories,
+    list_finance_years,
+    list_ledger_paginated,
+    list_year_ledger_all,
+    log_finance_audit,
+    make_actor,
+    parse_dh_to_cents,
+    record_dues_exemption,
+    record_dues_payment,
+    resolve_receipt_path,
+    reverse_dues_event,
+    reverse_ledger_entry,
+    save_finance_receipt_bytes,
+    set_current_finance_year,
+    touch_finance_user_login,
+    update_year_dues_tariffs,
+    upsert_finance_budget,
+    verify_finance_integrity,
+)
+from media import read_upload_limited
+from models import (
+    ADMIN_LOGIN_MAX_FAILS,
+    ADMIN_LOGIN_WINDOW_MINUTES,
+    MEMBER_PROFILE_STATUSES,
+    clear_security_failures,
+    get_lock_remaining_seconds,
+    record_security_failure,
+)
+from routers import flash, get_client_ip, parse_page, render_page
+
+router = APIRouter(prefix="/tresorerie")
+
+
+def _page_url(base_path: str, page: int, **extra_params: Any) -> str:
+    params = {k: v for k, v in extra_params.items() if v is not None and v != ""}
+    params["page"] = page
+    return f"{base_path}?{urlencode(params)}"
+
+
+def _check_csrf(request: Request, csrf_token: str) -> None:
+    if not verify_csrf_token(request.session, csrf_token):
+        raise HTTPException(
+            status_code=403,
+            detail="Jeton de sécurité invalide ou session expirée. Rechargez la page et réessayez.",
+        )
+
+
+def _resolve_finance_actor(request: Request, conn) -> dict[str, Any] | None:
+    """Résout l'utilisateur finance courant en vérifiant systématiquement son état actif en base."""
+    admin_user = request.session.get("admin_user")
+    if admin_user:
+        return make_actor(0, str(admin_user), "Administrateur ANEM Rabat", "admin")
+
+    fin_uid = request.session.get("finance_user_id")
+    if not fin_uid:
+        return None
+    try:
+        uid_int = int(fin_uid)
+    except (TypeError, ValueError):
+        request.session.clear()
+        return None
+
+    user = get_finance_user_by_id(conn, uid_int)
+    if not user or int(user["is_active"]) != 1:
+        request.session.clear()
+        return None
+    return make_actor(user["id"], user["username"], user["full_name"], user["role"])
+
+
+def _require_viewer_redirect(request: Request, conn) -> tuple[dict[str, Any] | None, RedirectResponse | None]:
+    actor = _resolve_finance_actor(request, conn)
+    if actor is None:
+        flash(request, "Veuillez vous connecter à l'espace Trésorerie.", "info")
+        return None, RedirectResponse("/tresorerie/login", status_code=303)
+    return actor, None
+
+
+def _require_writer(request: Request, conn) -> dict[str, Any]:
+    actor = _resolve_finance_actor(request, conn)
+    if actor is None:
+        raise HTTPException(status_code=403, detail="Connexion requise pour cette action.")
+    if actor["role"] not in ("admin", "tresoriere"):
+        raise HTTPException(
+            status_code=403,
+            detail="Votre compte est en lecture seule : aucune écriture n'est autorisée.",
+        )
+    return actor
+
+
+def _render_finance(
+    request: Request,
+    template_name: str,
+    context: dict[str, Any],
+    *,
+    actor: dict[str, Any],
+    active_nav: str,
+    page_title: str,
+) -> Any:
+    ctx = dict(context)
+    ctx["finance_actor"] = actor
+    ctx["finance_role_label"] = ROLE_LABELS.get(actor["role"], actor["role"])
+    ctx["can_write"] = actor["role"] in ("admin", "tresoriere")
+    ctx["is_site_admin"] = bool(request.session.get("admin_user"))
+    return render_page(
+        request,
+        template_name,
+        ctx,
+        active_nav=active_nav,
+        page_title=page_title,
+    )
+
+
+def _select_year(conn, year_id: int | None) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    years = list_finance_years(conn)
+    active = get_finance_year(conn, year_id)
+    return years, active
+
+
+def _year_qs(year_id: int | None) -> str:
+    return f"?year_id={int(year_id)}" if year_id else ""
+
+
+# ---------------------------------------------------------------------------
+# Connexion & Déconnexion Trésorerie
+# ---------------------------------------------------------------------------
+
+@router.get("/login")
+def finance_login_page(request: Request):
+    with db_session() as conn:
+        actor = _resolve_finance_actor(request, conn)
+    if actor is not None:
+        return RedirectResponse("/tresorerie", status_code=303)
+    return render_page(
+        request,
+        "tresorerie/login.html",
+        active_nav="login",
+        page_title="Connexion Trésorerie — ANEM Rabat",
+    )
+
+
+@router.post("/login")
+async def finance_login_submit(
+    request: Request,
+    username: str = Form(...),
+    password: str = Form(...),
+    csrf_token: str = Form(...),
+):
+    _check_csrf(request, csrf_token)
+    client_ip = get_client_ip(request)
+    norm_user = (username or "").strip().lower()[:60]
+    user_lock_key = f"finuser:{norm_user or 'empty'}"
+
+    with db_session() as conn:
+        ip_rem = get_lock_remaining_seconds(
+            conn,
+            client_ip,
+            "finance_login_fail_ip",
+            max_fails=ADMIN_LOGIN_MAX_FAILS,
+            window_minutes=ADMIN_LOGIN_WINDOW_MINUTES,
+        )
+        usr_rem = get_lock_remaining_seconds(
+            conn,
+            user_lock_key,
+            "finance_login_fail_user",
+            max_fails=ADMIN_LOGIN_MAX_FAILS,
+            window_minutes=ADMIN_LOGIN_WINDOW_MINUTES,
+        )
+        rem_sec = max(ip_rem, usr_rem)
+        if rem_sec > 0:
+            lock_min = max(1, (rem_sec + 59) // 60)
+            await asyncio.sleep(0.4 + secrets.randbelow(120) / 1000.0)
+            flash(
+                request,
+                f"Trop de tentatives incorrectes. Réessayez dans {lock_min} minute{'s' if lock_min > 1 else ''}.",
+                "error",
+            )
+            return RedirectResponse("/tresorerie/login", status_code=303)
+
+        user = get_finance_user_by_username(conn, norm_user) if norm_user else None
+
+    valid = bool(
+        user
+        and int(user["is_active"]) == 1
+        and verify_password(password, str(user["password_hash"]))
+    )
+
+    if valid and user is not None:
+        actor = make_actor(user["id"], user["username"], user["full_name"], user["role"])
+        with db_session() as conn:
+            clear_security_failures(conn, client_ip, "finance_login_fail_ip")
+            clear_security_failures(conn, user_lock_key, "finance_login_fail_user")
+            touch_finance_user_login(conn, int(user["id"]))
+            log_finance_audit(
+                conn,
+                actor=actor,
+                action="login_success",
+                target_type="finance_user",
+                target_id=user["id"],
+                details={"role": user["role"]},
+                ip_address=client_ip,
+            )
+        # Isolation stricte : un login /tresorerie/login n'hérite jamais d'une session /admin
+        request.session.clear()
+        request.session["finance_user_id"] = int(user["id"])
+        ensure_csrf_token(request.session)
+        flash(request, f"Bienvenue {user['full_name']} dans l'espace Trésorerie.", "success")
+        return RedirectResponse("/tresorerie", status_code=303)
+
+    with db_session() as conn:
+        fails_ip = record_security_failure(
+            conn, client_ip, "finance_login_fail_ip", window_minutes=ADMIN_LOGIN_WINDOW_MINUTES
+        )
+        fails_usr = record_security_failure(
+            conn, user_lock_key, "finance_login_fail_user", window_minutes=ADMIN_LOGIN_WINDOW_MINUTES
+        )
+        fails = max(fails_ip, fails_usr)
+        log_finance_audit(
+            conn,
+            actor=make_actor(0, norm_user or "inconnu", "Tentative anonyme", "anonymous"),
+            action="login_failed",
+            target_type="finance_user",
+            target_id=norm_user or "empty",
+            details={"reason": "invalid_credentials_or_inactive"},
+            ip_address=client_ip,
+        )
+
+    await asyncio.sleep(min(1.8, 0.35 * fails) + secrets.randbelow(120) / 1000.0)
+    remaining = max(0, ADMIN_LOGIN_MAX_FAILS - fails)
+    if remaining == 0:
+        flash(
+            request,
+            f"Trop de tentatives incorrectes. Connexion bloquée pendant {ADMIN_LOGIN_WINDOW_MINUTES} minutes.",
+            "error",
+        )
+    else:
+        flash(
+            request,
+            f"Identifiant ou mot de passe incorrect ({remaining} essai{'s' if remaining > 1 else ''} restant{'s' if remaining > 1 else ''}).",
+            "error",
+        )
+    return RedirectResponse("/tresorerie/login", status_code=303)
+
+
+@router.post("/logout")
+def finance_logout(request: Request, csrf_token: str = Form(...)):
+    _check_csrf(request, csrf_token)
+    client_ip = get_client_ip(request)
+    with db_session() as conn:
+        actor = _resolve_finance_actor(request, conn)
+        if actor is not None:
+            log_finance_audit(
+                conn,
+                actor=actor,
+                action="logout",
+                target_type="finance_user",
+                target_id=actor["user_id"],
+                ip_address=client_ip,
+            )
+    request.session.clear()
+    flash(request, "Vous avez été déconnecté(e) de l'espace Trésorerie.", "info")
+    return RedirectResponse("/tresorerie/login", status_code=303)
+
+
+# ---------------------------------------------------------------------------
+# Tableau de bord Trésorerie (GET /tresorerie)
+# ---------------------------------------------------------------------------
+
+@router.get("")
+@router.get("/")
+def finance_dashboard(request: Request, year_id: int | None = Query(default=None)):
+    with db_session() as conn:
+        actor, redir = _require_viewer_redirect(request, conn)
+        if redir:
+            return redir
+        years, active_year = _select_year(conn, year_id)
+        last_integrity = get_last_integrity_check(conn)
+        report = build_annual_report(conn, active_year) if active_year else None
+        recent_entries: list[dict[str, Any]] = []
+        if active_year:
+            recent_entries, _ = list_ledger_paginated(
+                conn, year_id=int(active_year["id"]), page=1, per_page=6
+            )
+
+    return _render_finance(
+        request,
+        "tresorerie/dashboard.html",
+        {
+            "years": years,
+            "active_year": active_year,
+            "report": report,
+            "last_integrity": last_integrity,
+            "recent_entries": recent_entries,
+        },
+        actor=actor,
+        active_nav="dashboard",
+        page_title="Tableau de bord — Trésorerie ANEM Rabat",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Grand Livre (/tresorerie/journal) & Contre-passation
+# ---------------------------------------------------------------------------
+
+@router.get("/journal")
+def finance_journal(
+    request: Request,
+    year_id: int | None = Query(default=None),
+    entry_type: str = Query(default=""),
+    category_id: int = Query(default=0),
+    payment_method: str = Query(default=""),
+    has_receipt: str = Query(default=""),
+    date_from: str = Query(default=""),
+    date_to: str = Query(default=""),
+    q: str = Query(default=""),
+    page: str = Query(default="1"),
+    open_modal: str = Query(default=""),
+):
+    page_num = parse_page(page)
+    with db_session() as conn:
+        actor, redir = _require_viewer_redirect(request, conn)
+        if redir:
+            return redir
+        years, active_year = _select_year(conn, year_id)
+        categories = list_finance_categories(conn)
+        income_categories = [c for c in categories if c["kind"] == "income"]
+        expense_categories = [c for c in categories if c["kind"] == "expense"]
+
+        entries: list[dict[str, Any]] = []
+        pagination: dict[str, Any] | None = None
+        totals: dict[str, Any] | None = None
+        if active_year:
+            totals = compute_year_totals(conn, active_year)
+            entries, pagination = list_ledger_paginated(
+                conn,
+                year_id=int(active_year["id"]),
+                entry_type=entry_type,
+                category_id=category_id,
+                payment_method=payment_method,
+                has_receipt=has_receipt,
+                date_from=date_from,
+                date_to=date_to,
+                q=q,
+                page=page_num,
+                per_page=20,
+            )
+
+    selected_year_id = int(active_year["id"]) if active_year else None
+    return _render_finance(
+        request,
+        "tresorerie/journal.html",
+        {
+            "years": years,
+            "active_year": active_year,
+            "totals": totals,
+            "categories": categories,
+            "income_categories": income_categories,
+            "expense_categories": expense_categories,
+            "payment_methods": PAYMENT_METHODS,
+            "entries": entries,
+            "pagination": pagination,
+            "filters": {
+                "entry_type": entry_type,
+                "category_id": category_id,
+                "payment_method": payment_method,
+                "has_receipt": has_receipt,
+                "date_from": date_from,
+                "date_to": date_to,
+                "q": q.strip(),
+            },
+            "open_modal": open_modal if open_modal in ("income", "expense") else "",
+            "today_iso": date.today().isoformat(),
+            "page_url": lambda p: _page_url(
+                "/tresorerie/journal",
+                p,
+                year_id=selected_year_id,
+                entry_type=entry_type,
+                category_id=category_id or None,
+                payment_method=payment_method,
+                has_receipt=has_receipt,
+                date_from=date_from,
+                date_to=date_to,
+                q=q.strip(),
+            ),
+        },
+        actor=actor,
+        active_nav="journal",
+        page_title="Grand livre — Trésorerie ANEM Rabat",
+    )
+
+
+@router.post("/journal")
+async def finance_journal_create(
+    request: Request,
+    csrf_token: str = Form(...),
+    year_id: int = Form(...),
+    entry_type: str = Form(...),
+    entry_date: str = Form(...),
+    amount_dh: str = Form(...),
+    category_id: int = Form(...),
+    payment_method: str = Form(...),
+    label: str = Form(...),
+    counterparty: str = Form(""),
+    reference_code: str = Form(""),
+    notes: str = Form(""),
+    receipt: UploadFile | None = File(default=None),
+):
+    with db_session() as conn:
+        actor = _require_writer(request, conn)
+        _check_csrf(request, csrf_token)
+        year_row = get_finance_year(conn, year_id)
+    if not year_row:
+        flash(request, "Exercice introuvable.", "error")
+        return RedirectResponse("/tresorerie/journal", status_code=303)
+
+    receipt_filename = ""
+    receipt_sha256 = ""
+    receipt_mime = ""
+    saved_abs_path: Path | None = None
+
+    try:
+        amount_cents = parse_dh_to_cents(amount_dh, allow_zero=False, field_label="Le montant")
+        if receipt is not None and (receipt.filename or "").strip():
+            raw = await read_upload_limited(
+                receipt,
+                MAX_RECEIPT_BYTES,
+                "Justificatif trop lourd (maximum 10 Mo).",
+            )
+            if raw:
+                receipt_filename, receipt_sha256, receipt_mime, saved_abs_path = await asyncio.to_thread(
+                    save_finance_receipt_bytes,
+                    raw,
+                    receipt.filename or "justificatif",
+                    str(year_row["label"]),
+                )
+
+        with db_session() as conn:
+            entry = add_ledger_entry(
+                conn,
+                year_id=int(year_row["id"]),
+                entry_date=entry_date,
+                entry_type=entry_type,
+                amount_cents=amount_cents,
+                category_id=category_id,
+                payment_method=payment_method,
+                label=label,
+                counterparty=counterparty,
+                reference_code=reference_code,
+                notes=notes,
+                receipt_filename=receipt_filename,
+                receipt_sha256=receipt_sha256,
+                receipt_mime=receipt_mime,
+                actor=actor,
+                ip_address=get_client_ip(request),
+            )
+    except ValueError as exc:
+        if saved_abs_path is not None:
+            saved_abs_path.unlink(missing_ok=True)
+        flash(request, str(exc), "error")
+        return RedirectResponse(f"/tresorerie/journal{_year_qs(year_row['id'])}", status_code=303)
+    except Exception:
+        if saved_abs_path is not None:
+            saved_abs_path.unlink(missing_ok=True)
+        raise
+
+    if entry_type == "expense" and not receipt_filename:
+        flash(
+            request,
+            f"Écriture {entry['entry_uid']} enregistrée ({format_dh(amount_cents)}) — attention : aucun justificatif joint.",
+            "warning",
+        )
+    else:
+        flash(
+            request,
+            f"Écriture {entry['entry_uid']} enregistrée ({format_dh(amount_cents)}) et scellée par SHA-256.",
+            "success",
+        )
+    return RedirectResponse(f"/tresorerie/journal{_year_qs(year_row['id'])}", status_code=303)
+
+
+@router.post("/journal/{entry_id}/reverse")
+def finance_journal_reverse(
+    request: Request,
+    entry_id: int,
+    csrf_token: str = Form(...),
+    reason: str = Form(...),
+    year_id: int | None = Form(default=None),
+):
+    with db_session() as conn:
+        actor = _require_writer(request, conn)
+        _check_csrf(request, csrf_token)
+        try:
+            rev = reverse_ledger_entry(
+                conn,
+                entry_id=entry_id,
+                reason=reason,
+                actor=actor,
+                ip_address=get_client_ip(request),
+            )
+            target_year = rev["year_id"]
+        except ValueError as exc:
+            flash(request, str(exc), "error")
+            return RedirectResponse(f"/tresorerie/journal{_year_qs(year_id)}", status_code=303)
+
+    flash(
+        request,
+        f"Contre-passation {rev['entry_uid']} créée ({format_dh(rev['amount_cents'])}). L'écriture d'origine reste archivée.",
+        "success",
+    )
+    return RedirectResponse(f"/tresorerie/journal{_year_qs(target_year)}", status_code=303)
+
+
+# ---------------------------------------------------------------------------
+# Justificatifs privés (GET /tresorerie/justificatifs/{entry_id})
+# ---------------------------------------------------------------------------
+
+@router.get("/justificatifs/{entry_id}")
+def finance_receipt_download(request: Request, entry_id: int):
+    with db_session() as conn:
+        actor = _resolve_finance_actor(request, conn)
+        if actor is None:
+            raise HTTPException(
+                status_code=403,
+                detail="Connexion Trésorerie requise pour consulter un justificatif privé.",
+            )
+        row = conn.execute(
+            "SELECT entry_uid, receipt_filename, receipt_mime FROM finance_ledger WHERE id = ?",
+            (int(entry_id),),
+        ).fetchone()
+    if not row or not row["receipt_filename"]:
+        raise HTTPException(status_code=404, detail="Justificatif introuvable.")
+
+    safe_path = resolve_receipt_path(str(row["receipt_filename"]))
+    if safe_path is None:
+        raise HTTPException(status_code=404, detail="Fichier justificatif introuvable ou chemin refusé.")
+
+    ext = safe_path.suffix.lower() or ".bin"
+    dl_name = f"justificatif-{row['entry_uid']}{ext}"
+    return FileResponse(
+        safe_path,
+        media_type=str(row["receipt_mime"] or "application/octet-stream"),
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": f'inline; filename="{dl_name}"',
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
+# Cotisations reliées aux membres (/tresorerie/cotisations) & Reçus
+# ---------------------------------------------------------------------------
+
+@router.get("/cotisations")
+def finance_cotisations(
+    request: Request,
+    year_id: int | None = Query(default=None),
+    status: str = Query(default=""),
+    profile: str = Query(default=""),
+    q: str = Query(default=""),
+    page: str = Query(default="1"),
+):
+    page_num = parse_page(page)
+    with db_session() as conn:
+        actor, redir = _require_viewer_redirect(request, conn)
+        if redir:
+            return redir
+        years, active_year = _select_year(conn, year_id)
+        overview = (
+            compute_dues_overview(
+                conn,
+                active_year,
+                status_filter=status,
+                profile_filter=profile,
+                q=q,
+                page=page_num,
+                per_page=25,
+            )
+            if active_year
+            else None
+        )
+
+    selected_year_id = int(active_year["id"]) if active_year else None
+    return _render_finance(
+        request,
+        "tresorerie/cotisations.html",
+        {
+            "years": years,
+            "active_year": active_year,
+            "overview": overview,
+            "statuses": ("Payé", "Partiel", "Exonéré", "Non payé"),
+            "profiles": MEMBER_PROFILE_STATUSES,
+            "payment_methods": PAYMENT_METHODS,
+            "filters": {"status": status, "profile": profile, "q": q.strip()},
+            "today_iso": date.today().isoformat(),
+            "page_url": lambda p: _page_url(
+                "/tresorerie/cotisations",
+                p,
+                year_id=selected_year_id,
+                status=status,
+                profile=profile,
+                q=q.strip(),
+            ),
+        },
+        actor=actor,
+        active_nav="cotisations",
+        page_title="Cotisations — Trésorerie ANEM Rabat",
+    )
+
+
+@router.post("/cotisations/pay")
+async def finance_cotisations_pay(
+    request: Request,
+    csrf_token: str = Form(...),
+    year_id: int = Form(...),
+    member_id: int = Form(...),
+    amount_dh: str = Form(...),
+    payment_method: str = Form("especes"),
+    entry_date: str = Form(...),
+    notes: str = Form(""),
+    receipt: UploadFile | None = File(default=None),
+):
+    with db_session() as conn:
+        actor = _require_writer(request, conn)
+        _check_csrf(request, csrf_token)
+        year_row = get_finance_year(conn, year_id)
+    if not year_row:
+        flash(request, "Exercice introuvable.", "error")
+        return RedirectResponse("/tresorerie/cotisations", status_code=303)
+
+    receipt_filename = ""
+    receipt_sha256 = ""
+    receipt_mime = ""
+    saved_abs_path: Path | None = None
+
+    try:
+        amount_cents = parse_dh_to_cents(amount_dh, allow_zero=False, field_label="Le montant versé")
+        if receipt is not None and (receipt.filename or "").strip():
+            raw = await read_upload_limited(
+                receipt,
+                MAX_RECEIPT_BYTES,
+                "Justificatif trop lourd (maximum 10 Mo).",
+            )
+            if raw:
+                receipt_filename, receipt_sha256, receipt_mime, saved_abs_path = await asyncio.to_thread(
+                    save_finance_receipt_bytes,
+                    raw,
+                    receipt.filename or "justificatif",
+                    str(year_row["label"]),
+                )
+
+        with db_session() as conn:
+            res = record_dues_payment(
+                conn,
+                year_id=int(year_row["id"]),
+                member_id=member_id,
+                amount_cents=amount_cents,
+                payment_method=payment_method,
+                entry_date=entry_date,
+                notes=notes,
+                receipt_filename=receipt_filename,
+                receipt_sha256=receipt_sha256,
+                receipt_mime=receipt_mime,
+                actor=actor,
+                ip_address=get_client_ip(request),
+            )
+    except ValueError as exc:
+        if saved_abs_path is not None:
+            saved_abs_path.unlink(missing_ok=True)
+        flash(request, str(exc), "error")
+        return RedirectResponse(f"/tresorerie/cotisations{_year_qs(year_row['id'])}", status_code=303)
+    except Exception:
+        if saved_abs_path is not None:
+            saved_abs_path.unlink(missing_ok=True)
+        raise
+
+    flash(
+        request,
+        f"Cotisation encaissée ({format_dh(amount_cents)}) — Reçu {res['receipt_number']} généré.",
+        "success",
+    )
+    return RedirectResponse(f"/tresorerie/recus/{res['receipt_number']}", status_code=303)
+
+
+@router.post("/cotisations/exempt")
+def finance_cotisations_exempt(
+    request: Request,
+    csrf_token: str = Form(...),
+    year_id: int = Form(...),
+    member_id: int = Form(...),
+    reason: str = Form(...),
+):
+    with db_session() as conn:
+        actor = _require_writer(request, conn)
+        _check_csrf(request, csrf_token)
+        try:
+            record_dues_exemption(
+                conn,
+                year_id=year_id,
+                member_id=member_id,
+                reason=reason,
+                actor=actor,
+                ip_address=get_client_ip(request),
+            )
+        except ValueError as exc:
+            flash(request, str(exc), "error")
+            return RedirectResponse(f"/tresorerie/cotisations{_year_qs(year_id)}", status_code=303)
+
+    flash(request, "Exonération enregistrée et tracée dans le journal des cotisations.", "success")
+    return RedirectResponse(f"/tresorerie/cotisations{_year_qs(year_id)}", status_code=303)
+
+
+@router.post("/cotisations/reverse")
+def finance_cotisations_reverse(
+    request: Request,
+    csrf_token: str = Form(...),
+    year_id: int = Form(...),
+    event_id: int = Form(...),
+    reason: str = Form(...),
+):
+    with db_session() as conn:
+        actor = _require_writer(request, conn)
+        _check_csrf(request, csrf_token)
+        try:
+            reverse_dues_event(
+                conn,
+                event_id=event_id,
+                reason=reason,
+                actor=actor,
+                ip_address=get_client_ip(request),
+            )
+        except ValueError as exc:
+            flash(request, str(exc), "error")
+            return RedirectResponse(f"/tresorerie/cotisations{_year_qs(year_id)}", status_code=303)
+
+    flash(request, "Événement de cotisation contre-passé (annulation tracée en écriture seule).", "success")
+    return RedirectResponse(f"/tresorerie/cotisations{_year_qs(year_id)}", status_code=303)
+
+
+@router.post("/cotisations/tarifs")
+def finance_cotisations_tarifs(
+    request: Request,
+    csrf_token: str = Form(...),
+    year_id: int = Form(...),
+    etudiant_dh: str = Form("0"),
+    stagiaire_dh: str = Form("0"),
+    travailleur_dh: str = Form("0"),
+    autre_dh: str = Form("0"),
+    reason: str = Form(""),
+):
+    with db_session() as conn:
+        actor = _require_writer(request, conn)
+        _check_csrf(request, csrf_token)
+        try:
+            update_year_dues_tariffs(
+                conn,
+                year_id=year_id,
+                etudiant_cents=parse_dh_to_cents(etudiant_dh, allow_zero=True, field_label="Tarif Étudiant"),
+                stagiaire_cents=parse_dh_to_cents(stagiaire_dh, allow_zero=True, field_label="Tarif Stagiaire"),
+                travailleur_cents=parse_dh_to_cents(travailleur_dh, allow_zero=True, field_label="Tarif Travailleur"),
+                autre_cents=parse_dh_to_cents(autre_dh, allow_zero=True, field_label="Tarif Autre"),
+                reason=reason,
+                actor=actor,
+                ip_address=get_client_ip(request),
+            )
+        except ValueError as exc:
+            flash(request, str(exc), "error")
+            return RedirectResponse(f"/tresorerie/cotisations{_year_qs(year_id)}", status_code=303)
+
+    flash(request, "Barème annuel des cotisations mis à jour et journalisé.", "success")
+    return RedirectResponse(f"/tresorerie/cotisations{_year_qs(year_id)}", status_code=303)
+
+
+@router.get("/recus/{receipt_number}")
+def finance_receipt_view(request: Request, receipt_number: str):
+    with db_session() as conn:
+        actor, redir = _require_viewer_redirect(request, conn)
+        if redir:
+            return redir
+        receipt = get_dues_receipt_details(conn, receipt_number)
+    if not receipt:
+        raise HTTPException(status_code=404, detail="Reçu de cotisation introuvable.")
+
+    return _render_finance(
+        request,
+        "tresorerie/recu.html",
+        {"receipt": receipt},
+        actor=actor,
+        active_nav="cotisations",
+        page_title=f"Reçu {receipt['receipt_number']} — Trésorerie ANEM Rabat",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Exercices & Budgets prévisionnels (/tresorerie/budgets)
+# ---------------------------------------------------------------------------
+
+@router.get("/budgets")
+def finance_budgets(request: Request, year_id: int | None = Query(default=None)):
+    with db_session() as conn:
+        actor, redir = _require_viewer_redirect(request, conn)
+        if redir:
+            return redir
+        years, active_year = _select_year(conn, year_id)
+        categories = list_finance_categories(conn)
+        suggested_opening_cents, prev_year_label = get_suggested_opening_balance(conn)
+        report = build_annual_report(conn, active_year) if active_year else None
+        budgets_map = get_year_budgets_map(conn, int(active_year["id"])) if active_year else {}
+
+    today = date.today()
+    default_start = f"{today.year}-09-01"
+    default_end = f"{today.year + 1}-08-31"
+    default_label = f"{today.year}-{today.year + 1}"
+
+    return _render_finance(
+        request,
+        "tresorerie/budgets.html",
+        {
+            "years": years,
+            "active_year": active_year,
+            "categories": categories,
+            "income_categories": [c for c in categories if c["kind"] == "income"],
+            "expense_categories": [c for c in categories if c["kind"] == "expense"],
+            "budgets_map": budgets_map,
+            "report": report,
+            "suggested_opening_cents": suggested_opening_cents,
+            "prev_year_label": prev_year_label,
+            "default_label": default_label,
+            "default_start": default_start,
+            "default_end": default_end,
+        },
+        actor=actor,
+        active_nav="budgets",
+        page_title="Exercices & Budgets — Trésorerie ANEM Rabat",
+    )
+
+
+@router.post("/budgets/create_year")
+def finance_budgets_create_year(
+    request: Request,
+    csrf_token: str = Form(...),
+    label: str = Form(...),
+    start_date: str = Form(...),
+    end_date: str = Form(...),
+    opening_balance_dh: str = Form("0"),
+    dues_etudiant_dh: str = Form("0"),
+    dues_stagiaire_dh: str = Form("0"),
+    dues_travailleur_dh: str = Form("0"),
+    dues_autre_dh: str = Form("0"),
+    set_current: str = Form("1"),
+):
+    with db_session() as conn:
+        actor = _require_writer(request, conn)
+        _check_csrf(request, csrf_token)
+        try:
+            year_id = create_finance_year(
+                conn,
+                label=label,
+                start_date=start_date,
+                end_date=end_date,
+                opening_balance_cents=parse_dh_to_cents(
+                    opening_balance_dh, allow_zero=True, allow_negative=True, field_label="Solde d'ouverture"
+                ),
+                default_dues_etudiant_cents=parse_dh_to_cents(
+                    dues_etudiant_dh, allow_zero=True, field_label="Cotisation Étudiant"
+                ),
+                default_dues_stagiaire_cents=parse_dh_to_cents(
+                    dues_stagiaire_dh, allow_zero=True, field_label="Cotisation Stagiaire"
+                ),
+                default_dues_travailleur_cents=parse_dh_to_cents(
+                    dues_travailleur_dh, allow_zero=True, field_label="Cotisation Travailleur"
+                ),
+                default_dues_autre_cents=parse_dh_to_cents(
+                    dues_autre_dh, allow_zero=True, field_label="Cotisation Autre"
+                ),
+                set_current=set_current in ("1", "true", "on"),
+                actor=actor,
+                ip_address=get_client_ip(request),
+            )
+        except ValueError as exc:
+            flash(request, str(exc), "error")
+            return RedirectResponse("/tresorerie/budgets", status_code=303)
+
+    flash(request, f"Exercice « {label.strip()} » créé avec succès.", "success")
+    return RedirectResponse(f"/tresorerie/budgets?year_id={year_id}", status_code=303)
+
+
+@router.post("/budgets/set_current")
+def finance_budgets_set_current(
+    request: Request,
+    csrf_token: str = Form(...),
+    year_id: int = Form(...),
+):
+    with db_session() as conn:
+        actor = _require_writer(request, conn)
+        _check_csrf(request, csrf_token)
+        try:
+            row = set_current_finance_year(
+                conn, year_id=year_id, actor=actor, ip_address=get_client_ip(request)
+            )
+        except ValueError as exc:
+            flash(request, str(exc), "error")
+            return RedirectResponse("/tresorerie/budgets", status_code=303)
+
+    flash(request, f"Exercice « {row['label']} » défini comme exercice courant.", "success")
+    return RedirectResponse(f"/tresorerie/budgets?year_id={year_id}", status_code=303)
+
+
+@router.post("/budgets/update_budget")
+def finance_budgets_update(
+    request: Request,
+    csrf_token: str = Form(...),
+    year_id: int = Form(...),
+    category_id: int = Form(...),
+    planned_dh: str = Form(...),
+    reason: str = Form(""),
+):
+    with db_session() as conn:
+        actor = _require_writer(request, conn)
+        _check_csrf(request, csrf_token)
+        try:
+            planned_cents = parse_dh_to_cents(planned_dh, allow_zero=True, field_label="Budget prévisionnel")
+            upsert_finance_budget(
+                conn,
+                year_id=year_id,
+                category_id=category_id,
+                planned_cents=planned_cents,
+                reason=reason,
+                actor=actor,
+                ip_address=get_client_ip(request),
+            )
+        except ValueError as exc:
+            flash(request, str(exc), "error")
+            return RedirectResponse(f"/tresorerie/budgets{_year_qs(year_id)}", status_code=303)
+
+    flash(request, "Ligne budgétaire enregistrée et tracée dans le journal d'audit.", "success")
+    return RedirectResponse(f"/tresorerie/budgets{_year_qs(year_id)}", status_code=303)
+
+
+@router.post("/budgets/close_year")
+def finance_budgets_close_year(
+    request: Request,
+    csrf_token: str = Form(...),
+    year_id: int = Form(...),
+):
+    with db_session() as conn:
+        actor = _require_writer(request, conn)
+        _check_csrf(request, csrf_token)
+        try:
+            totals = close_finance_year(
+                conn, year_id=year_id, actor=actor, ip_address=get_client_ip(request)
+            )
+        except ValueError as exc:
+            flash(request, str(exc), "error")
+            return RedirectResponse(f"/tresorerie/budgets{_year_qs(year_id)}", status_code=303)
+
+    flash(
+        request,
+        f"Exercice clôturé après contrôle d'intégrité OK. Solde de clôture : {format_dh(totals['closing_balance_cents'])}.",
+        "success",
+    )
+    return RedirectResponse(f"/tresorerie/budgets{_year_qs(year_id)}", status_code=303)
+
+
+# ---------------------------------------------------------------------------
+# Bilan annuel imprimable & Exports (.xlsx / .csv)
+# ---------------------------------------------------------------------------
+
+@router.get("/bilan")
+def finance_bilan(
+    request: Request,
+    year_id: int | None = Query(default=None),
+    show_annex: str = Query(default="0"),
+):
+    with db_session() as conn:
+        actor, redir = _require_viewer_redirect(request, conn)
+        if redir:
+            return redir
+        years, active_year = _select_year(conn, year_id)
+        report = build_annual_report(conn, active_year) if active_year else None
+        last_integrity = get_last_integrity_check(conn)
+
+    return _render_finance(
+        request,
+        "tresorerie/bilan.html",
+        {
+            "years": years,
+            "active_year": active_year,
+            "report": report,
+            "last_integrity": last_integrity,
+            "show_annex": show_annex in ("1", "true", "oui"),
+        },
+        actor=actor,
+        active_nav="bilan",
+        page_title="Bilan annuel — Trésorerie ANEM Rabat",
+    )
+
+
+@router.get("/bilan/export.xlsx")
+def finance_bilan_export_xlsx(request: Request, year_id: int | None = Query(default=None)):
+    with db_session() as conn:
+        actor, redir = _require_viewer_redirect(request, conn)
+        if redir:
+            return redir
+        _, active_year = _select_year(conn, year_id)
+        if not active_year:
+            raise HTTPException(status_code=404, detail="Aucun exercice financier disponible.")
+        report = build_annual_report(conn, active_year)
+        ledger_rows = list_year_ledger_all(conn, int(active_year["id"]))
+        log_finance_audit(
+            conn,
+            actor=actor,
+            action="export_xlsx",
+            target_type="finance_year",
+            target_id=active_year["id"],
+            details={"year_label": active_year["label"], "entries_count": len(ledger_rows)},
+            ip_address=get_client_ip(request),
+        )
+
+    payload = export_bilan_xlsx(report, ledger_rows)
+    safe_lbl = "".join(c if c.isalnum() or c in "-_" else "-" for c in str(active_year["label"]))
+    filename = f"bilan-anem-rabat-{safe_lbl}.xlsx"
+    return Response(
+        content=payload,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@router.get("/bilan/export.csv")
+def finance_bilan_export_csv(request: Request, year_id: int | None = Query(default=None)):
+    with db_session() as conn:
+        actor, redir = _require_viewer_redirect(request, conn)
+        if redir:
+            return redir
+        _, active_year = _select_year(conn, year_id)
+        if not active_year:
+            raise HTTPException(status_code=404, detail="Aucun exercice financier disponible.")
+        report = build_annual_report(conn, active_year)
+        ledger_rows = list_year_ledger_all(conn, int(active_year["id"]))
+        log_finance_audit(
+            conn,
+            actor=actor,
+            action="export_csv",
+            target_type="finance_year",
+            target_id=active_year["id"],
+            details={"year_label": active_year["label"], "entries_count": len(ledger_rows)},
+            ip_address=get_client_ip(request),
+        )
+
+    payload = export_bilan_csv(report, ledger_rows)
+    safe_lbl = "".join(c if c.isalnum() or c in "-_" else "-" for c in str(active_year["label"]))
+    filename = f"bilan-anem-rabat-{safe_lbl}.csv"
+    return Response(
+        content=payload,
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
+# Intégrité cryptographique SHA-256 & Journal d'audit (/tresorerie/integrite)
+# ---------------------------------------------------------------------------
+
+@router.get("/integrite")
+def finance_integrity_page(
+    request: Request,
+    action: str = Query(default=""),
+    q: str = Query(default=""),
+    page: str = Query(default="1"),
+):
+    page_num = parse_page(page)
+    with db_session() as conn:
+        actor, redir = _require_viewer_redirect(request, conn)
+        if redir:
+            return redir
+        integrity = verify_finance_integrity(conn, actor=None, record_audit=False)
+        last_check = get_last_integrity_check(conn)
+        audit_rows, pagination = list_audit_log_paginated(
+            conn, action=action, q=q, page=page_num, per_page=25
+        )
+
+    return _render_finance(
+        request,
+        "tresorerie/integrite.html",
+        {
+            "integrity": integrity,
+            "last_check": last_check,
+            "audit_rows": audit_rows,
+            "pagination": pagination,
+            "action_labels": AUDIT_ACTION_LABELS,
+            "filters": {"action": action, "q": q.strip()},
+            "page_url": lambda p: _page_url(
+                "/tresorerie/integrite", p, action=action, q=q.strip()
+            ),
+        },
+        actor=actor,
+        active_nav="integrite",
+        page_title="Intégrité & Audit — Trésorerie ANEM Rabat",
+    )
+
+
+@router.post("/integrite/verify")
+def finance_integrity_verify(request: Request, csrf_token: str = Form(...)):
+    with db_session() as conn:
+        actor = _resolve_finance_actor(request, conn)
+        if actor is None:
+            raise HTTPException(status_code=403, detail="Connexion requise.")
+        _check_csrf(request, csrf_token)
+        res = verify_finance_integrity(
+            conn,
+            actor=actor,
+            ip_address=get_client_ip(request),
+            record_audit=True,
+        )
+
+    if res["ok"]:
+        flash(
+            request,
+            f"Contrôle d'intégrité réussi : {res['ledger']['count']} écriture(s), "
+            f"{res['dues']['count']} événement(s) cotisations, {res['audit']['count']} entrée(s) d'audit "
+            f"et {res['receipts']['count']} justificatif(s) intacts.",
+            "success",
+        )
+    else:
+        flash(
+            request,
+            "ALERTE : une anomalie a été détectée dans la chaîne cryptographique ou un justificatif. Voir le détail ci-dessous.",
+            "error",
+        )
+    return RedirectResponse("/tresorerie/integrite", status_code=303)

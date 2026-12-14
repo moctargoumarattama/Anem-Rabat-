@@ -17,12 +17,15 @@ from config import (
     format_whatsapp_display,
 )
 from database import db_session
+from finance import cents_to_input, format_dh
 from models import get_settings_map
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 templates.env.globals["wa_url"] = build_whatsapp_url
 templates.env.globals["wa_display"] = format_whatsapp_display
 templates.env.globals["now_year"] = lambda: datetime.now().year
+templates.env.globals["format_dh"] = format_dh
+templates.env.globals["cents_to_input"] = cents_to_input
 
 
 def flash(request: Request, message: str, category: str = "success") -> None:

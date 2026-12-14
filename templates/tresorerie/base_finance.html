@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+  <title>{{ page_title }}</title>
+  <meta name="robots" content="noindex, nofollow">
+  <style>html,body{background:#F4F7F5;color:#10221C}</style>
+  <link rel="icon" href="/static/uploads/brand/favicon.ico?v=2" sizes="any">
+  <link rel="stylesheet" href="/static/css/main.css?v=51">
+  <link rel="stylesheet" href="/static/css/admin.css?v=16">
+  <link rel="stylesheet" href="/static/css/finance.css?v=1">
+  {% block head_extra %}{% endblock %}
+</head>
+<body class="fin-body" data-spa-scope="finance">
+  <header class="fin-topbar">
+    <div class="container fin-topbar-inner">
+      <a class="fin-brand" href="/tresorerie">
+        <img src="/static/uploads/brand/logo-anem.webp" alt="" width="34" height="34">
+        <span><strong>Trésorerie</strong><span class="fin-brand-sub"> ANEM Rabat</span></span>
+      </a>
+
+      <div class="fin-user-bar">
+        <span class="fin-role-chip {% if finance_actor.role == 'lecture' %}fin-role-chip--lecture{% endif %}">
+          {{ finance_actor.full_name }} • {{ finance_role_label }}
+        </span>
+        {% if is_site_admin %}
+        <a href="/admin" class="btn btn-outline btn-sm">Admin</a>
+        <a href="/admin/tresorerie-comptes" class="btn btn-outline btn-sm">Comptes</a>
+        {% endif %}
+        <form method="POST" action="/tresorerie/logout" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-ghost-dark btn-sm">Déconnexion</button>
+        </form>
+      </div>
+    </div>
+
+    <nav class="fin-nav" aria-label="Navigation trésorerie">
+      <div class="container fin-nav-scroll">
+        <a href="/tresorerie{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav == 'dashboard' %}aria-current="page"{% endif %}>Tableau de bord</a>
+        <a href="/tresorerie/journal{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav == 'journal' %}aria-current="page"{% endif %}>Grand livre</a>
+        <a href="/tresorerie/cotisations{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav == 'cotisations' %}aria-current="page"{% endif %}>Cotisations</a>
+        <a href="/tresorerie/budgets{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav == 'budgets' %}aria-current="page"{% endif %}>Exercices &amp; Budgets</a>
+        <a href="/tresorerie/bilan{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav == 'bilan' %}aria-current="page"{% endif %}>Bilan annuel</a>
+        <a href="/tresorerie/integrite" {% if active_nav == 'integrite' %}aria-current="page"{% endif %}>Intégrité &amp; Audit</a>
+      </div>
+    </nav>
+  </header>
+
+  <div id="flash-container">
+    {% if flashes %}
+    <div class="container flash-stack" role="status" aria-live="polite">
+      {% for item in flashes %}
+      <div class="flash flash--{{ item.category }}">
+        <span>{{ item.message }}</span>
+        <button type="button" class="flash-close" aria-label="Fermer">&times;</button>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  <main id="contenu-principal" class="container fin-main" tabindex="-1">
+    {% block finance_content %}{% endblock %}
+  </main>
+
+  <script>
+  (() => {
+    'use strict';
+    document.addEventListener('click', (e) => {
+      const flashClose = e.target.closest('.flash-close');
+      if (flashClose) {
+        const box = flashClose.closest('.flash');
+        if (box) box.remove();
+        return;
+      }
+
+      const openBtn = e.target.closest('[data-fin-open]');
+      if (openBtn) {
+        const targetId = openBtn.getAttribute('data-fin-open');
+        const dlg = targetId ? document.getElementById(targetId) : null;
+        if (dlg && typeof dlg.showModal === 'function') {
+          if (dlg.dataset.prefillHook && typeof window[dlg.dataset.prefillHook] === 'function') {
+            window[dlg.dataset.prefillHook](dlg, openBtn);
+          }
+          if (!dlg.open) dlg.showModal();
+        }
+        return;
+      }
+
+      const closeBtn = e.target.closest('[data-fin-close]');
+      if (closeBtn) {
+        const dlg = closeBtn.closest('dialog');
+        if (dlg && dlg.open) dlg.close('cancel');
+      }
+    });
+
+    // Repli clic-extérieur pour navigateurs sans support natif de <dialog closedby="any">
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const outside = (ev, dlg) => {
+        const r = dlg.getBoundingClientRect();
+        return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+      };
+      document.querySelectorAll('dialog[closedby="any"]').forEach((dlg) => {
+        let pressedOutside = false;
+        dlg.addEventListener('pointerdown', (ev) => { pressedOutside = outside(ev, dlg); });
+        dlg.addEventListener('pointerup', (ev) => {
+          if (pressedOutside && outside(ev, dlg) && dlg.open) dlg.close('backdrop');
+        });
+      });
+    }
+
+    // Réinitialise returnValue à la fermeture
+    document.querySelectorAll('dialog.fin-dialog').forEach((dlg) => {
+      dlg.addEventListener('close', () => { dlg.returnValue = ''; });
+    });
+
+    // Sélecteur d'exercice auto-soumis
+    document.querySelectorAll('select[data-auto-submit]').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        if (sel.form) sel.form.submit();
+      });
+    });
+  })();
+  </script>
+  {% block scripts_extra %}{% endblock %}
+</body>
+</html>

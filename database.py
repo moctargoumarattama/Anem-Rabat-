@@ -10,6 +10,8 @@ from typing import Iterator
 from config import DATA_DIR, DATABASE_PATH
 
 _thread_local = threading.local()
+_ALL_CONNS_LOCK = threading.Lock()
+_ALL_CONNS: dict[int, sqlite3.Connection] = {}
 FTS5_ENABLED: bool = False
 
 
@@ -296,7 +298,195 @@ CREATE TABLE IF NOT EXISTS community_services (
 );
 CREATE INDEX IF NOT EXISTS idx_community_services_status_exp
     ON community_services (status, expires_at, created_at);
+
+-- =========================================================================
+-- Module Trésorerie & Cotisations (montants en centimes, écriture seule)
+-- =========================================================================
+
+CREATE TABLE IF NOT EXISTS finance_users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE,
+    full_name TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('admin', 'tresoriere', 'lecture')),
+    password_hash TEXT NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    created_at TEXT NOT NULL,
+    created_by TEXT NOT NULL DEFAULT '',
+    last_login_at TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS finance_years (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    label TEXT NOT NULL UNIQUE,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    opening_balance_cents INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
+    is_current INTEGER NOT NULL DEFAULT 0 CHECK (is_current IN (0, 1)),
+    default_dues_etudiant_cents INTEGER NOT NULL DEFAULT 0 CHECK (default_dues_etudiant_cents >= 0),
+    default_dues_stagiaire_cents INTEGER NOT NULL DEFAULT 0 CHECK (default_dues_stagiaire_cents >= 0),
+    default_dues_travailleur_cents INTEGER NOT NULL DEFAULT 0 CHECK (default_dues_travailleur_cents >= 0),
+    default_dues_autre_cents INTEGER NOT NULL DEFAULT 0 CHECK (default_dues_autre_cents >= 0),
+    closed_at TEXT NOT NULL DEFAULT '',
+    closed_by_user_id INTEGER NULL,
+    closed_by_name TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    created_by_user_id INTEGER NOT NULL,
+    created_by_name TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS finance_categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('income', 'expense')),
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    UNIQUE(name, kind)
+);
+
+CREATE TABLE IF NOT EXISTS finance_budgets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    year_id INTEGER NOT NULL REFERENCES finance_years(id),
+    category_id INTEGER NOT NULL REFERENCES finance_categories(id),
+    planned_cents INTEGER NOT NULL CHECK (planned_cents >= 0),
+    updated_at TEXT NOT NULL,
+    updated_by_user_id INTEGER NOT NULL,
+    UNIQUE(year_id, category_id)
+);
+
+CREATE TABLE IF NOT EXISTS finance_ledger (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    entry_uid TEXT NOT NULL UNIQUE,
+    year_id INTEGER NOT NULL REFERENCES finance_years(id),
+    entry_date TEXT NOT NULL,
+    entry_type TEXT NOT NULL CHECK (entry_type IN ('income', 'expense', 'reversal')),
+    direction TEXT NOT NULL CHECK (direction IN ('in', 'out')),
+    amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+    category_id INTEGER NOT NULL REFERENCES finance_categories(id),
+    payment_method TEXT NOT NULL CHECK (payment_method IN ('especes', 'virement', 'cheque', 'carte', 'mobile', 'autre')),
+    label TEXT NOT NULL,
+    counterparty TEXT NOT NULL DEFAULT '',
+    reference_code TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    reversal_of_id INTEGER UNIQUE NULL REFERENCES finance_ledger(id),
+    reversal_reason TEXT NOT NULL DEFAULT '',
+    member_id INTEGER NULL,
+    receipt_filename TEXT NOT NULL DEFAULT '',
+    receipt_sha256 TEXT NOT NULL DEFAULT '',
+    receipt_mime TEXT NOT NULL DEFAULT '',
+    created_by_user_id INTEGER NOT NULL,
+    created_by_username TEXT NOT NULL,
+    created_by_name TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    prev_hash TEXT NOT NULL,
+    entry_hash TEXT NOT NULL UNIQUE
+);
+CREATE INDEX IF NOT EXISTS idx_finance_ledger_year_date
+    ON finance_ledger (year_id, entry_date, id);
+CREATE INDEX IF NOT EXISTS idx_finance_ledger_category
+    ON finance_ledger (year_id, category_id);
+CREATE INDEX IF NOT EXISTS idx_finance_ledger_member
+    ON finance_ledger (member_id);
+
+CREATE TABLE IF NOT EXISTS finance_dues_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    year_id INTEGER NOT NULL REFERENCES finance_years(id),
+    member_id INTEGER NOT NULL,
+    member_name_snapshot TEXT NOT NULL,
+    member_status_snapshot TEXT NOT NULL,
+    event_type TEXT NOT NULL CHECK (event_type IN ('payment', 'exemption', 'reversal')),
+    amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+    expected_cents_snapshot INTEGER NOT NULL CHECK (expected_cents_snapshot >= 0),
+    receipt_number TEXT UNIQUE NULL,
+    ledger_entry_id INTEGER NULL REFERENCES finance_ledger(id),
+    reversal_of_event_id INTEGER UNIQUE NULL REFERENCES finance_dues_events(id),
+    reason TEXT NOT NULL DEFAULT '',
+    created_by_user_id INTEGER NOT NULL,
+    created_by_username TEXT NOT NULL,
+    created_by_name TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    prev_hash TEXT NOT NULL,
+    event_hash TEXT NOT NULL UNIQUE
+);
+CREATE INDEX IF NOT EXISTS idx_finance_dues_year_member
+    ON finance_dues_events (year_id, member_id, id);
+CREATE INDEX IF NOT EXISTS idx_finance_dues_ledger
+    ON finance_dues_events (ledger_entry_id);
+
+CREATE TABLE IF NOT EXISTS finance_audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor_user_id INTEGER NOT NULL,
+    actor_username TEXT NOT NULL,
+    actor_name TEXT NOT NULL,
+    action TEXT NOT NULL,
+    target_type TEXT NOT NULL DEFAULT '',
+    target_id TEXT NOT NULL DEFAULT '',
+    details_json TEXT NOT NULL DEFAULT '{}',
+    ip_address TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    prev_hash TEXT NOT NULL,
+    log_hash TEXT NOT NULL UNIQUE
+);
+CREATE INDEX IF NOT EXISTS idx_finance_audit_created
+    ON finance_audit_log (created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_finance_audit_action
+    ON finance_audit_log (action, id DESC);
 """
+
+FINANCE_IMMUTABLE_TRIGGERS_SQL = """
+CREATE TRIGGER IF NOT EXISTS trg_finance_ledger_no_update
+BEFORE UPDATE ON finance_ledger
+BEGIN
+    SELECT RAISE(ABORT, 'finance_ledger est en ecriture seule');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_finance_ledger_no_delete
+BEFORE DELETE ON finance_ledger
+BEGIN
+    SELECT RAISE(ABORT, 'finance_ledger est insupprimable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_finance_dues_events_no_update
+BEFORE UPDATE ON finance_dues_events
+BEGIN
+    SELECT RAISE(ABORT, 'finance_dues_events est en ecriture seule');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_finance_dues_events_no_delete
+BEFORE DELETE ON finance_dues_events
+BEGIN
+    SELECT RAISE(ABORT, 'finance_dues_events est insupprimable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_finance_audit_log_no_update
+BEFORE UPDATE ON finance_audit_log
+BEGIN
+    SELECT RAISE(ABORT, 'finance_audit_log est en ecriture seule');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_finance_audit_log_no_delete
+BEFORE DELETE ON finance_audit_log
+BEGIN
+    SELECT RAISE(ABORT, 'finance_audit_log est insupprimable');
+END;
+"""
+
+DEFAULT_FINANCE_CATEGORIES: tuple[tuple[str, str, int], ...] = (
+    # Dépenses
+    ("Événements", "expense", 10),
+    ("Logistique", "expense", 20),
+    ("Aide sociale", "expense", 30),
+    ("Communication", "expense", 40),
+    ("Transport", "expense", 50),
+    ("Frais bancaires", "expense", 60),
+    ("Autre dépense", "expense", 70),
+    # Recettes
+    ("Cotisations", "income", 10),
+    ("Subventions / Partenariats", "income", 20),
+    ("Billetterie / Événements", "income", 30),
+    ("Dons", "income", 40),
+    ("Autre recette", "income", 50),
+)
 
 
 def _open_configured_connection() -> sqlite3.Connection:
@@ -326,6 +516,15 @@ def get_connection() -> sqlite3.Connection:
         except sqlite3.ProgrammingError:
             pass
     conn = _open_configured_connection()
+    tid = threading.get_ident()
+    with _ALL_CONNS_LOCK:
+        old = _ALL_CONNS.get(tid)
+        if old is not None and old is not conn:
+            try:
+                old.close()
+            except Exception:
+                pass
+        _ALL_CONNS[tid] = conn
     _thread_local.conn = conn
     _thread_local.db_path = current_key
     return conn
@@ -340,6 +539,21 @@ def close_thread_connection() -> None:
         except Exception:
             pass
         _thread_local.conn = None
+    with _ALL_CONNS_LOCK:
+        _ALL_CONNS.pop(threading.get_ident(), None)
+
+
+def close_all_connections() -> None:
+    """Ferme toutes les connexions SQLite ouvertes (arrêt serveur / nettoyage tests)."""
+    close_thread_connection()
+    with _ALL_CONNS_LOCK:
+        conns = list(_ALL_CONNS.values())
+        _ALL_CONNS.clear()
+    for c in conns:
+        try:
+            c.close()
+        except Exception:
+            pass
 
 
 @contextmanager
@@ -356,11 +570,33 @@ def db_session() -> Iterator[sqlite3.Connection]:
         raise
 
 
+@contextmanager
+def finance_immediate_tx(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
+    """Transaction SQLite BEGIN IMMEDIATE sérialisée (chaînage SHA-256, numérotation unique, FK ON)."""
+    conn.execute("PRAGMA foreign_keys=ON;")
+    if conn.in_transaction:
+        conn.commit()
+    prev_iso = conn.isolation_level
+    conn.isolation_level = None
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            yield conn
+            conn.execute("COMMIT")
+        except Exception:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            raise
+    finally:
+        conn.isolation_level = prev_iso
+
+
 def init_db() -> None:
     """Initialise toutes les tables SQLite, active WAL (persistant) et applique les migrations légères."""
     with db_session() as conn:
         conn.execute("PRAGMA journal_mode=WAL;")
         conn.executescript(SCHEMA_SQL)
+        conn.executescript(FINANCE_IMMUTABLE_TRIGGERS_SQL)
         # Migrations sûres sur une base existante
         existing_cols = {
             row["name"] for row in conn.execute("PRAGMA table_info(housing_listings)").fetchall()
@@ -424,6 +660,28 @@ def init_db() -> None:
                 'moderation'
             )
             """
+        )
+
+        # Paramètre d'affichage de la synthèse publique /transparence (désactivé par défaut)
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO settings (key, value, label, category)
+            VALUES (
+                'finance_public_summary_enabled',
+                '0',
+                'Activer la page publique /transparence (totaux financiers sans données personnelles)',
+                'finance'
+            )
+            """
+        )
+
+        # Catégories financières par défaut (idempotent)
+        conn.executemany(
+            """
+            INSERT OR IGNORE INTO finance_categories (name, kind, sort_order, is_active)
+            VALUES (?, ?, ?, 1)
+            """,
+            DEFAULT_FINANCE_CATEGORIES,
         )
 
         # Auto-nettoyage sûr d'éventuelles lignes enfants orphelines (cohérence FK garantie)

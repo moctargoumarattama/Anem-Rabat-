@@ -1,0 +1,333 @@
+{% extends "tresorerie/base_finance.html" %}
+
+{% block finance_content %}
+<div class="fin-head fin-no-print">
+  <div>
+    <h1>Bilan financier annuel</h1>
+    <p>Synthèse officielle prête pour l'Assemblée Générale, exportable en Excel (.xlsx), CSV ou PDF imprimable.</p>
+  </div>
+  <div class="fin-head-controls">
+    {% if years %}
+    <form method="GET" action="/tresorerie/bilan" class="fin-year-form">
+      <label for="b-year">Exercice</label>
+      <select id="b-year" name="year_id" data-auto-submit>
+        {% for y in years %}
+        <option value="{{ y.id }}" {% if active_year and y.id == active_year.id %}selected{% endif %}>
+          {{ y.label }}{% if y.status == 'closed' %} (Clôturé){% endif %}
+        </option>
+        {% endfor %}
+      </select>
+      {% if show_annex %}<input type="hidden" name="show_annex" value="1">{% endif %}
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+{% if not active_year or not report %}
+<div class="fin-card">
+  <p>Aucun exercice disponible pour générer un bilan. {% if can_write %}<a href="/tresorerie/budgets">Créer un exercice &rarr;</a>{% endif %}</p>
+</div>
+{% else %}
+
+<div class="fin-actions-bar fin-no-print">
+  <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">Imprimer / PDF</button>
+  <a href="/tresorerie/bilan/export.xlsx?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Télécharger Excel (.xlsx)</a>
+  <a href="/tresorerie/bilan/export.csv?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Télécharger CSV</a>
+  {% if show_annex %}
+  <a href="/tresorerie/bilan?year_id={{ active_year.id }}" class="btn btn-ghost-dark btn-sm">Masquer l'annexe nominative (Vue AG)</a>
+  {% else %}
+  <a href="/tresorerie/bilan?year_id={{ active_year.id }}&show_annex=1" class="btn btn-outline btn-sm">Afficher l'annexe nominative (Bureau)</a>
+  {% endif %}
+</div>
+
+<!-- En-tête officiel (visible à l'écran et à l'impression) -->
+<section class="fin-card">
+  <div class="fin-receipt-header" style="margin-bottom:.9rem;">
+    <div style="display:flex;align-items:center;gap:.85rem;">
+      <img src="/static/uploads/brand/logo-anem.webp" alt="ANEM Rabat" width="54" height="54" style="border-radius:50%;">
+      <div>
+        <strong style="font-size:1.15rem;color:var(--brand-green-dark);display:block;">ANEM Rabat — Bilan Financier {{ active_year.label }}</strong>
+        <span style="font-size:.85rem;color:var(--ink-muted);">
+          Période : {{ active_year.start_date }} au {{ active_year.end_date }} ·
+          Statut : <strong>{{ 'Clôturé' if active_year.status == 'closed' else 'Ouvert (provisoire)' }}</strong>
+        </span>
+      </div>
+    </div>
+    <div style="text-align:right;font-size:.8rem;color:var(--ink-muted);">
+      <div>Édité le : <span class="fin-mono">{{ report.generated_at[:19].replace('T', ' ') }} UTC</span></div>
+      <div>Empreinte SHA-256 : <span class="fin-mono">{{ report.year_head_hash[:24] }}…</span></div>
+    </div>
+  </div>
+
+  <!-- Synthèse globale -->
+  <div class="fin-kpi-grid fin-kpi-grid--4" style="margin-bottom:0;">
+    <div class="fin-kpi">
+      <span class="fin-kpi-label">Solde d'ouverture</span>
+      <span class="fin-kpi-value">{{ format_dh(report.totals.opening_balance_cents) }}</span>
+    </div>
+    <div class="fin-kpi">
+      <span class="fin-kpi-label">Total recettes nettes</span>
+      <span class="fin-kpi-value fin-kpi-value--in">{{ format_dh(report.totals.total_income_cents) }}</span>
+      <span class="fin-kpi-sub">Prévu : {{ format_dh(report.planned_income_total) }}</span>
+    </div>
+    <div class="fin-kpi">
+      <span class="fin-kpi-label">Total dépenses nettes</span>
+      <span class="fin-kpi-value fin-kpi-value--out">{{ format_dh(report.totals.total_expense_cents) }}</span>
+      <span class="fin-kpi-sub">Prévu : {{ format_dh(report.planned_expense_total) }}</span>
+    </div>
+    <div class="fin-kpi fin-kpi--primary">
+      <span class="fin-kpi-label">Solde de clôture / net</span>
+      <span class="fin-kpi-value">{{ format_dh(report.totals.closing_balance_cents) }}</span>
+      <span class="fin-kpi-sub">Variation : {{ format_dh(report.totals.net_change_cents, signed=True) }}</span>
+    </div>
+  </div>
+</section>
+
+<!-- Recettes & Dépenses Prévu / Réel / Écart -->
+<div class="fin-grid-2">
+  <section class="fin-card">
+    <div class="fin-card-head">
+      <h2>Recettes par catégorie</h2>
+    </div>
+    <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Bilan recettes par catégorie">
+      <table class="fin-table">
+        <thead>
+          <tr>
+            <th>Catégorie</th>
+            <th class="fin-num">Prévu</th>
+            <th class="fin-num">Réel</th>
+            <th class="fin-num">Écart</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for line in report.income_lines %}
+          <tr>
+            <td>{{ line.name }}</td>
+            <td class="fin-num">{{ format_dh(line.planned_cents) }}</td>
+            <td class="fin-num">{{ format_dh(line.actual_cents) }}</td>
+            <td class="fin-num">{{ format_dh(line.variance_cents, signed=True) }}</td>
+          </tr>
+          {% endfor %}
+          <tr style="background:#EFF6F2;font-weight:800;">
+            <td>Total recettes</td>
+            <td class="fin-num">{{ format_dh(report.planned_income_total) }}</td>
+            <td class="fin-num">{{ format_dh(report.totals.total_income_cents) }}</td>
+            <td class="fin-num">{{ format_dh(report.income_variance_total, signed=True) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="fin-card">
+    <div class="fin-card-head">
+      <h2>Dépenses par catégorie</h2>
+    </div>
+    <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Bilan dépenses par catégorie">
+      <table class="fin-table">
+        <thead>
+          <tr>
+            <th>Catégorie</th>
+            <th class="fin-num">Prévu</th>
+            <th class="fin-num">Réel</th>
+            <th class="fin-num">Écart</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for line in report.expense_lines %}
+          <tr>
+            <td>{{ line.name }}</td>
+            <td class="fin-num">{{ format_dh(line.planned_cents) }}</td>
+            <td class="fin-num">{{ format_dh(line.actual_cents) }}</td>
+            <td class="fin-num">{{ format_dh(line.variance_cents, signed=True) }}</td>
+          </tr>
+          {% endfor %}
+          <tr style="background:#EFF6F2;font-weight:800;">
+            <td>Total dépenses</td>
+            <td class="fin-num">{{ format_dh(report.planned_expense_total) }}</td>
+            <td class="fin-num">{{ format_dh(report.totals.total_expense_cents) }}</td>
+            <td class="fin-num">{{ format_dh(report.expense_variance_total, signed=True) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- Synthèse cotisations par profil (Vue AG anonyme) & Modes de paiement -->
+<div class="fin-grid-2">
+  <section class="fin-card">
+    <div class="fin-card-head">
+      <h2>Synthèse cotisations par profil (Vue AG sans noms)</h2>
+      <span class="fin-badge fin-badge--in">{{ report.dues_summary.recovery_rate_pct }} % recouvré</span>
+    </div>
+    <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Synthèse cotisations par profil">
+      <table class="fin-table">
+        <thead>
+          <tr>
+            <th>Profil</th>
+            <th class="fin-num">Payés</th>
+            <th class="fin-num">Partiels</th>
+            <th class="fin-num">Exon.</th>
+            <th class="fin-num">Non payés</th>
+            <th class="fin-num">Encaissé</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in report.dues_summary.by_profile.values() %}
+          <tr>
+            <td><strong>{{ p.profile }}</strong></td>
+            <td class="fin-num">{{ p.paid }}</td>
+            <td class="fin-num">{{ p.partial }}</td>
+            <td class="fin-num">{{ p.exempt }}</td>
+            <td class="fin-num">{{ p.unpaid }}</td>
+            <td class="fin-num">{{ format_dh(p.collected_cents) }}</td>
+          </tr>
+          {% endfor %}
+          <tr style="background:#EFF6F2;font-weight:800;">
+            <td>Total ({{ report.dues_summary.total_members }})</td>
+            <td class="fin-num">{{ report.dues_summary.paid_count }}</td>
+            <td class="fin-num">{{ report.dues_summary.partial_count }}</td>
+            <td class="fin-num">{{ report.dues_summary.exempt_count }}</td>
+            <td class="fin-num">{{ report.dues_summary.unpaid_count }}</td>
+            <td class="fin-num">{{ format_dh(report.dues_summary.total_collected_cents) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="fin-card">
+    <div class="fin-card-head">
+      <h2>Ventilation par mode de paiement</h2>
+    </div>
+    {% if report.payment_breakdown %}
+    <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Ventilation modes de paiement">
+      <table class="fin-table">
+        <thead>
+          <tr>
+            <th>Mode</th>
+            <th class="fin-num">Entrées</th>
+            <th class="fin-num">Sorties</th>
+            <th class="fin-num">Net</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for pm in report.payment_breakdown %}
+          <tr>
+            <td><strong>{{ pm.label }}</strong> ({{ pm.ops_count }})</td>
+            <td class="fin-num">{{ format_dh(pm.in_cents) }}</td>
+            <td class="fin-num">{{ format_dh(pm.out_cents) }}</td>
+            <td class="fin-num">{{ format_dh(pm.net_cents, signed=True) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="muted">Aucune opération enregistrée sur cet exercice.</p>
+    {% endif %}
+  </section>
+</div>
+
+<!-- Contre-passations -->
+<section class="fin-card">
+  <div class="fin-card-head">
+    <h2>Liste des contre-passations ({{ report.reversals|length }})</h2>
+  </div>
+  {% if report.reversals %}
+  <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Liste des contre-passations">
+    <table class="fin-table fin-table--stack">
+      <thead>
+        <tr>
+          <th>Réf. annulation</th>
+          <th>Écriture d'origine</th>
+          <th>Date</th>
+          <th class="fin-num">Montant</th>
+          <th>Motif</th>
+          <th>Auteur</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rv in report.reversals %}
+        <tr>
+          <td data-label="Réf."><span class="fin-mono">{{ rv.entry_uid }}</span></td>
+          <td data-label="Origine"><span class="fin-mono">{{ rv.original_uid }}</span> — {{ rv.original_label }}</td>
+          <td data-label="Date">{{ rv.entry_date }}</td>
+          <td data-label="Montant" class="fin-num">{{ format_dh(rv.amount_cents) }}</td>
+          <td data-label="Motif">{{ rv.reversal_reason }}</td>
+          <td data-label="Auteur">{{ rv.created_by_name }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">Aucune contre-passation sur cet exercice.</p>
+  {% endif %}
+</section>
+
+{% if show_annex %}
+<!-- Annexe nominative (réservée au bureau, masquée par défaut sur la vue AG) -->
+<section class="fin-card">
+  <div class="fin-card-head">
+    <h2>Annexe nominative des cotisations (usage interne bureau uniquement)</h2>
+    <span class="fin-badge fin-badge--warn">Confidentiel bureau</span>
+  </div>
+  <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Annexe nominative cotisations">
+    <table class="fin-table fin-table--stack">
+      <thead>
+        <tr>
+          <th>Nom complet</th>
+          <th>Profil</th>
+          <th>Statut</th>
+          <th class="fin-num">Attendu</th>
+          <th class="fin-num">Versé</th>
+          <th class="fin-num">Reste</th>
+          <th>Dernier reçu</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in report.dues_members %}
+        <tr>
+          <td data-label="Membre"><strong>{{ m.full_name }}</strong></td>
+          <td data-label="Profil">{{ m.profile_status }}</td>
+          <td data-label="Statut">{{ m.dues_status }}</td>
+          <td data-label="Attendu" class="fin-num">{{ format_dh(m.expected_cents) }}</td>
+          <td data-label="Versé" class="fin-num">{{ format_dh(m.paid_cents) }}</td>
+          <td data-label="Reste" class="fin-num">{{ format_dh(m.remaining_cents) }}</td>
+          <td data-label="Reçu"><span class="fin-mono">{{ m.latest_receipt or '—' }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<!-- Empreinte complète & Signatures -->
+<section class="fin-card">
+  <p style="margin:0 0 .35rem;font-size:.82rem;color:var(--ink-muted);">
+    <strong>Empreinte SHA-256 finale du grand livre ({{ report.year_head_uid }}) :</strong>
+    <span class="fin-mono">{{ report.year_head_hash }}</span>
+  </p>
+  <p style="margin:0;font-size:.8rem;color:var(--ink-muted);">
+    Document édité depuis l'espace Trésorerie ANEM Rabat le {{ report.generated_at[:19].replace('T', ' ') }} UTC par {{ finance_actor.full_name }}.
+  </p>
+  <div class="fin-signatures">
+    <div class="fin-sig-box">
+      <strong>Le Président</strong>
+      <span>Nom &amp; signature</span>
+    </div>
+    <div class="fin-sig-box">
+      <strong>La Trésorière</strong>
+      <span>Nom &amp; signature</span>
+    </div>
+    <div class="fin-sig-box">
+      <strong>Le Commissaire aux comptes</strong>
+      <span>Nom &amp; visa</span>
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

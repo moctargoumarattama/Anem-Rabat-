@@ -1,0 +1,83 @@
+{% extends "tresorerie/base_finance.html" %}
+
+{% block finance_content %}
+<div class="fin-actions-bar fin-no-print">
+  <a href="/tresorerie/cotisations?year_id={{ receipt.year_id }}" class="btn btn-outline btn-sm">&larr; Retour aux cotisations</a>
+  <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">Imprimer / Enregistrer en PDF</button>
+  {% if receipt.whatsapp_url %}
+  <a href="{{ receipt.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-accent btn-sm">Envoyer sur WhatsApp</a>
+  {% endif %}
+</div>
+
+<article class="fin-receipt-sheet">
+  <header class="fin-receipt-header">
+    <div style="display:flex;align-items:center;gap:.8rem;">
+      <img src="/static/uploads/brand/logo-anem.webp" alt="ANEM Rabat" width="54" height="54" style="border-radius:50%;">
+      <div>
+        <strong style="font-size:1.1rem;color:var(--brand-green-dark);display:block;">ANEM Rabat</strong>
+        <span style="font-size:.82rem;color:var(--ink-muted);">Association des Nigériens Élèves, Étudiants et Stagiaires au Maroc</span>
+      </div>
+    </div>
+    <div style="text-align:right;">
+      <div style="font-size:.76rem;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-muted);font-weight:700;">Reçu de cotisation</div>
+      <div class="fin-mono" style="font-size:1.12rem;font-weight:800;color:var(--brand-green-dark);">{{ receipt.receipt_number }}</div>
+    </div>
+  </header>
+
+  {% if receipt.is_reversed %}
+  <div class="fin-banner fin-banner--err">
+    <span><strong>REÇU ANNULÉ (CONTRE-PASSÉ)</strong> le {{ receipt.reversed_at[:10] }} — Motif : {{ receipt.reversal_reason }}</span>
+  </div>
+  {% endif %}
+
+  <dl class="fin-receipt-grid">
+    <div class="fin-receipt-box">
+      <dt>Membre</dt>
+      <dd>{{ receipt.member_name_snapshot }}</dd>
+      <div style="font-size:.8rem;color:var(--ink-muted);margin-top:.15rem;">
+        {{ receipt.member_status_snapshot }}{% if receipt.school %} · {{ receipt.school }}{% endif %}
+      </div>
+    </div>
+    <div class="fin-receipt-box">
+      <dt>Exercice / Mandat</dt>
+      <dd>{{ receipt.year_label }}</dd>
+      <div style="font-size:.8rem;color:var(--ink-muted);margin-top:.15rem;">Date : {{ receipt.entry_date or receipt.created_at[:10] }}</div>
+    </div>
+    <div class="fin-receipt-box">
+      <dt>Montant versé</dt>
+      <dd style="font-size:1.25rem;color:var(--brand-green-dark);">{{ format_dh(receipt.amount_cents) }}</dd>
+      <div style="font-size:.8rem;color:var(--ink-muted);margin-top:.15rem;">Mode : {{ receipt.payment_method_label }}</div>
+    </div>
+    <div class="fin-receipt-box">
+      <dt>Situation annuelle</dt>
+      <dd>
+        {% if receipt.is_reversed %}
+          Annulé
+        {% elif receipt.remaining_cents > 0 %}
+          Partiel — Reste {{ format_dh(receipt.remaining_cents) }}
+        {% else %}
+          Cotisation soldée ✓
+        {% endif %}
+      </dd>
+      <div style="font-size:.8rem;color:var(--ink-muted);margin-top:.15rem;">
+        Cumul versé : {{ format_dh(receipt.net_paid_year_cents) }} / {{ format_dh(receipt.expected_cents_snapshot) }}
+      </div>
+    </div>
+  </dl>
+
+  {% if receipt.reason %}
+  <p style="font-size:.88rem;color:var(--ink-muted);margin:0 0 1rem;"><strong>Note :</strong> {{ receipt.reason }}</p>
+  {% endif %}
+
+  <footer style="padding-top:.9rem;border-top:1px solid #DCE7E1;display:flex;flex-wrap:wrap;justify-content:space-between;gap:.6rem;font-size:.78rem;color:var(--ink-muted);">
+    <div>
+      Encaissé par : <strong>{{ receipt.created_by_name }}</strong><br>
+      Référence grand livre : <span class="fin-mono">{{ receipt.entry_uid }}</span>
+    </div>
+    <div style="text-align:right;">
+      Horodatage UTC : <span class="fin-mono">{{ receipt.created_at }}</span><br>
+      Empreinte SHA-256 : <span class="fin-mono">{{ receipt.event_hash[:24] }}…</span>
+    </div>
+  </footer>
+</article>
+{% endblock %}

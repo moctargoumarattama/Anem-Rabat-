@@ -1,0 +1,876 @@
+/* ==========================================================================
+   ANEM Rabat — Espace Trésorerie & Cotisations (Mobile-first + Print PDF)
+   ========================================================================== */
+
+.fin-body {
+  background: #F4F7F5;
+  color: var(--ink);
+}
+
+.btn-accent {
+  background: var(--brand-orange, #E05206);
+  color: #fff;
+  border: 1.5px solid var(--brand-orange, #E05206);
+  font-weight: 700;
+}
+
+.btn-accent:hover {
+  background: #C44404;
+  border-color: #C44404;
+  color: #fff;
+}
+
+/* Barre supérieure & identité */
+.fin-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 2px 10px rgba(15, 42, 34, 0.06);
+}
+
+.fin-topbar-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem 0.85rem;
+  min-height: 60px;
+  padding-block: 0.45rem;
+}
+
+.fin-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  text-decoration: none;
+  color: var(--brand-green);
+  font-size: 0.98rem;
+}
+
+.fin-brand img {
+  border-radius: 50%;
+}
+
+.fin-brand-sub {
+  color: var(--ink-muted);
+  font-weight: 500;
+  font-size: 0.88rem;
+}
+
+.fin-user-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.fin-role-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: #E8F3EE;
+  color: var(--brand-green-dark);
+  border: 1px solid #C6DED3;
+}
+
+.fin-role-chip--lecture {
+  background: #EEF2F7;
+  color: #334155;
+  border-color: #CBD5E1;
+}
+
+/* Navigation horizontale défilable */
+.fin-nav {
+  background: var(--brand-green);
+}
+
+.fin-nav-scroll {
+  display: flex;
+  gap: 0.3rem;
+  overflow-x: auto;
+  padding: 0.5rem 0;
+  scrollbar-width: none;
+}
+
+.fin-nav-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.fin-nav-scroll a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.48rem 0.95rem;
+  border-radius: 999px;
+  color: #E3EFEA;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.87rem;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.fin-nav-scroll a:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+.fin-nav-scroll a[aria-current="page"] {
+  background: #fff;
+  color: var(--brand-green-dark);
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(7, 30, 22, 0.2);
+}
+
+.fin-main {
+  padding: 1.4rem 0 3.5rem;
+}
+
+/* En-tête de page & sélecteur d'exercice */
+.fin-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.9rem 1.2rem;
+  margin-bottom: 1.25rem;
+}
+
+.fin-head h1 {
+  margin: 0 0 0.25rem;
+  font-size: clamp(1.35rem, 2.6vw, 1.75rem);
+  color: var(--brand-green-dark);
+}
+
+.fin-head p {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.94rem;
+}
+
+.fin-head-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.fin-year-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.3rem 0.55rem;
+}
+
+.fin-year-form label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  margin: 0;
+}
+
+.fin-year-form select {
+  border: 0;
+  background: transparent;
+  font-weight: 700;
+  color: var(--brand-green-dark);
+  padding: 0.25rem 0.35rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+/* Cartes & KPIs */
+.fin-card {
+  background: #fff;
+  border: 1px solid #DCE7E1;
+  border-radius: 16px;
+  padding: 1.15rem 1.25rem;
+  box-shadow: 0 3px 12px rgba(15, 42, 34, 0.04);
+  margin-bottom: 1.15rem;
+}
+
+.fin-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.95rem;
+}
+
+.fin-card-head h2,
+.fin-card h2 {
+  margin: 0;
+  font-size: 1.08rem;
+  color: var(--brand-green-dark);
+}
+
+.fin-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+  margin-bottom: 1.25rem;
+}
+
+@media (min-width: 760px) {
+  .fin-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1120px) {
+  .fin-kpi-grid--6 {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .fin-kpi-grid--4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.fin-kpi {
+  background: #fff;
+  border: 1.5px solid #DCE7E1;
+  border-radius: 15px;
+  padding: 0.95rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  box-shadow: 0 3px 10px rgba(15, 42, 34, 0.035);
+}
+
+.fin-kpi--primary {
+  background: linear-gradient(150deg, #0F4C3A 0%, #14634C 100%);
+  border-color: #0F4C3A;
+  color: #fff;
+}
+
+.fin-kpi--primary .fin-kpi-label,
+.fin-kpi--primary .fin-kpi-sub {
+  color: rgba(255, 255, 255, 0.84);
+}
+
+.fin-kpi-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ink-muted);
+}
+
+.fin-kpi-value {
+  font-size: clamp(1.1rem, 2.2vw, 1.45rem);
+  font-weight: 800;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.fin-kpi-value--in { color: #0E6A47; }
+.fin-kpi-value--out { color: #B93815; }
+.fin-kpi-value--ok { color: #0E6A47; }
+.fin-kpi-value--warn { color: #B45309; }
+.fin-kpi-value--err { color: #B91C1C; }
+
+.fin-kpi-sub {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  line-height: 1.35;
+}
+
+/* Bandeaux d'alerte & actions rapides */
+.fin-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-bottom: 1.15rem;
+}
+
+.fin-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem 1rem;
+  padding: 0.85rem 1.1rem;
+  border-radius: 13px;
+  border: 1px solid #C8DDD3;
+  background: #EFF8F3;
+  color: #102A20;
+  margin-bottom: 1.1rem;
+  font-size: 0.91rem;
+}
+
+.fin-banner--warn {
+  background: #FFF6ED;
+  border-color: #F4C49B;
+  color: #7C2D12;
+}
+
+.fin-banner--err {
+  background: #FEF2F2;
+  border-color: #FECACA;
+  color: #991B1B;
+}
+
+.fin-banner--muted {
+  background: #F1F5F9;
+  border-color: #CBD5E1;
+  color: #334155;
+}
+
+/* Badges & pilules statut */
+.fin-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.22rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.fin-badge--in,
+.fin-badge--paid,
+.fin-badge--ok {
+  background: #E6F6EE;
+  color: #0D613F;
+  border: 1px solid #B7E4CE;
+}
+
+.fin-badge--out,
+.fin-badge--unpaid,
+.fin-badge--err {
+  background: #FEECEB;
+  color: #A62619;
+  border: 1px solid #F7C2BC;
+}
+
+.fin-badge--partial,
+.fin-badge--warn,
+.fin-badge--reversal {
+  background: #FFF3E0;
+  color: #9A4A05;
+  border: 1px solid #F8CFA0;
+}
+
+.fin-badge--exempt,
+.fin-badge--info {
+  background: #EBF3FE;
+  color: #1E4D8C;
+  border: 1px solid #C2DAFA;
+}
+
+.fin-badge--muted {
+  background: #EEF2F5;
+  color: #475569;
+  border: 1px solid #CBD5E1;
+}
+
+.fin-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.82rem;
+  word-break: break-all;
+}
+
+/* Barres visuelles Prévu vs Réel (CSS pur, zéro librairie) */
+.fin-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.1rem;
+}
+
+@media (min-width: 900px) {
+  .fin-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.fin-bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.fin-bar-item-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+  margin-bottom: 0.32rem;
+  font-size: 0.88rem;
+}
+
+.fin-bar-name {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.fin-bar-nums {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+}
+
+.fin-bar-nums strong {
+  color: var(--ink);
+}
+
+.fin-bar-track {
+  position: relative;
+  height: 11px;
+  background: #E9F0EC;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.fin-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand-green);
+  transition: width 0.25s ease;
+}
+
+.fin-bar-fill--expense {
+  background: var(--brand-orange);
+}
+
+.fin-bar-fill--over {
+  background: #C81E1E;
+}
+
+.fin-bar-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+  margin-top: 0.22rem;
+}
+
+/* Filtres compacts */
+.fin-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.65rem;
+  align-items: end;
+}
+
+.fin-filters .field {
+  margin: 0;
+}
+
+.fin-filters label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  margin-bottom: 0.25rem;
+}
+
+.fin-filters input,
+.fin-filters select {
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid #CCD8D2;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 0.88rem;
+}
+
+/* Tables responsives (@container -> cartes empilées sur petits écrans) */
+.fin-table-wrap {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+  border-radius: 12px;
+  border: 1px solid #E2ECE7;
+  background: #fff;
+}
+
+.fin-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.88rem;
+}
+
+.fin-table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background: #EFF6F2;
+  color: var(--brand-green-dark);
+  font-weight: 700;
+  text-align: left;
+  padding: 0.68rem 0.78rem;
+  border-bottom: 1.5px solid #D3E3DB;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+}
+
+.fin-table tbody td {
+  padding: 0.68rem 0.78rem;
+  border-bottom: 1px solid #EDF2EF;
+  vertical-align: top;
+}
+
+.fin-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.fin-table tbody tr.is-reversed {
+  background: #FAFAFA;
+  color: #64748B;
+}
+
+.fin-table tbody tr.is-reversed .fin-row-title {
+  text-decoration: line-through;
+}
+
+.fin-table tbody tr.is-reversal {
+  background: #FFF9F2;
+}
+
+.fin-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.fin-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+@container (width < 680px) {
+  .fin-table--stack,
+  .fin-table--stack thead,
+  .fin-table--stack tbody,
+  .fin-table--stack tr,
+  .fin-table--stack th,
+  .fin-table--stack td {
+    display: block;
+  }
+
+  .fin-table--stack thead {
+    display: none;
+  }
+
+  .fin-table--stack tr {
+    padding: 0.75rem 0.85rem;
+    border-bottom: 2px solid #E2ECE7;
+  }
+
+  .fin-table--stack td {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.32rem 0;
+    border-bottom: 1px dashed #EEF3F0;
+    text-align: right;
+  }
+
+  .fin-table--stack td:last-child {
+    border-bottom: 0;
+    padding-top: 0.5rem;
+  }
+
+  .fin-table--stack td[data-label]::before {
+    content: attr(data-label);
+    font-weight: 700;
+    color: var(--ink-muted);
+    font-size: 0.78rem;
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  .fin-table--stack .fin-row-actions {
+    justify-content: flex-end;
+  }
+}
+
+/* Modales <dialog> modernes (confinement du scroll selon Modern Web Guidance) */
+dialog.fin-dialog {
+  width: min(560px, calc(100vw - 1.5rem));
+  max-height: min(90dvh, 780px);
+  padding: 0;
+  border: 1px solid #D4E2DB;
+  border-radius: 18px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 24px 60px rgba(8, 34, 25, 0.26);
+  margin: auto;
+  overflow: hidden;
+}
+
+dialog.fin-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.fin-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.fin-dialog::backdrop {
+  background: rgba(11, 35, 27, 0.52);
+  backdrop-filter: blur(3px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.fin-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid #E5EEE9;
+  background: #F7FBF9;
+}
+
+.fin-dialog-head h1,
+.fin-dialog-head h2 {
+  margin: 0;
+  font-size: 1.08rem;
+  color: var(--brand-green-dark);
+}
+
+.fin-dialog-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid #D4E2DB;
+  background: #fff;
+  color: var(--ink);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.fin-dialog-body {
+  padding: 1.15rem 1.25rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.fin-dialog-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  padding: 0.9rem 1.25rem;
+  border-top: 1px solid #E5EEE9;
+  background: #FAFDFB;
+}
+
+.fin-form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.8rem;
+}
+
+@media (min-width: 560px) {
+  .fin-form-grid--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.fin-no-receipt-warn {
+  padding: 0.7rem 0.9rem;
+  border-radius: 11px;
+  background: #FFF6ED;
+  border: 1px solid #F4C49B;
+  color: #7C2D12;
+  font-size: 0.84rem;
+}
+
+/* Reçu de cotisation & Bilan imprimable */
+.fin-receipt-sheet {
+  max-width: 680px;
+  margin: 0 auto;
+  background: #fff;
+  border: 1.5px solid #CBE0D6;
+  border-radius: 18px;
+  padding: 1.6rem 1.8rem;
+  box-shadow: 0 8px 28px rgba(15, 42, 34, 0.08);
+}
+
+.fin-receipt-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 2px solid var(--brand-green);
+  margin-bottom: 1.2rem;
+}
+
+.fin-receipt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1.2rem;
+}
+
+.fin-receipt-box {
+  background: #F6FAF8;
+  border: 1px solid #DFECE5;
+  border-radius: 12px;
+  padding: 0.75rem 0.95rem;
+}
+
+.fin-receipt-box dt {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--ink-muted);
+  margin-bottom: 0.2rem;
+}
+
+.fin-receipt-box dd {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.fin-signatures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 2rem;
+}
+
+@media (max-width: 640px) {
+  .fin-signatures {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fin-sig-box {
+  border: 1px dashed #B9CEC4;
+  border-radius: 12px;
+  padding: 0.9rem 1rem 3.2rem;
+  text-align: center;
+  font-size: 0.86rem;
+}
+
+.fin-sig-box strong {
+  display: block;
+  color: var(--brand-green-dark);
+  margin-bottom: 0.25rem;
+}
+
+.fin-print-only {
+  display: none;
+}
+
+/* Pagination */
+.fin-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 1rem;
+  font-size: 0.86rem;
+}
+
+.fin-pagination-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.fin-pagination-links a,
+.fin-pagination-links span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 0.6rem;
+  border-radius: 9px;
+  border: 1px solid #D3E1DA;
+  background: #fff;
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.fin-pagination-links a[aria-current="page"] {
+  background: var(--brand-green);
+  color: #fff;
+  border-color: var(--brand-green);
+}
+
+/* Styles d'impression propres (Reçus & Bilan annuel PDF) */
+@media print {
+  body,
+  .fin-body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .fin-topbar,
+  .fin-no-print,
+  #flash-container,
+  #anem-net-banner,
+  #anem-top-progress {
+    display: none !important;
+  }
+
+  .fin-print-only {
+    display: block !important;
+  }
+
+  .fin-main {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .fin-card,
+  .fin-receipt-sheet {
+    box-shadow: none !important;
+    border-color: #CBD5E1 !important;
+    break-inside: avoid;
+  }
+
+  .fin-table-wrap {
+    overflow: visible !important;
+    container-type: normal !important;
+    border: 1px solid #CBD5E1 !important;
+  }
+
+  .fin-table thead th {
+    position: static !important;
+    background: #F1F5F9 !important;
+    color: #000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .fin-signatures {
+    grid-template-columns: repeat(3, 1fr) !important;
+    break-inside: avoid;
+  }
+}

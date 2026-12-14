@@ -32,6 +32,7 @@ from database import close_thread_connection, init_db
 from media import ensure_upload_dirs
 from routers import render_page
 from routers.admin import router as admin_router
+from routers.finance import router as finance_router
 from routers.public import router as public_router
 from seed import seed_all
 
@@ -140,6 +141,8 @@ class RateLimitMiddleware:
             rules.append(("global_post", 25, 60.0))
         if path == "/admin/login" and method == "POST":
             rules.append(("login_post", 10, 300.0))
+        elif path == "/tresorerie/login" and method == "POST":
+            rules.append(("finance_login_post", 10, 300.0))
         elif path == "/api/recherche":
             rules.append(("search_api", 20, 60.0))
 
@@ -220,6 +223,10 @@ class CacheAndSecurityHeadersMiddleware:
                 if path.startswith("/admin"):
                     headers["Cache-Control"] = "no-store"
                     headers["X-Robots-Tag"] = "noindex, nofollow"
+                elif path.startswith("/tresorerie"):
+                    headers["Cache-Control"] = "private, no-store"
+                    headers["Referrer-Policy"] = "no-referrer"
+                    headers["X-Robots-Tag"] = "noindex, nofollow"
                 elif path.startswith("/annonce/"):
                     headers["Cache-Control"] = "no-store"
                     headers["Referrer-Policy"] = "no-referrer"
@@ -255,6 +262,7 @@ app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 app.include_router(public_router)
 app.include_router(admin_router)
+app.include_router(finance_router)
 
 
 def _wants_json(request: Request) -> bool:

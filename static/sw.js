@@ -1,9 +1,9 @@
 /* Service Worker PWA — ANEM Rabat (Zéro écran blanc, gestion réseau 4G/hors-ligne, SWR rapide) */
-const CACHE_NAME = 'anem-rabat-pwa-v58';
+const CACHE_NAME = 'anem-rabat-pwa-v59';
 const CORE_ASSETS = [
   '/offline',
   '/static/css/main.css?v=51',
-  '/static/js/app.js?v=47',
+  '/static/js/app.js?v=48',
   '/static/js/checklist.js?v=11',
   '/static/uploads/brand/logo-anem.webp',
   '/static/uploads/brand/icon-192.png?v=2',
@@ -78,9 +78,13 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Routes sensibles (/admin, /annonce/) : jamais mises en cache, mais si actualisées hors-ligne -> page /offline (zéro écran blanc!)
-  if (url.pathname.startsWith('/admin') || url.pathname.startsWith('/annonce/')) {
-    if (req.mode === 'navigate') {
+  // Routes sensibles (/admin, /tresorerie, /annonce/) : jamais mises en cache (zéro fuite de données ou justificatifs privés)
+  if (
+    url.pathname.startsWith('/admin') ||
+    url.pathname.startsWith('/tresorerie') ||
+    url.pathname.startsWith('/annonce/')
+  ) {
+    if (req.mode === 'navigate' && !url.pathname.startsWith('/tresorerie/justificatifs/')) {
       event.respondWith(
         fetch(req).catch(() => caches.match('/offline').then((r) => r || Response.error())),
       );
@@ -91,7 +95,7 @@ self.addEventListener('fetch', (event) => {
   // API, vidéos lourdes, exports : jamais mis en cache
   if (url.pathname.startsWith('/api/')) return;
   if (url.pathname.startsWith('/static/uploads/videos/') && /\.(mp4|webm)$/i.test(url.pathname)) return;
-  if (url.pathname.endsWith('.ics') || url.pathname.endsWith('.csv')) return;
+  if (url.pathname.endsWith('.ics') || url.pathname.endsWith('.csv') || url.pathname.endsWith('.xlsx')) return;
 
   // CSS & JS versionnés (?v=...) : Cache-First immédiat (0 ms, invalidé au changement de version)
   if (

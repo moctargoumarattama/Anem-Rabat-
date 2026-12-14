@@ -35,6 +35,9 @@ def _load_dotenv(env_path: Path) -> None:
 _load_dotenv(BASE_DIR / ".env")
 
 DATABASE_PATH = Path(os.environ.get("DATABASE_PATH", str(DATA_DIR / "anemrabat.db")))
+FINANCE_RECEIPTS_DIR = Path(
+    os.environ.get("FINANCE_RECEIPTS_DIR", str(DATA_DIR / "finance_receipts"))
+)
 SECRET_KEY = os.environ.get("SECRET_KEY") or "anem-rabat-dev-secret-change-in-production-9f4e2a"
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
 SITE_URL = os.environ.get("SITE_URL", "http://localhost:8000").rstrip("/")

@@ -147,9 +147,16 @@
   };
 
   const recordVisitedPage = () => {
-    if (document.body?.dataset.spaScope === 'admin') return;
+    const scope = document.body?.dataset.spaScope || '';
+    if (scope === 'admin' || scope === 'finance') return;
     const p = window.location.pathname || '/';
-    if (p === '/offline' || p.startsWith('/admin') || p.startsWith('/annonce/') || p.startsWith('/api/')) return;
+    if (
+      p === '/offline' ||
+      p.startsWith('/admin') ||
+      p.startsWith('/tresorerie') ||
+      p.startsWith('/annonce/') ||
+      p.startsWith('/api/')
+    ) return;
     const h1 = (document.querySelector('main h1')?.textContent || '').replace(/\s+/g, ' ').trim();
     const fallback = (document.title || '').split('—')[0].trim();
     const title = FRIENDLY_PAGE_TITLES[p] || h1 || fallback || p;
@@ -171,10 +178,12 @@
     try {
       actionPath = new URL(rawAction, window.location.origin).pathname;
     } catch {}
-    // Jamais de brouillon sur login, mots de passe, déconnexion ou boutons de modération/suppression
+    // Jamais de brouillon sur login, mots de passe, trésorerie, déconnexion ou boutons de modération/suppression
     if (
       actionPath === '/admin/login' ||
       actionPath === '/admin/logout' ||
+      actionPath.startsWith('/tresorerie') ||
+      actionPath.startsWith('/admin/tresorerie-comptes') ||
       actionPath.includes('/password') ||
       /\/(delete|reject|approve|activate|toggle|extend|purge-expired|read)$/.test(actionPath)
     ) {
@@ -835,8 +844,8 @@
       return false;
     }
     if (url.origin !== window.location.origin) return false;
-    if (url.pathname.startsWith('/static/') || url.pathname.startsWith('/api/')) return false;
-    if (/\.(ics|csv|db|pdf|webp|jpg|jpeg|png|mp4|webm)$/i.test(url.pathname)) return false;
+    if (url.pathname.startsWith('/static/') || url.pathname.startsWith('/api/') || url.pathname.startsWith('/tresorerie')) return false;
+    if (/\.(ics|csv|xlsx|db|pdf|webp|jpg|jpeg|png|mp4|webm)$/i.test(url.pathname)) return false;
 
     if (isAdminScope) {
       if (!url.pathname.startsWith('/admin')) return false;

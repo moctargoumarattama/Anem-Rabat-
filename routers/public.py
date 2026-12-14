@@ -15,6 +15,12 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from config import SITE_URL, STATIC_DIR, UPLOADS_DIR, build_whatsapp_url, normalize_whatsapp
 from ai_search import invalidate_search_cache, search_site_with_ai
 from database import db_session
+from finance import (
+    build_annual_report,
+    get_finance_year,
+    is_public_transparency_enabled,
+    list_finance_years,
+)
 from media import delete_upload_file, save_uploaded_image, save_uploaded_video
 from models import (
     AD_TOKEN_MAX_FAILS,
@@ -190,6 +196,7 @@ def robots_txt(request: Request):
         "User-agent: *\n"
         "Allow: /\n"
         "Disallow: /admin\n"
+        "Disallow: /tresorerie\n"
         "Disallow: /annonce/\n"
         "Disallow: /api/\n"
         f"Sitemap: {base}/sitemap.xml\n"
@@ -1551,3 +1558,63 @@ def recensement_submit(
     else:
         flash(request, f"Merci {fn} ! Vos informations de recensement ont été mises à jour.", "success")
     return RedirectResponse("/recensement?ok=1", status_code=303)
+
+
+# ---------------------------------------------------------------------------
+# Synthèse financière publique /transparence (404 tant que désactivée)
+# ---------------------------------------------------------------------------
+
+@router.get("/transparence")
+def public_transparence_page(request: Request, year_id: int | None = Query(default=None)):
+    with db_session() as conn:
+        if not is_public_transparency_enabled(conn):
+            raise HTTPException(status_code=404, detail="Page introuvable.")
+        years = list_finance_years(conn)
+        active_year = get_finance_year(conn, year_id)
+        public_summary = None
+        if active_year:
+            full = build_annual_report(conn, active_year)
+            # Filtre strictement aux totaux agrégés et catégories : ZÉRO nom, email, WhatsApp, reçu ou justificatif
+            public_summary = {
+                "year_label": active_year["label"],
+                "start_date": active_year["start_date"],
+                "end_date": active_year["end_date"],
+                "status": active_year["status"],
+                "opening_balance_cents": full["totals"]["opening_balance_cents"],
+                "total_income_cents": full["totals"]["total_income_cents"],
+                "total_expense_cents": full["totals"]["total_expense_cents"],
+                "closing_balance_cents": full["totals"]["closing_balance_cents"],
+                "planned_income_total": full["planned_income_total"],
+                "planned_expense_total": full["planned_expense_total"],
+                "income_lines": [
+                    {
+                        "name": ln["name"],
+                        "planned_cents": ln["planned_cents"],
+                        "actual_cents": ln["actual_cents"],
+                        "bar_pct": ln["bar_pct"],
+                    }
+                    for ln in full["income_lines"]
+                ],
+                "expense_lines": [
+                    {
+                        "name": ln["name"],
+                        "planned_cents": ln["planned_cents"],
+                        "actual_cents": ln["actual_cents"],
+                        "bar_pct": ln["bar_pct"],
+                    }
+                    for ln in full["expense_lines"]
+                ],
+            }
+
+    return render_page(
+        request,
+        "transparence.html",
+        {
+            "years": [{"id": y["id"], "label": y["label"], "status": y["status"]} for y in years],
+            "active_year_id": active_year["id"] if active_year else None,
+            "summary": public_summary,
+        },
+        active_nav="transparence",
+        page_title="Transparence financière — ANEM Rabat",
+        page_description="Synthèse globale des comptes par catégorie de l'ANEM Rabat.",
+    )

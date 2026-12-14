@@ -1,0 +1,195 @@
+{% extends "admin/base_admin.html" %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="/static/css/finance.css?v=1">
+{% endblock %}
+
+{% block admin_content %}
+<div class="admin-head">
+  <div>
+    <h1>Comptes Trésorerie &amp; Transparence</h1>
+    <p>Créez des accès dédiés pour la trésorière et les vérificateurs en lecture seule, sans donner accès au reste de l'administration.</p>
+  </div>
+  <a href="/tresorerie" class="btn btn-primary btn-sm" data-no-spa>Ouvrir la Trésorerie &rarr;</a>
+</div>
+
+<div class="fin-grid-2">
+  <!-- Création d'un compte -->
+  <section class="fin-card">
+    <div class="fin-card-head">
+      <h2>Créer un compte trésorerie</h2>
+    </div>
+    <form method="POST" action="/admin/tresorerie-comptes/create" class="fin-form-grid" data-no-draft data-no-spa>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <div class="field">
+        <label for="fin-new-username">Identifiant de connexion *</label>
+        <input type="text" id="fin-new-username" name="username" required minlength="3" maxlength="40" pattern="[a-z0-9._\-]+" placeholder="ex. tresoriere.2026" autocomplete="off">
+        <small class="muted">Lettres minuscules, chiffres, point, tiret ou underscore.</small>
+      </div>
+
+      <div class="field">
+        <label for="fin-new-fullname">Nom complet *</label>
+        <input type="text" id="fin-new-fullname" name="full_name" required maxlength="120" placeholder="ex. Aïssatou Abdou">
+      </div>
+
+      <div class="field">
+        <label for="fin-new-role">Rôle *</label>
+        <select id="fin-new-role" name="role" required>
+          <option value="tresoriere">Trésorière (saisie écritures, cotisations, budgets, bilans)</option>
+          <option value="lecture">Lecture seule (consultation, bilans, contrôle d'intégrité)</option>
+        </select>
+      </div>
+
+      <div class="fin-form-grid fin-form-grid--2">
+        <div class="field">
+          <label for="fin-new-pass">Mot de passe (min. {{ min_password_len }} car.) *</label>
+          <input type="password" id="fin-new-pass" name="password" required minlength="{{ min_password_len }}" autocomplete="new-password">
+        </div>
+        <div class="field">
+          <label for="fin-new-confirm">Confirmer le mot de passe *</label>
+          <input type="password" id="fin-new-confirm" name="confirm_password" required minlength="{{ min_password_len }}" autocomplete="new-password">
+        </div>
+      </div>
+
+      <div>
+        <button type="submit" class="btn btn-primary">Créer le compte</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Option page publique /transparence -->
+  <section class="fin-card">
+    <div class="fin-card-head">
+      <h2>Page publique /transparence</h2>
+      {% if transparency_enabled %}
+      <span class="fin-badge fin-badge--ok">Activée</span>
+      {% else %}
+      <span class="fin-badge fin-badge--muted">Désactivée (404)</span>
+      {% endif %}
+    </div>
+    <p style="margin:0 0 0.85rem;font-size:.92rem;color:var(--ink-muted);">
+      Lorsqu'elle est activée, la page publique <code>/transparence</code> affiche <strong>uniquement les totaux globaux et la répartition par catégorie</strong> de l'exercice sélectionné.
+      Aucun nom de membre, aucun email, aucun numéro WhatsApp, aucun reçu et aucun justificatif ne sont jamais exposés.
+    </p>
+    <div style="display:flex;flex-wrap:wrap;gap:0.6rem;align-items:center;">
+      <form method="POST" action="/admin/tresorerie-comptes/transparency" data-no-spa class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="enabled" value="{{ '0' if transparency_enabled else '1' }}">
+        <button type="submit" class="btn {{ 'btn-outline' if transparency_enabled else 'btn-primary' }} btn-sm">
+          {{ 'Désactiver /transparence' if transparency_enabled else 'Activer /transparence' }}
+        </button>
+      </form>
+      {% if transparency_enabled %}
+      <a href="/transparence" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Voir /transparence &nearr;</a>
+      {% endif %}
+    </div>
+    <hr style="margin:1.1rem 0;border:0;border-top:1px solid #E5EEE9;">
+    <p style="margin:0;font-size:.84rem;color:var(--ink-muted);">
+      <strong>Passation de mandat :</strong> les comptes ne sont jamais supprimés physiquement afin de préserver la signature historique de chaque écriture comptable. Désactivez simplement l'ancien compte puis créez celui de la nouvelle trésorière.
+    </p>
+  </section>
+</div>
+
+<!-- Liste des comptes -->
+<section class="fin-card">
+  <div class="fin-card-head">
+    <h2>Comptes enregistrés ({{ finance_users|length }})</h2>
+  </div>
+  {% if finance_users %}
+  <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Liste des comptes trésorerie">
+    <table class="fin-table fin-table--stack">
+      <thead>
+        <tr>
+          <th>Identifiant</th>
+          <th>Nom complet</th>
+          <th>Rôle</th>
+          <th>Statut</th>
+          <th>Dernière connexion</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in finance_users %}
+        <tr>
+          <td data-label="Identifiant"><span class="fin-mono">{{ u.username }}</span></td>
+          <td data-label="Nom complet"><strong>{{ u.full_name }}</strong></td>
+          <td data-label="Rôle">
+            <span class="fin-badge {% if u.role == 'lecture' %}fin-badge--muted{% else %}fin-badge--info{% endif %}">
+              {{ role_labels.get(u.role, u.role) }}
+            </span>
+          </td>
+          <td data-label="Statut">
+            {% if u.is_active %}
+            <span class="fin-badge fin-badge--ok">Actif</span>
+            {% else %}
+            <span class="fin-badge fin-badge--muted">Désactivé</span>
+            {% endif %}
+          </td>
+          <td data-label="Dernière connexion">{{ u.last_login_at[:16].replace('T', ' ') ~ ' UTC' if u.last_login_at else 'Jamais' }}</td>
+          <td data-label="Actions">
+            <div class="fin-row-actions">
+              <button
+                type="button"
+                class="btn btn-outline btn-sm"
+                onclick="openResetPwdModal({{ u.id }}, '{{ u.username|e }}')"
+              >
+                Mot de passe
+              </button>
+              <form method="POST" action="/admin/tresorerie-comptes/{{ u.id }}/toggle-active" class="inline-form" data-no-spa>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="is_active" value="{{ '0' if u.is_active else '1' }}">
+                <button type="submit" class="btn btn-sm {{ 'btn-ghost-dark' if u.is_active else 'btn-primary' }}">
+                  {{ 'Désactiver' if u.is_active else 'Réactiver' }}
+                </button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">Aucun compte trésorerie dédié n'a encore été créé. Utilisez le formulaire ci-dessus ou <code>scripts/create_finance_user.py</code> sur le serveur.</p>
+  {% endif %}
+</section>
+
+<dialog id="reset-fin-pwd-dialog" class="fin-dialog" closedby="any" aria-labelledby="reset-fin-pwd-title">
+  <div class="fin-dialog-head">
+    <h1 id="reset-fin-pwd-title">Réinitialiser le mot de passe</h1>
+    <button type="button" class="fin-dialog-close" onclick="this.closest('dialog').close()" aria-label="Fermer">&times;</button>
+  </div>
+  <form method="POST" id="reset-fin-pwd-form" data-no-draft data-no-spa>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="fin-dialog-body">
+      <p style="margin:0;font-size:.9rem;">Compte concerné : <strong id="reset-fin-pwd-user"></strong></p>
+      <div class="field">
+        <label for="reset-new-pw">Nouveau mot de passe (min. {{ min_password_len }} caractères) *</label>
+        <input type="password" id="reset-new-pw" name="new_password" required minlength="{{ min_password_len }}" autocomplete="new-password" autofocus>
+      </div>
+      <div class="field">
+        <label for="reset-confirm-pw">Confirmer le nouveau mot de passe *</label>
+        <input type="password" id="reset-confirm-pw" name="confirm_password" required minlength="{{ min_password_len }}" autocomplete="new-password">
+      </div>
+    </div>
+    <div class="fin-dialog-foot">
+      <button type="button" class="btn btn-outline btn-sm" onclick="this.closest('dialog').close()">Annuler</button>
+      <button type="submit" class="btn btn-primary btn-sm">Enregistrer le nouveau mot de passe</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+function openResetPwdModal(userId, username) {
+  const dlg = document.getElementById('reset-fin-pwd-dialog');
+  const form = document.getElementById('reset-fin-pwd-form');
+  const lbl = document.getElementById('reset-fin-pwd-user');
+  if (!dlg || !form) return;
+  form.action = '/admin/tresorerie-comptes/' + userId + '/reset-password';
+  if (lbl) lbl.textContent = username;
+  form.reset();
+  dlg.showModal();
+}
+</script>
+{% endblock %}

@@ -7,6 +7,7 @@ __pycache__/
 data/*.db
 data/*.db-wal
 data/*.db-shm
+data/finance_receipts/
 
 # Médias uploadés dynamiquement par les utilisateurs / tests locaux
 static/uploads/housing/*

@@ -1,0 +1,169 @@
+{% extends "tresorerie/base_finance.html" %}
+
+{% block finance_content %}
+<div class="fin-head">
+  <div>
+    <h1>Intégrité cryptographique &amp; Journal d'audit</h1>
+    <p>Recalcul complet des chaînes SHA-256 (grand livre, cotisations, journal d'audit) et des empreintes de tous les justificatifs privés.</p>
+  </div>
+  <div class="fin-head-controls">
+    <form method="POST" action="/tresorerie/integrite/verify" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-primary btn-sm">Lancer la vérification &amp; journaliser</button>
+    </form>
+  </div>
+</div>
+
+{% if integrity.ok %}
+<div class="fin-banner">
+  <span>
+    <strong>INTÉGRITÉ VÉRIFIÉE OK</strong> — Toutes les chaînes SHA-256, les {{ integrity.receipts.count }} justificatif(s) privés et les 6 verrous SQLite d'immutabilité sont intacts.
+  </span>
+  <span class="fin-badge fin-badge--ok">Contrôle {{ integrity.checked_at[:19].replace('T', ' ') }} UTC</span>
+</div>
+{% else %}
+<div class="fin-banner fin-banner--err">
+  <span>
+    <strong>ANOMALIE DÉTECTÉE</strong> — Au moins une ligne ou un fichier justificatif ne correspond plus à son empreinte cryptographique d'origine.
+  </span>
+  <span class="fin-badge fin-badge--err">Alerte intégrité</span>
+</div>
+{% endif %}
+
+<!-- Cartes détaillées par composant -->
+<section class="fin-kpi-grid fin-kpi-grid--4" aria-label="Résultats par registre">
+  <article class="fin-kpi">
+    <span class="fin-kpi-label">Grand livre (finance_ledger)</span>
+    <span class="fin-kpi-value {% if integrity.ledger.ok %}fin-kpi-value--ok{% else %}fin-kpi-value--err{% endif %}">
+      {{ 'OK' if integrity.ledger.ok else 'ANOMALIE' }} ({{ integrity.ledger.count }})
+    </span>
+    <span class="fin-kpi-sub fin-mono">{{ integrity.ledger.head_hash[:22] }}…</span>
+  </article>
+
+  <article class="fin-kpi">
+    <span class="fin-kpi-label">Cotisations (finance_dues_events)</span>
+    <span class="fin-kpi-value {% if integrity.dues.ok %}fin-kpi-value--ok{% else %}fin-kpi-value--err{% endif %}">
+      {{ 'OK' if integrity.dues.ok else 'ANOMALIE' }} ({{ integrity.dues.count }})
+    </span>
+    <span class="fin-kpi-sub fin-mono">{{ integrity.dues.head_hash[:22] }}…</span>
+  </article>
+
+  <article class="fin-kpi">
+    <span class="fin-kpi-label">Journal d'audit (finance_audit_log)</span>
+    <span class="fin-kpi-value {% if integrity.audit.ok %}fin-kpi-value--ok{% else %}fin-kpi-value--err{% endif %}">
+      {{ 'OK' if integrity.audit.ok else 'ANOMALIE' }} ({{ integrity.audit.count }})
+    </span>
+    <span class="fin-kpi-sub fin-mono">{{ integrity.audit.head_hash[:22] }}…</span>
+  </article>
+
+  <article class="fin-kpi">
+    <span class="fin-kpi-label">Justificatifs &amp; Triggers SQLite</span>
+    <span class="fin-kpi-value {% if integrity.receipts.ok and integrity.triggers.ok %}fin-kpi-value--ok{% else %}fin-kpi-value--err{% endif %}">
+      {{ 'OK' if (integrity.receipts.ok and integrity.triggers.ok) else 'ANOMALIE' }}
+    </span>
+    <span class="fin-kpi-sub">{{ integrity.receipts.count }} fichier(s) · 6 triggers SQLite</span>
+  </article>
+</section>
+
+{% if not integrity.ok %}
+<section class="fin-card" style="border-color:#FECACA;background:#FEF2F2;">
+  <h2 style="color:#991B1B;margin-bottom:.6rem;">Détail des anomalies détectées</h2>
+  <ul style="margin:0;padding-left:1.25rem;color:#991B1B;font-size:.9rem;">
+    {% for err in integrity.ledger.errors %}<li>Grand livre #{{ err.id }} : {{ err.reason }}</li>{% endfor %}
+    {% for err in integrity.dues.errors %}<li>Cotisations #{{ err.id }} : {{ err.reason }}</li>{% endfor %}
+    {% for err in integrity.audit.errors %}<li>Audit #{{ err.id }} : {{ err.reason }}</li>{% endfor %}
+    {% for err in integrity.receipts.errors %}<li>Justificatif {{ err.entry_uid }} (#{{ err.id }}) : {{ err.reason }}</li>{% endfor %}
+    {% for trig in integrity.triggers.missing %}<li>Trigger SQLite manquant : <code>{{ trig }}</code></li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<!-- Note honnête sur le modèle de menace -->
+<section class="fin-card" style="background:#F8FAFC;border-color:#CBD5E1;">
+  <h2 style="margin-bottom:.4rem;">Limites honnêtes &amp; bonne pratique de sauvegarde</h2>
+  <p style="margin:0;font-size:.88rem;color:#334155;line-height:1.55;">
+    Les verrous SQLite (<code>BEFORE UPDATE</code> / <code>BEFORE DELETE</code>) et le chaînage SHA-256 empêchent toute modification ou suppression silencieuse depuis l'application web et détectent immédiatement toute altération d'une écriture ou d'un justificatif.
+    Cependant, une personne disposant d'un <strong>accès root ou SSH complet au serveur</strong> pourrait théoriquement remplacer le fichier SQLite entier par une autre copie cohérente.
+    Pour une garantie maximale, programmez une <strong>sauvegarde externe quotidienne</strong> (<code>scripts/backup_finance.py --out /chemin/externe</code>) et conservez l'empreinte SHA-256 imprimée sur le bilan de chaque Assemblée Générale.
+  </p>
+</section>
+
+<!-- Journal d'audit filtrable et paginé -->
+<section class="fin-card">
+  <div class="fin-card-head">
+    <h2>Journal d'audit ({{ pagination.total }} entrées)</h2>
+  </div>
+
+  <form method="GET" action="/tresorerie/integrite" class="fin-filters" style="margin-bottom:1rem;">
+    <div class="field">
+      <label for="au-q">Recherche</label>
+      <input type="search" id="au-q" name="q" value="{{ filters.q }}" placeholder="Auteur, IP, référence, détail...">
+    </div>
+    <div class="field">
+      <label for="au-act">Action</label>
+      <select id="au-act" name="action">
+        <option value="">Toutes les actions</option>
+        {% for code, lbl in action_labels.items() %}
+        <option value="{{ code }}" {% if filters.action == code %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field" style="display:flex;gap:.4rem;">
+      <button type="submit" class="btn btn-primary btn-sm">Filtrer</button>
+      <a href="/tresorerie/integrite" class="btn btn-outline btn-sm">Effacer</a>
+    </div>
+  </form>
+
+  {% if audit_rows %}
+  <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Journal d'audit financier">
+    <table class="fin-table fin-table--stack">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Horodatage UTC</th>
+          <th>Acteur</th>
+          <th>Action</th>
+          <th>Cible &amp; Détails</th>
+          <th>IP</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in audit_rows %}
+        <tr>
+          <td data-label="#"><span class="fin-mono">{{ row.id }}</span></td>
+          <td data-label="Date UTC"><span class="fin-mono">{{ row.created_at }}</span></td>
+          <td data-label="Acteur">
+            <strong>{{ row.actor_name }}</strong>
+            <div class="fin-mono" style="font-size:.75rem;color:var(--ink-muted);">{{ row.actor_username }}</div>
+          </td>
+          <td data-label="Action"><span class="fin-badge fin-badge--muted">{{ row.action_label }}</span></td>
+          <td data-label="Détails">
+            {% if row.target_type %}<span class="fin-mono">{{ row.target_type }}#{{ row.target_id }}</span>{% endif %}
+            {% if row.details_json and row.details_json != '{}' %}
+            <div class="fin-mono" style="font-size:.75rem;color:var(--ink-muted);margin-top:.15rem;">{{ row.details_json }}</div>
+            {% endif %}
+          </td>
+          <td data-label="IP"><span class="fin-mono">{{ row.ip_address or '—' }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if pagination.total_pages > 1 %}
+  <nav class="fin-pagination" aria-label="Pagination journal d'audit">
+    <span>Page {{ pagination.page }} / {{ pagination.total_pages }}</span>
+    <div class="fin-pagination-links">
+      {% if pagination.has_prev %}<a href="{{ page_url(pagination.prev_page) }}">&larr;</a>{% endif %}
+      {% for p in pagination.pages %}
+      <a href="{{ page_url(p) }}" {% if p == pagination.page %}aria-current="page"{% endif %}>{{ p }}</a>
+      {% endfor %}
+      {% if pagination.has_next %}<a href="{{ page_url(pagination.next_page) }}">&rarr;</a>{% endif %}
+    </div>
+  </nav>
+  {% endif %}
+  {% else %}
+  <p class="muted">Aucune entrée d'audit pour ce filtre.</p>
+  {% endif %}
+</section>
+{% endblock %}

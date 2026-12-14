@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="/static/css/finance.css?v=1">
+{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <span class="hero-pill">Synthèse financière</span>
+    <h1>Transparence financière — ANEM Rabat</h1>
+    <p>Vue agrégée des recettes et dépenses par catégorie. Par respect de la vie privée, aucune donnée personnelle ni aucun nom de membre n'est publié ici.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    {% if years %}
+    <div class="fin-head">
+      <div>
+        {% if summary %}
+        <h2>Exercice {{ summary.year_label }}</h2>
+        <p>Période : {{ summary.start_date }} au {{ summary.end_date }} · {{ 'Clôturé' if summary.status == 'closed' else 'En cours' }}</p>
+        {% endif %}
+      </div>
+      <form method="GET" action="/transparence" class="fin-year-form">
+        <label for="pub-year">Exercice</label>
+        <select id="pub-year" name="year_id" onchange="this.form.submit()">
+          {% for y in years %}
+          <option value="{{ y.id }}" {% if active_year_id == y.id %}selected{% endif %}>
+            {{ y.label }}{% if y.status == 'closed' %} (Clôturé){% endif %}
+          </option>
+          {% endfor %}
+        </select>
+      </form>
+    </div>
+    {% endif %}
+
+    {% if not summary %}
+    <div class="fin-card">
+      <p class="muted">Aucun exercice financier n'est encore publié.</p>
+    </div>
+    {% else %}
+    <div class="fin-kpi-grid fin-kpi-grid--4">
+      <article class="fin-kpi">
+        <span class="fin-kpi-label">Solde initial</span>
+        <span class="fin-kpi-value">{{ format_dh(summary.opening_balance_cents) }}</span>
+      </article>
+      <article class="fin-kpi">
+        <span class="fin-kpi-label">Total recettes</span>
+        <span class="fin-kpi-value fin-kpi-value--in">{{ format_dh(summary.total_income_cents) }}</span>
+      </article>
+      <article class="fin-kpi">
+        <span class="fin-kpi-label">Total dépenses</span>
+        <span class="fin-kpi-value fin-kpi-value--out">{{ format_dh(summary.total_expense_cents) }}</span>
+      </article>
+      <article class="fin-kpi fin-kpi--primary">
+        <span class="fin-kpi-label">Solde actuel</span>
+        <span class="fin-kpi-value">{{ format_dh(summary.closing_balance_cents) }}</span>
+      </article>
+    </div>
+
+    <div class="fin-grid-2">
+      <section class="fin-card">
+        <div class="fin-card-head">
+          <h2>Recettes par catégorie</h2>
+        </div>
+        <div class="fin-bar-list">
+          {% for line in summary.income_lines %}
+          <div>
+            <div class="fin-bar-item-top">
+              <span class="fin-bar-name">{{ line.name }}</span>
+              <span class="fin-bar-nums"><strong>{{ format_dh(line.actual_cents) }}</strong>{% if line.planned_cents > 0 %} / {{ format_dh(line.planned_cents) }}{% endif %}</span>
+            </div>
+            <div class="fin-bar-track">
+              <div class="fin-bar-fill" style="width: {{ line.bar_pct }}%;"></div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+
+      <section class="fin-card">
+        <div class="fin-card-head">
+          <h2>Dépenses par catégorie</h2>
+        </div>
+        <div class="fin-bar-list">
+          {% for line in summary.expense_lines %}
+          <div>
+            <div class="fin-bar-item-top">
+              <span class="fin-bar-name">{{ line.name }}</span>
+              <span class="fin-bar-nums"><strong>{{ format_dh(line.actual_cents) }}</strong>{% if line.planned_cents > 0 %} / {{ format_dh(line.planned_cents) }}{% endif %}</span>
+            </div>
+            <div class="fin-bar-track">
+              <div class="fin-bar-fill fin-bar-fill--expense" style="width: {{ line.bar_pct }}%;"></div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

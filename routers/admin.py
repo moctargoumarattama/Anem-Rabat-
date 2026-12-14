@@ -33,6 +33,18 @@ from config import (
     verify_password,
 )
 from database import db_session
+from finance import (
+    FINANCE_ASSIGNABLE_ROLES,
+    MIN_FINANCE_PASSWORD_LEN,
+    ROLE_LABELS,
+    create_finance_user,
+    is_public_transparency_enabled,
+    list_finance_users,
+    make_actor,
+    reset_finance_user_password,
+    set_finance_user_active,
+    set_public_transparency_enabled,
+)
 from media import (
     delete_upload_file,
     save_uploaded_image,
@@ -95,6 +107,11 @@ def _is_authenticated(request: Request) -> bool:
 
 def _require_admin_redirect(request: Request) -> RedirectResponse | None:
     if not _is_authenticated(request):
+        if request.session.get("finance_user_id"):
+            raise HTTPException(
+                status_code=403,
+                detail="Accès réservé à l'administrateur du bureau. Utilisez l'espace Trésorerie (/tresorerie).",
+            )
         flash(request, "Veuillez vous connecter pour accéder à l'espace bureau.", "info")
         return RedirectResponse("/admin/login", status_code=303)
     return None
@@ -208,6 +225,7 @@ async def admin_login_submit(
     if valid_user and valid_pass:
         with db_session() as conn:
             clear_admin_login_failures(conn, client_ip)
+        request.session.pop("finance_user_id", None)
         request.session["admin_user"] = ADMIN_USERNAME
         flash(request, "Bienvenue dans l'espace bureau ANEM Rabat.", "success")
         return RedirectResponse("/admin", status_code=303)
@@ -3009,3 +3027,182 @@ def admin_purge_expired(request: Request, csrf_token: str = Form(...)):
     else:
         flash(request, "Aucune annonce expirée depuis plus de 90 jours à nettoyer.", "info")
     return RedirectResponse("/admin/settings#maintenance", status_code=303)
+
+
+# ---------------------------------------------------------------------------
+# Comptes Trésorerie & Option /transparence (réservé admin)
+# ---------------------------------------------------------------------------
+
+def _admin_finance_actor(request: Request) -> dict:
+    return make_actor(
+        0,
+        str(request.session.get("admin_user") or ADMIN_USERNAME),
+        "Administrateur ANEM Rabat",
+        "admin",
+    )
+
+
+@router.get("/tresorerie-comptes")
+def admin_finance_accounts_page(request: Request):
+    redir = _require_admin_redirect(request)
+    if redir:
+        return redir
+
+    with db_session() as conn:
+        counts = _admin_counts(conn)
+        users = list_finance_users(conn)
+        transparency_enabled = is_public_transparency_enabled(conn)
+
+    return render_page(
+        request,
+        "admin/tresorerie_comptes.html",
+        {
+            "counts": counts,
+            "finance_users": users,
+            "role_labels": ROLE_LABELS,
+            "assignable_roles": FINANCE_ASSIGNABLE_ROLES,
+            "min_password_len": MIN_FINANCE_PASSWORD_LEN,
+            "transparency_enabled": transparency_enabled,
+        },
+        active_nav="tresorerie_comptes",
+        page_title="Comptes Trésorerie — Admin ANEM Rabat",
+    )
+
+
+@router.post("/tresorerie-comptes/create")
+def admin_finance_account_create(
+    request: Request,
+    csrf_token: str = Form(...),
+    username: str = Form(...),
+    full_name: str = Form(...),
+    role: str = Form("tresoriere"),
+    password: str = Form(...),
+    confirm_password: str = Form(...),
+):
+    redir = _require_admin_redirect(request)
+    if redir:
+        return redir
+    _check_csrf(request, csrf_token)
+
+    if role not in ("admin", "tresoriere", "lecture"):
+        flash(request, "Rôle invalide.", "error")
+        return RedirectResponse("/admin/tresorerie-comptes", status_code=303)
+    if not hmac.compare_digest(password, confirm_password):
+        flash(request, "La confirmation du mot de passe ne correspond pas.", "error")
+        return RedirectResponse("/admin/tresorerie-comptes", status_code=303)
+
+    with db_session() as conn:
+        try:
+            create_finance_user(
+                conn,
+                username=username,
+                full_name=full_name,
+                role=role,
+                password=password,
+                actor=_admin_finance_actor(request),
+                ip_address=get_client_ip(request),
+            )
+        except ValueError as exc:
+            flash(request, str(exc), "error")
+            return RedirectResponse("/admin/tresorerie-comptes", status_code=303)
+
+    flash(
+        request,
+        f"Compte Trésorerie « {username.strip().lower()} » créé ({ROLE_LABELS.get(role, role)}).",
+        "success",
+    )
+    return RedirectResponse("/admin/tresorerie-comptes", status_code=303)
+
+
+@router.post("/tresorerie-comptes/{user_id}/reset-password")
+def admin_finance_account_reset_password(
+    request: Request,
+    user_id: int,
+    csrf_token: str = Form(...),
+    new_password: str = Form(...),
+    confirm_password: str = Form(...),
+):
+    redir = _require_admin_redirect(request)
+    if redir:
+        return redir
+    _check_csrf(request, csrf_token)
+
+    if not hmac.compare_digest(new_password, confirm_password):
+        flash(request, "La confirmation du nouveau mot de passe ne correspond pas.", "error")
+        return RedirectResponse("/admin/tresorerie-comptes", status_code=303)
+
+    with db_session() as conn:
+        try:
+            row = reset_finance_user_password(
+                conn,
+                user_id=user_id,
+                new_password=new_password,
+                actor=_admin_finance_actor(request),
+                ip_address=get_client_ip(request),
+            )
+        except ValueError as exc:
+            flash(request, str(exc), "error")
+            return RedirectResponse("/admin/tresorerie-comptes", status_code=303)
+
+    flash(request, f"Mot de passe réinitialisé pour « {row['username']} ».", "success")
+    return RedirectResponse("/admin/tresorerie-comptes", status_code=303)
+
+
+@router.post("/tresorerie-comptes/{user_id}/toggle-active")
+def admin_finance_account_toggle_active(
+    request: Request,
+    user_id: int,
+    csrf_token: str = Form(...),
+    is_active: str = Form(...),
+):
+    redir = _require_admin_redirect(request)
+    if redir:
+        return redir
+    _check_csrf(request, csrf_token)
+
+    enable = is_active.strip() in ("1", "true", "on")
+    with db_session() as conn:
+        try:
+            row = set_finance_user_active(
+                conn,
+                user_id=user_id,
+                is_active=enable,
+                actor=_admin_finance_actor(request),
+                ip_address=get_client_ip(request),
+            )
+        except ValueError as exc:
+            flash(request, str(exc), "error")
+            return RedirectResponse("/admin/tresorerie-comptes", status_code=303)
+
+    state_txt = "réactivé" if enable else "désactivé (historique conservé)"
+    flash(request, f"Compte « {row['username']} » {state_txt}.", "success")
+    return RedirectResponse("/admin/tresorerie-comptes", status_code=303)
+
+
+@router.post("/tresorerie-comptes/transparency")
+def admin_finance_toggle_transparency(
+    request: Request,
+    csrf_token: str = Form(...),
+    enabled: str = Form("0"),
+):
+    redir = _require_admin_redirect(request)
+    if redir:
+        return redir
+    _check_csrf(request, csrf_token)
+
+    flag = enabled.strip() in ("1", "true", "on")
+    with db_session() as conn:
+        set_public_transparency_enabled(
+            conn,
+            enabled=flag,
+            actor=_admin_finance_actor(request),
+            ip_address=get_client_ip(request),
+        )
+
+    msg = (
+        "Page publique /transparence activée (totaux globaux par catégorie uniquement, zéro nom)."
+        if flag
+        else "Page publique /transparence désactivée (renvoie 404)."
+    )
+    flash(request, msg, "success")
+    return RedirectResponse("/admin/tresorerie-comptes", status_code=303)
