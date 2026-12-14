@@ -3,8 +3,8 @@
 {% block finance_content %}
 <div class="fin-head">
   <div>
-    <h1>Cahier de caisse (Opérations)</h1>
-    <p>Toutes les entrées et sorties d'argent. Pour éviter les erreurs, rien ne s'efface : en cas d'erreur, cliquez sur « Annuler ».</p>
+    <h1>Opérations</h1>
+    <p>Toutes les entrées et sorties d'argent de l'association.</p>
   </div>
   <div class="fin-head-controls">
     {% if years %}
@@ -61,21 +61,21 @@
 </section>
 {% endif %}
 
-<!-- Filtres -->
+<!-- Filtres simples -->
 <section class="fin-card">
   <form method="GET" action="/tresorerie/journal" class="fin-filters">
     <input type="hidden" name="year_id" value="{{ active_year.id }}">
     <div class="field">
-      <label for="f-q">Recherche</label>
-      <input type="search" id="f-q" name="q" value="{{ filters.q }}" placeholder="Libellé, réf., tiers...">
+      <label for="f-q">Rechercher</label>
+      <input type="search" id="f-q" name="q" value="{{ filters.q }}" placeholder="Mot-clé, nom, n°...">
     </div>
     <div class="field">
       <label for="f-type">Type</label>
       <select id="f-type" name="entry_type">
-        <option value="">Tous</option>
-        <option value="income" {% if filters.entry_type == 'income' %}selected{% endif %}>Recette</option>
-        <option value="expense" {% if filters.entry_type == 'expense' %}selected{% endif %}>Dépense</option>
-        <option value="reversal" {% if filters.entry_type == 'reversal' %}selected{% endif %}>Contre-passation</option>
+        <option value="">Tout</option>
+        <option value="income" {% if filters.entry_type == 'income' %}selected{% endif %}>Entrées</option>
+        <option value="expense" {% if filters.entry_type == 'expense' %}selected{% endif %}>Sorties</option>
+        <option value="reversal" {% if filters.entry_type == 'reversal' %}selected{% endif %}>Annulations</option>
       </select>
     </div>
     <div class="field">
@@ -83,36 +83,17 @@
       <select id="f-cat" name="category_id">
         <option value="0">Toutes</option>
         {% for c in categories %}
-        <option value="{{ c.id }}" {% if filters.category_id == c.id %}selected{% endif %}>
-          {{ c.name }} ({{ 'Recette' if c.kind == 'income' else 'Dépense' }})
-        </option>
+        <option value="{{ c.id }}" {% if filters.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
         {% endfor %}
       </select>
     </div>
     <div class="field">
-      <label for="f-pm">Paiement</label>
-      <select id="f-pm" name="payment_method">
-        <option value="">Tous</option>
-        {% for code, lbl in payment_methods %}
-        <option value="{{ code }}" {% if filters.payment_method == code %}selected{% endif %}>{{ lbl }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="field">
-      <label for="f-rec">Justificatif</label>
+      <label for="f-rec">Reçu / Facture</label>
       <select id="f-rec" name="has_receipt">
-        <option value="">Tous</option>
-        <option value="yes" {% if filters.has_receipt == 'yes' %}selected{% endif %}>Avec justificatif</option>
-        <option value="no" {% if filters.has_receipt == 'no' %}selected{% endif %}>Sans justificatif</option>
+        <option value="">Tout</option>
+        <option value="yes" {% if filters.has_receipt == 'yes' %}selected{% endif %}>Avec photo/PDF</option>
+        <option value="no" {% if filters.has_receipt == 'no' %}selected{% endif %}>Sans photo/PDF</option>
       </select>
-    </div>
-    <div class="field">
-      <label for="f-from">Du</label>
-      <input type="date" id="f-from" name="date_from" value="{{ filters.date_from }}">
-    </div>
-    <div class="field">
-      <label for="f-to">Au</label>
-      <input type="date" id="f-to" name="date_to" value="{{ filters.date_to }}">
     </div>
     <div class="field" style="display:flex;gap:.4rem;">
       <button type="submit" class="btn btn-primary btn-sm">Filtrer</button>
@@ -124,8 +105,7 @@
 <!-- Tableau Grand Livre -->
 <section class="fin-card">
   <div class="fin-card-head">
-    <h2>Opérations ({{ pagination.total if pagination else 0 }})</h2>
-    <span class="muted" style="font-size:.82rem;">Historique protégé : rien ne peut être modifié ou effacé</span>
+    <h2>Liste des opérations ({{ pagination.total if pagination else 0 }})</h2>
   </div>
 
   {% if entries %}

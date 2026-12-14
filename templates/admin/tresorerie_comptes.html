@@ -1,26 +1,19 @@
 {% extends "admin/base_admin.html" %}
 
-{% block head_extra %}
-<link rel="stylesheet" href="/static/css/finance.css?v=1">
-{% endblock %}
-
 {% block admin_content %}
 <div class="admin-head">
   <div>
-    <h1>Comptes Trésorerie &amp; Accès</h1>
-    <p>Créez ici le compte de la trésorière et envoyez-lui son lien de connexion dédié. Depuis l'Admin, la trésorerie reste en lecture seule.</p>
+    <h1>Comptes Trésorerie</h1>
+    <p>Créez l'accès de la trésorière et envoyez-lui son lien de connexion. Depuis l'Admin, la trésorerie reste en lecture seule.</p>
   </div>
-  <a href="/tresorerie" class="btn btn-outline btn-sm" data-no-spa>Consulter la Trésorerie (lecture) &rarr;</a>
+  <a href="/tresorerie" class="btn btn-outline btn-sm" data-no-spa>Voir la trésorerie &rarr;</a>
 </div>
 
-<!-- Lien dédié à donner à la trésorière -->
-<section class="fin-card" style="background:#EFF8F3;border-color:#B7E4CE;">
-  <div class="fin-card-head" style="margin-bottom:.5rem;">
-    <h2>Lien dédié de connexion Trésorière</h2>
-    <span class="fin-badge fin-badge--in">À partager à la trésorière</span>
-  </div>
-  <p style="margin:0 0 .75rem;font-size:.9rem;color:var(--ink-muted);">
-    La trésorière se connecte directement sur ce lien privé avec son identifiant et son mot de passe (elle n'a pas accès au reste de l'Admin).
+<!-- Lien dédié pour la trésorière -->
+<section class="admin-card">
+  <h2 class="admin-card-title">Lien de connexion pour la trésorière</h2>
+  <p class="muted" style="margin:0 0 .75rem;">
+    Envoyez ce lien à la trésorière. Elle se connecte ici avec son identifiant et son mot de passe, sans accéder au reste de l'Admin.
   </p>
   <div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;">
     <input
@@ -29,130 +22,102 @@
       value="{{ treasury_login_url }}"
       readonly
       aria-label="Lien de connexion trésorière"
-      style="flex:1 1 280px;padding:.55rem .75rem;border:1px solid #B7E4CE;border-radius:10px;background:#fff;font-family:ui-monospace,monospace;font-size:.86rem;"
+      style="flex:1 1 260px;padding:.55rem .75rem;border:1px solid var(--border);border-radius:10px;background:#F6FAF8;font-size:.9rem;"
       onclick="this.select()"
     >
     <button type="button" class="btn btn-primary btn-sm" id="copy-treasury-link-btn">Copier le lien</button>
-    <a href="{{ treasury_wa_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Envoyer par WhatsApp</a>
+    <a href="{{ treasury_wa_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Envoyer sur WhatsApp</a>
   </div>
 </section>
 
-<div class="fin-grid-2">
+<div class="form-row-2" style="align-items:start;">
   <!-- Création d'un compte -->
-  <section class="fin-card">
-    <div class="fin-card-head">
-      <h2>Créer un compte trésorerie</h2>
-    </div>
-    <form method="POST" action="/admin/tresorerie-comptes/create" class="fin-form-grid" data-no-draft data-no-spa>
+  <section class="admin-card">
+    <h2 class="admin-card-title">Créer un accès</h2>
+    <form method="POST" action="/admin/tresorerie-comptes/create" class="admin-form" data-no-draft data-no-spa>
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-      <div class="field">
-        <label for="fin-new-username">Identifiant de connexion *</label>
-        <input type="text" id="fin-new-username" name="username" required minlength="3" maxlength="40" pattern="[a-z0-9._\-]+" placeholder="ex. tresoriere.2026" autocomplete="off">
-        <small class="muted">Lettres minuscules, chiffres, point, tiret ou underscore.</small>
-      </div>
-
-      <div class="field">
-        <label for="fin-new-fullname">Nom complet *</label>
-        <input type="text" id="fin-new-fullname" name="full_name" required maxlength="120" placeholder="ex. Aïssatou Abdou">
+      <div class="form-row-2">
+        <div class="field">
+          <label for="fin-new-username">Identifiant *</label>
+          <input type="text" id="fin-new-username" name="username" required minlength="3" maxlength="40" pattern="[a-z0-9._\-]+" placeholder="ex. tresoriere" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="fin-new-fullname">Nom complet *</label>
+          <input type="text" id="fin-new-fullname" name="full_name" required maxlength="120" placeholder="ex. Aïssatou Abdou">
+        </div>
       </div>
 
       <div class="field">
         <label for="fin-new-role">Rôle *</label>
         <select id="fin-new-role" name="role" required>
-          <option value="tresoriere">Trésorière (saisie écritures, cotisations, budgets, bilans)</option>
-          <option value="lecture">Lecture seule (consultation, bilans, contrôle d'intégrité)</option>
+          <option value="tresoriere">Trésorière (gère la caisse et les cotisations)</option>
+          <option value="lecture">Lecture seule (consulte sans modifier)</option>
         </select>
       </div>
 
-      <div class="fin-form-grid fin-form-grid--2">
+      <div class="form-row-2">
         <div class="field">
-          <label for="fin-new-pass">Mot de passe (min. {{ min_password_len }} car.) *</label>
+          <label for="fin-new-pass">Mot de passe ({{ min_password_len }} car. min.) *</label>
           <input type="password" id="fin-new-pass" name="password" required minlength="{{ min_password_len }}" autocomplete="new-password">
         </div>
         <div class="field">
-          <label for="fin-new-confirm">Confirmer le mot de passe *</label>
+          <label for="fin-new-confirm">Confirmer *</label>
           <input type="password" id="fin-new-confirm" name="confirm_password" required minlength="{{ min_password_len }}" autocomplete="new-password">
         </div>
       </div>
 
       <div>
-        <button type="submit" class="btn btn-primary">Créer le compte</button>
+        <button type="submit" class="btn btn-primary btn-sm">Créer l'accès</button>
       </div>
     </form>
   </section>
 
-  <!-- Option page publique /transparence -->
-  <section class="fin-card">
-    <div class="fin-card-head">
-      <h2>Page publique /transparence</h2>
-      {% if transparency_enabled %}
-      <span class="fin-badge fin-badge--ok">Activée</span>
-      {% else %}
-      <span class="fin-badge fin-badge--muted">Désactivée (404)</span>
-      {% endif %}
-    </div>
-    <p style="margin:0 0 0.85rem;font-size:.92rem;color:var(--ink-muted);">
-      Lorsqu'elle est activée, la page publique <code>/transparence</code> affiche <strong>uniquement les totaux globaux et la répartition par catégorie</strong> de l'exercice sélectionné.
-      Aucun nom de membre, aucun email, aucun numéro WhatsApp, aucun reçu et aucun justificatif ne sont jamais exposés.
+  <!-- Affichage public simplifié -->
+  <section class="admin-card">
+    <h2 class="admin-card-title">Résumé financier public</h2>
+    <p class="muted" style="margin:0 0 .9rem;">
+      Si activé, les étudiants peuvent voir les totaux de l'association sur la page publique (uniquement les montants par catégorie, aucun nom ni numéro).
     </p>
-    <div style="display:flex;flex-wrap:wrap;gap:0.6rem;align-items:center;">
+    <div style="display:flex;flex-wrap:wrap;gap:.55rem;align-items:center;">
       <form method="POST" action="/admin/tresorerie-comptes/transparency" data-no-spa class="inline-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="enabled" value="{{ '0' if transparency_enabled else '1' }}">
         <button type="submit" class="btn {{ 'btn-outline' if transparency_enabled else 'btn-primary' }} btn-sm">
-          {{ 'Désactiver /transparence' if transparency_enabled else 'Activer /transparence' }}
+          {{ 'Masquer du site public' if transparency_enabled else 'Afficher sur le site public' }}
         </button>
       </form>
       {% if transparency_enabled %}
-      <a href="/transparence" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Voir /transparence &nearr;</a>
+      <a href="/transparence" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Ouvrir la page &nearr;</a>
       {% endif %}
     </div>
-    <hr style="margin:1.1rem 0;border:0;border-top:1px solid #E5EEE9;">
-    <p style="margin:0;font-size:.84rem;color:var(--ink-muted);">
-      <strong>Passation de mandat :</strong> les comptes ne sont jamais supprimés physiquement afin de préserver la signature historique de chaque écriture comptable. Désactivez simplement l'ancien compte puis créez celui de la nouvelle trésorière.
-    </p>
   </section>
 </div>
 
 <!-- Liste des comptes -->
-<section class="fin-card">
-  <div class="fin-card-head">
-    <h2>Comptes enregistrés ({{ finance_users|length }})</h2>
-  </div>
+<section class="admin-card">
+  <h2 class="admin-card-title">Accès créés ({{ finance_users|length }})</h2>
   {% if finance_users %}
-  <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Liste des comptes trésorerie">
-    <table class="fin-table fin-table--stack">
+  <div class="table-scroll">
+    <table class="admin-table">
       <thead>
         <tr>
           <th>Identifiant</th>
-          <th>Nom complet</th>
+          <th>Nom</th>
           <th>Rôle</th>
-          <th>Statut</th>
-          <th>Dernière connexion</th>
+          <th>État</th>
           <th>Actions</th>
         </tr>
       </thead>
       <tbody>
         {% for u in finance_users %}
         <tr>
-          <td data-label="Identifiant"><span class="fin-mono">{{ u.username }}</span></td>
-          <td data-label="Nom complet"><strong>{{ u.full_name }}</strong></td>
-          <td data-label="Rôle">
-            <span class="fin-badge {% if u.role == 'lecture' %}fin-badge--muted{% else %}fin-badge--info{% endif %}">
-              {{ role_labels.get(u.role, u.role) }}
-            </span>
-          </td>
-          <td data-label="Statut">
-            {% if u.is_active %}
-            <span class="fin-badge fin-badge--ok">Actif</span>
-            {% else %}
-            <span class="fin-badge fin-badge--muted">Désactivé</span>
-            {% endif %}
-          </td>
-          <td data-label="Dernière connexion">{{ u.last_login_at[:16].replace('T', ' ') ~ ' UTC' if u.last_login_at else 'Jamais' }}</td>
-          <td data-label="Actions">
-            <div class="fin-row-actions">
+          <td><strong>{{ u.username }}</strong></td>
+          <td>{{ u.full_name }}</td>
+          <td>{{ role_labels.get(u.role, u.role) }}</td>
+          <td>{{ 'Actif' if u.is_active else 'Désactivé' }}</td>
+          <td>
+            <div style="display:flex;flex-wrap:wrap;gap:.4rem;">
               <button
                 type="button"
                 class="btn btn-outline btn-sm"
@@ -175,31 +140,29 @@
     </table>
   </div>
   {% else %}
-  <p class="muted">Aucun compte trésorerie dédié n'a encore été créé. Utilisez le formulaire ci-dessus ou <code>scripts/create_finance_user.py</code> sur le serveur.</p>
+  <p class="muted">Aucun compte créé pour le moment.</p>
   {% endif %}
 </section>
 
-<dialog id="reset-fin-pwd-dialog" class="fin-dialog" closedby="any" aria-labelledby="reset-fin-pwd-title">
-  <div class="fin-dialog-head">
-    <h1 id="reset-fin-pwd-title">Réinitialiser le mot de passe</h1>
-    <button type="button" class="fin-dialog-close" onclick="this.closest('dialog').close()" aria-label="Fermer">&times;</button>
+<dialog id="reset-fin-pwd-dialog" class="app-dialog" closedby="any" aria-labelledby="reset-fin-pwd-title">
+  <div class="dialog-head">
+    <h1 id="reset-fin-pwd-title">Changer le mot de passe</h1>
+    <button type="button" class="dialog-close" onclick="this.closest('dialog').close()" aria-label="Fermer">&times;</button>
   </div>
-  <form method="POST" id="reset-fin-pwd-form" data-no-draft data-no-spa>
+  <form method="POST" id="reset-fin-pwd-form" class="admin-form" style="padding:1rem 1.2rem;" data-no-draft data-no-spa>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <div class="fin-dialog-body">
-      <p style="margin:0;font-size:.9rem;">Compte concerné : <strong id="reset-fin-pwd-user"></strong></p>
-      <div class="field">
-        <label for="reset-new-pw">Nouveau mot de passe (min. {{ min_password_len }} caractères) *</label>
-        <input type="password" id="reset-new-pw" name="new_password" required minlength="{{ min_password_len }}" autocomplete="new-password" autofocus>
-      </div>
-      <div class="field">
-        <label for="reset-confirm-pw">Confirmer le nouveau mot de passe *</label>
-        <input type="password" id="reset-confirm-pw" name="confirm_password" required minlength="{{ min_password_len }}" autocomplete="new-password">
-      </div>
+    <p style="margin:0 0 .7rem;font-size:.9rem;">Compte : <strong id="reset-fin-pwd-user"></strong></p>
+    <div class="field">
+      <label for="reset-new-pw">Nouveau mot de passe ({{ min_password_len }} car. min.) *</label>
+      <input type="password" id="reset-new-pw" name="new_password" required minlength="{{ min_password_len }}" autocomplete="new-password" autofocus>
     </div>
-    <div class="fin-dialog-foot">
+    <div class="field">
+      <label for="reset-confirm-pw">Confirmer *</label>
+      <input type="password" id="reset-confirm-pw" name="confirm_password" required minlength="{{ min_password_len }}" autocomplete="new-password">
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:.5rem;margin-top:.8rem;">
       <button type="button" class="btn btn-outline btn-sm" onclick="this.closest('dialog').close()">Annuler</button>
-      <button type="submit" class="btn btn-primary btn-sm">Enregistrer le nouveau mot de passe</button>
+      <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
     </div>
   </form>
 </dialog>
@@ -212,14 +175,12 @@
     copyBtn.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(urlInp.value);
-        copyBtn.textContent = 'Lien copié ✓';
-        setTimeout(() => { copyBtn.textContent = 'Copier le lien'; }, 2200);
       } catch {
         urlInp.select();
         document.execCommand('copy');
-        copyBtn.textContent = 'Lien copié ✓';
-        setTimeout(() => { copyBtn.textContent = 'Copier le lien'; }, 2200);
       }
+      copyBtn.textContent = 'Copié ✓';
+      setTimeout(() => { copyBtn.textContent = 'Copier le lien'; }, 2000);
     });
   }
 })();

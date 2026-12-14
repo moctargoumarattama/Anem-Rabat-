@@ -3,8 +3,8 @@
 {% block finance_content %}
 <div class="fin-head fin-no-print">
   <div>
-    <h1>Bilan de l'année</h1>
-    <p>Résumé officiel prêt pour l'Assemblée Générale, imprimable en PDF ou téléchargeable en Excel.</p>
+    <h1>Bilan &amp; Année</h1>
+    <p>Résumé prêt pour l'Assemblée Générale, imprimable ou téléchargeable en Excel.</p>
   </div>
   <div class="fin-head-controls">
     {% if years %}
@@ -13,7 +13,7 @@
       <select id="b-year" name="year_id" data-auto-submit>
         {% for y in years %}
         <option value="{{ y.id }}" {% if active_year and y.id == active_year.id %}selected{% endif %}>
-          {{ y.label }}{% if y.status == 'closed' %} (Clôturé){% endif %}
+          {{ y.label }}{% if y.status == 'closed' %} (Clôturée){% endif %}
         </option>
         {% endfor %}
       </select>
@@ -31,12 +31,13 @@
 
 <div class="fin-actions-bar fin-no-print">
   <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">Imprimer / PDF</button>
-  <a href="/tresorerie/bilan/export.xlsx?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Télécharger Excel (.xlsx)</a>
-  <a href="/tresorerie/bilan/export.csv?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Télécharger CSV</a>
+  <a href="/tresorerie/bilan/export.xlsx?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Télécharger Excel</a>
+  <a href="/tresorerie/budgets?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Gérer l'année &amp; le budget</a>
+  <a href="/tresorerie/integrite" class="btn btn-outline btn-sm">Vérification &amp; historique</a>
   {% if show_annex %}
-  <a href="/tresorerie/bilan?year_id={{ active_year.id }}" class="btn btn-ghost-dark btn-sm">Masquer l'annexe nominative (Vue AG)</a>
+  <a href="/tresorerie/bilan?year_id={{ active_year.id }}" class="btn btn-ghost-dark btn-sm">Masquer la liste des membres</a>
   {% else %}
-  <a href="/tresorerie/bilan?year_id={{ active_year.id }}&show_annex=1" class="btn btn-outline btn-sm">Afficher l'annexe nominative (Bureau)</a>
+  <a href="/tresorerie/bilan?year_id={{ active_year.id }}&show_annex=1" class="btn btn-outline btn-sm">Voir la liste des membres</a>
   {% endif %}
 </div>
 
@@ -54,8 +55,7 @@
       </div>
     </div>
     <div style="text-align:right;font-size:.8rem;color:var(--ink-muted);">
-      <div>Édité le : <span class="fin-mono">{{ report.generated_at[:19].replace('T', ' ') }} UTC</span></div>
-      <div>Empreinte SHA-256 : <span class="fin-mono">{{ report.year_head_hash[:24] }}…</span></div>
+      <div>Édité le : {{ report.generated_at[:10] }}</div>
     </div>
   </div>
 
@@ -307,12 +307,8 @@
 
 <!-- Empreinte complète & Signatures -->
 <section class="fin-card">
-  <p style="margin:0 0 .35rem;font-size:.82rem;color:var(--ink-muted);">
-    <strong>Empreinte SHA-256 finale du grand livre ({{ report.year_head_uid }}) :</strong>
-    <span class="fin-mono">{{ report.year_head_hash }}</span>
-  </p>
   <p style="margin:0;font-size:.8rem;color:var(--ink-muted);">
-    Document édité depuis l'espace Trésorerie ANEM Rabat le {{ report.generated_at[:19].replace('T', ' ') }} UTC par {{ finance_actor.full_name }}.
+    Document édité le {{ report.generated_at[:10] }} · Code de vérification : <span class="fin-mono">{{ report.year_head_hash[:16] }}</span>
   </p>
   <div class="fin-signatures">
     <div class="fin-sig-box">

@@ -37,12 +37,10 @@
 
     <nav class="fin-nav" aria-label="Navigation trésorerie">
       <div class="container fin-nav-scroll">
-        <a href="/tresorerie{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav == 'dashboard' %}aria-current="page"{% endif %}>Tableau de bord</a>
+        <a href="/tresorerie{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav == 'dashboard' %}aria-current="page"{% endif %}>Résumé</a>
         <a href="/tresorerie/journal{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav == 'journal' %}aria-current="page"{% endif %}>Opérations</a>
         <a href="/tresorerie/cotisations{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav == 'cotisations' %}aria-current="page"{% endif %}>Cotisations</a>
-        <a href="/tresorerie/budgets{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav == 'budgets' %}aria-current="page"{% endif %}>Années &amp; Budget</a>
-        <a href="/tresorerie/bilan{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav == 'bilan' %}aria-current="page"{% endif %}>Bilan annuel</a>
-        <a href="/tresorerie/integrite" {% if active_nav == 'integrite' %}aria-current="page"{% endif %}>Vérification</a>
+        <a href="/tresorerie/bilan{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav in ('bilan', 'budgets', 'integrite') %}aria-current="page"{% endif %}>Bilan &amp; Année</a>
       </div>
     </nav>
   </header>

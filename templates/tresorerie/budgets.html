@@ -6,11 +6,12 @@
     <h1>Années &amp; Budget prévu</h1>
     <p>Créez l'année de mandat, fixez les montants prévus par catégorie et clôturez à la fin du mandat.</p>
   </div>
-  {% if can_write %}
   <div class="fin-head-controls">
+    <a href="/tresorerie/bilan{% if active_year %}?year_id={{ active_year.id }}{% endif %}" class="btn btn-outline btn-sm">&larr; Retour au bilan</a>
+    {% if can_write %}
     <button type="button" class="btn btn-primary btn-sm" data-fin-open="modal-create-year">+ Nouvelle année</button>
+    {% endif %}
   </div>
-  {% endif %}
 </div>
 
 <!-- Liste des exercices -->

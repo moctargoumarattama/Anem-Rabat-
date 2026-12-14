@@ -3,13 +3,14 @@
 {% block finance_content %}
 <div class="fin-head">
   <div>
-    <h1>Vérification des comptes &amp; Historique</h1>
-    <p>Vérifiez en un clic que les montants et les reçus n'ont pas été modifiés, et consultez qui a fait quoi.</p>
+    <h1>Vérification &amp; Historique</h1>
+    <p>Contrôlez que les montants et les reçus sont intacts, et voyez qui a fait quoi.</p>
   </div>
   <div class="fin-head-controls">
+    <a href="/tresorerie/bilan" class="btn btn-outline btn-sm">&larr; Retour au bilan</a>
     <form method="POST" action="/tresorerie/integrite/verify" class="inline-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button type="submit" class="btn btn-primary btn-sm">Lancer la vérification</button>
+      <button type="submit" class="btn btn-primary btn-sm">Vérifier maintenant</button>
     </form>
   </div>
 </div>
@@ -130,11 +131,14 @@
           <td data-label="Personne"><strong>{{ row.actor_name }}</strong></td>
           <td data-label="Action"><span class="fin-badge fin-badge--muted">{{ row.action_label }}</span></td>
           <td data-label="Détails">
-            {% if row.details_json and row.details_json != '{}' %}
-            <span style="font-size:.82rem;color:var(--ink-muted);">{{ row.details_json }}</span>
-            {% else %}
-            <span class="muted">—</span>
-            {% endif %}
+            {% set d = row.details or {} %}
+            {% if d.get('year_label') %}{{ d['year_label'] }}{% endif %}
+            {% if d.get('entry_uid') %} · {{ d['entry_uid'] }}{% endif %}
+            {% if d.get('receipt_number') %} · {{ d['receipt_number'] }}{% endif %}
+            {% if d.get('member_name') %} · {{ d['member_name'] }}{% endif %}
+            {% if d.get('username') %} · {{ d['username'] }}{% endif %}
+            {% if d.get('amount_cents') %} · <strong>{{ format_dh(d['amount_cents']) }}</strong>{% endif %}
+            {% if d.get('reason') %} ({{ d['reason'] }}){% endif %}
           </td>
         </tr>
         {% endfor %}

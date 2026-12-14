@@ -4,7 +4,7 @@
 <div class="fin-head">
   <div>
     <h1>Trésorerie ANEM Rabat</h1>
-    <p>L'essentiel de la caisse, des cotisations et du budget de l'association.</p>
+    <p>Caisse, cotisations et budget de l'association.</p>
   </div>
   {% if years %}
   <div class="fin-head-controls">
@@ -13,7 +13,7 @@
       <select id="dash-year" name="year_id" data-auto-submit>
         {% for y in years %}
         <option value="{{ y.id }}" {% if active_year and y.id == active_year.id %}selected{% endif %}>
-          {{ y.label }}{% if y.status == 'closed' %} (Clôturé){% endif %}{% if y.is_current %} ★{% endif %}
+          {{ y.label }}{% if y.status == 'closed' %} (Clôturée){% endif %}
         </option>
         {% endfor %}
       </select>
@@ -71,53 +71,31 @@
 </div>
 {% endif %}
 
-<section class="fin-kpi-grid fin-kpi-grid--6" aria-label="Résumé des comptes">
-  <article class="fin-kpi">
-    <span class="fin-kpi-label">Caisse au départ</span>
-    <span class="fin-kpi-value">{{ format_dh(report.totals.opening_balance_cents) }}</span>
-    <span class="fin-kpi-sub">Au {{ active_year.start_date }}</span>
+<section class="fin-kpi-grid fin-kpi-grid--4" aria-label="Résumé des comptes">
+  <article class="fin-kpi fin-kpi--primary">
+    <span class="fin-kpi-label">Argent en caisse</span>
+    <span class="fin-kpi-value">{{ format_dh(report.totals.closing_balance_cents) }}</span>
+    <span class="fin-kpi-sub">Départ : {{ format_dh(report.totals.opening_balance_cents) }}</span>
   </article>
 
   <article class="fin-kpi">
-    <span class="fin-kpi-label">Entrées (Recettes)</span>
+    <span class="fin-kpi-label">Entrées</span>
     <span class="fin-kpi-value fin-kpi-value--in">{{ format_dh(report.totals.total_income_cents) }}</span>
     <span class="fin-kpi-sub">Prévu : {{ format_dh(report.planned_income_total) }}</span>
   </article>
 
   <article class="fin-kpi">
-    <span class="fin-kpi-label">Sorties (Dépenses)</span>
+    <span class="fin-kpi-label">Sorties</span>
     <span class="fin-kpi-value fin-kpi-value--out">{{ format_dh(report.totals.total_expense_cents) }}</span>
     <span class="fin-kpi-sub">Prévu : {{ format_dh(report.planned_expense_total) }}</span>
-  </article>
-
-  <article class="fin-kpi fin-kpi--primary">
-    <span class="fin-kpi-label">Argent en caisse</span>
-    <span class="fin-kpi-value">{{ format_dh(report.totals.closing_balance_cents) }}</span>
-    <span class="fin-kpi-sub">{{ report.totals.entries_count }} opération(s)</span>
   </article>
 
   <article class="fin-kpi">
     <span class="fin-kpi-label">Cotisations reçues</span>
     <span class="fin-kpi-value fin-kpi-value--in">{{ format_dh(report.dues_summary.total_collected_cents) }}</span>
     <span class="fin-kpi-sub">
-      {{ report.dues_summary.paid_count }} payés · {{ report.dues_summary.partial_count }} partiels ·
-      {{ report.dues_summary.exempt_count }} exonérés · {{ report.dues_summary.unpaid_count }} non payés
+      {{ report.dues_summary.paid_count }} payés · {{ report.dues_summary.partial_count }} partiels · {{ report.dues_summary.unpaid_count }} non payés
     </span>
-  </article>
-
-  <article class="fin-kpi">
-    <span class="fin-kpi-label">Contrôle des comptes</span>
-    {% if last_integrity %}
-      {% if last_integrity.ok %}
-      <span class="fin-kpi-value fin-kpi-value--ok">Tout est en ordre</span>
-      {% else %}
-      <span class="fin-kpi-value fin-kpi-value--err">À vérifier</span>
-      {% endif %}
-      <span class="fin-kpi-sub">Vérifié le {{ last_integrity.checked_at[:10] }}</span>
-    {% else %}
-      <span class="fin-kpi-value fin-kpi-value--warn">À lancer</span>
-      <span class="fin-kpi-sub"><a href="/tresorerie/integrite">Vérifier maintenant &rarr;</a></span>
-    {% endif %}
   </article>
 </section>
 
