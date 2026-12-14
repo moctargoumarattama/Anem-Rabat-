@@ -87,24 +87,24 @@
   </form>
 </section>
 
-<!-- Maintenance & Sauvegarde (1 clic, sans commande serveur) -->
+<!-- Maintenance & Sauvegarde (en 1 clic) -->
 <section class="admin-card" id="maintenance">
-  <h2>Sauvegarde &amp; Nettoyage du serveur</h2>
+  <h2>Sauvegarde &amp; Nettoyage</h2>
   <p class="muted-small" style="margin-bottom:1rem;">
-    Téléchargez une copie de sécurité de toutes les données du site (membres, événements, annonces, bureau) ou nettoyez les anciennes annonces expirées depuis plus de 90 jours pour libérer de l'espace disque.
+    Téléchargez une copie de sécurité de toutes les données du site (membres, événements, annonces, bureau) ou nettoyez les anciennes annonces expirées depuis plus de 90 jours pour libérer de l'espace.
   </p>
   <div class="inline-actions">
     <a href="/admin/settings/backup.db" class="btn btn-primary btn-sm" download data-no-spa>
-      Télécharger la sauvegarde (.db)
+      Télécharger une sauvegarde
     </a>
     <form
       method="POST"
       action="/admin/settings/purge-expired"
-      data-confirm="Supprimer définitivement les annonces expirées depuis plus de 90 jours ainsi que leurs photos/vidéos ?"
+      data-confirm="Supprimer définitivement les annonces expirées depuis plus de 90 jours ainsi que leurs photos et vidéos ?"
     >
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <button type="submit" class="btn btn-outline btn-sm">
-        Purger les annonces expirées &gt; 90 j ({{ expired_90d_count or 0 }})
+        Nettoyer les anciennes annonces (+ de 90 j : {{ expired_90d_count or 0 }})
       </button>
     </form>
   </div>

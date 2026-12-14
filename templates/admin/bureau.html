@@ -9,26 +9,24 @@
 </div>
 
 <!-- Création d'un mandat (repliable) -->
-<section class="admin-card">
-  <details class="admin-details">
-    <summary class="btn btn-primary btn-sm">+ Créer un nouveau mandat</summary>
-    <div class="admin-details-body">
-      <form method="POST" action="/admin/bureau/mandates/create" enctype="multipart/form-data" class="admin-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="form-row-3">
-          <div class="field"><label for="m-label">Mandat (ex : 2027-2028) *</label><input type="text" id="m-label" name="label" required placeholder="2027-2028"></div>
-          <div class="field"><label for="m-slogan">Slogan</label><input type="text" id="m-slogan" name="slogan" placeholder="Devise ou slogan du mandat"></div>
-          <div class="field"><label for="m-poster">Affiche officielle (JPG, PNG)</label><input type="file" id="m-poster" name="poster" accept="image/*"></div>
-        </div>
-        <label class="checkbox-inline" style="margin-bottom:0.75rem;">
-          <input type="checkbox" name="is_active" value="1">
-          <span><strong>Définir immédiatement comme « Mandat actif »</strong> (les autres mandats passeront en archives)</span>
-        </label>
-        <button type="submit" class="btn btn-primary btn-sm">Créer le mandat</button>
-      </form>
-    </div>
-  </details>
-</section>
+<details class="admin-details admin-add-box">
+  <summary class="btn btn-primary btn-sm">+ Créer un nouveau mandat</summary>
+  <div class="admin-details-body">
+    <form method="POST" action="/admin/bureau/mandates/create" enctype="multipart/form-data" class="admin-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-row-3">
+        <div class="field"><label for="m-label">Mandat (ex : 2027-2028) *</label><input type="text" id="m-label" name="label" required placeholder="2027-2028"></div>
+        <div class="field"><label for="m-slogan">Slogan</label><input type="text" id="m-slogan" name="slogan" placeholder="Devise ou slogan du mandat"></div>
+        <div class="field"><label for="m-poster">Affiche officielle</label><input type="file" id="m-poster" name="poster" accept="image/*"></div>
+      </div>
+      <label class="checkbox-inline" style="margin-bottom:0.75rem;">
+        <input type="checkbox" name="is_active" value="1">
+        <span><strong>Définir immédiatement comme « Mandat actif »</strong> (les autres mandats passeront en archives)</span>
+      </label>
+      <button type="submit" class="btn btn-primary btn-sm">Créer le mandat</button>
+    </form>
+  </div>
+</details>
 
 <!-- Liste des mandats & édition directe des membres -->
 {% for mandate in mandates %}
@@ -112,7 +110,7 @@
           <div class="form-row-3">
             <div class="field"><label>WhatsApp (optionnel)</label><input type="tel" name="whatsapp" placeholder="+212 6XX XXX XXX"></div>
             <div class="field"><label>Ordre d'affichage</label><input type="number" name="sort_order" value="{{ mandate.members|length + 1 }}" min="1"></div>
-            <div class="field"><label>Photo (JPG, PNG)</label><input type="file" name="photo" accept="image/*"></div>
+            <div class="field"><label>Photo</label><input type="file" name="photo" accept="image/*"></div>
           </div>
           <div class="field"><label>Courte mission (optionnelle)</label><input type="text" name="bio"></div>
           <button type="submit" class="btn btn-primary btn-sm">Ajouter le membre</button>

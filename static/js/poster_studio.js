@@ -1535,7 +1535,7 @@
     const exportPoster = async () => {
       if (dlBtn) {
         dlBtn.disabled = true;
-        dlBtn.textContent = 'Export HD…';
+        dlBtn.textContent = 'Téléchargement…';
       }
       try {
         const asset = await buildPosterAsset();
@@ -1544,11 +1544,11 @@
           return;
         }
         triggerBlobDownload(asset.blob, asset.filename);
-        notify(`Affiche HD téléchargée (${FORMATS[asset.st.format]?.label || '1080×1080'}) ✓`, 'success', 'Téléchargé');
+        notify(`Affiche téléchargée (${FORMATS[asset.st.format]?.label || '1080×1080'}) ✓`, 'success', 'Téléchargé');
       } finally {
         if (dlBtn) {
           dlBtn.disabled = false;
-          dlBtn.textContent = "Télécharger l'affiche HD";
+          dlBtn.textContent = "Télécharger l'affiche";
         }
       }
     };
@@ -1628,7 +1628,7 @@
           fake.type = 'button';
           fake.dataset.lightboxSrc = url;
           fake.dataset.lightboxType = 'image';
-          fake.dataset.lightboxCaption = `Aperçu HD — ${form.querySelector('#p-title')?.value || 'ANEM Rabat'}`;
+          fake.dataset.lightboxCaption = `Aperçu — ${form.querySelector('#p-title')?.value || 'ANEM Rabat'}`;
           fake.style.display = 'none';
           document.body.appendChild(fake);
           fake.click();
@@ -1658,7 +1658,7 @@
       if (triggerBtn) {
         triggerBtn.disabled = true;
         triggerBtn.classList.add('is-busy');
-        triggerBtn.textContent = mode === 'prompt' ? 'Création du prompt…' : 'Rédaction IA…';
+        triggerBtn.textContent = mode === 'prompt' ? 'Préparation…' : 'Rédaction…';
       }
       try {
         const res = await fetch('/admin/affiches/ai-assist', {
@@ -1684,7 +1684,7 @@
           aiPromptBox.hidden = false;
           aiPromptOut.focus();
           aiPromptOut.select();
-          notify('Prompt prêt ! Copiez-le dans Gemini, ChatGPT ou Canva puis importez l’image.', 'success', 'Prompt IA');
+          notify("Texte prêt ! Copiez-le dans votre outil d'image préféré puis importez le résultat.", 'success', 'Idée prête');
         }
       } catch (err) {
         notify(err?.message || 'Erreur lors de la demande.', 'error');
@@ -1715,7 +1715,7 @@
         }
         const orig = aiPromptCopyBtn.textContent;
         aiPromptCopyBtn.textContent = 'Copié ✓';
-        notify('Prompt copié — collez-le dans Gemini / ChatGPT / Ideogram gratuit.', 'success', 'Copié');
+        notify("Texte copié — collez-le dans votre outil de création d'image.", 'success', 'Copié');
         window.setTimeout(() => { aiPromptCopyBtn.textContent = orig; }, 1800);
       });
     }

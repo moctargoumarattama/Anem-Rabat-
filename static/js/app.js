@@ -92,15 +92,15 @@
       if (offline && netBannerText) {
         netBannerText.textContent = document.body?.dataset.spaScope === 'admin'
           ? 'Connexion perdue — reconnexion automatique dès que le réseau revient.'
-          : 'Hors connexion — pages en mémoire et checklist toujours accessibles.';
+          : 'Sans Internet — les pages déjà ouvertes et votre liste Carte de séjour restent accessibles.';
       }
     }
     if (announce && window.ANEM && typeof window.ANEM.toast === 'function') {
       if (offline) {
         window.ANEM.toast(
-          'Connexion coupée. Les pages déjà visitées et votre checklist restent accessibles.',
+          'Connexion coupée. Les pages déjà ouvertes et votre liste de pièces restent accessibles.',
           'warning',
-          { title: 'Mode hors-ligne', forceImmediate: true },
+          { title: 'Sans Internet', forceImmediate: true },
         );
       } else {
         window.ANEM.toast('Connexion Internet rétablie ✓', 'success', { title: 'En ligne' });
@@ -127,7 +127,7 @@
   const FRIENDLY_PAGE_TITLES = {
     '/': 'Accueil — ANEM Rabat',
     '/guide': 'Guide du nouvel arrivant',
-    '/carte-sejour': 'Checklist Carte de Séjour',
+    '/carte-sejour': 'Pièces Carte de Séjour',
     '/logement': 'Logement & Colocation',
     '/colis': 'Colis, Kilos & Valises',
     '/services': 'Services de la communauté',
@@ -1060,9 +1060,9 @@
       }
       syncActiveNav(window.location.pathname);
       showToast(
-        "Hors connexion : cette page n'est pas encore enregistrée sur votre appareil.",
+        "Connexion coupée : cette page n'a pas encore été ouverte sur cet appareil.",
         'warning',
-        { title: 'Mode hors-ligne', forceImmediate: true },
+        { title: 'Sans Internet', forceImmediate: true },
       );
       return;
     }
@@ -1196,9 +1196,9 @@
 
       if (navigator.onLine === false) {
         showToast(
-          'Vous êtes hors connexion. Vos informations restent saisies : réessayez dès que le réseau revient.',
+          'Connexion coupée. Vos informations restent saisies : réessayez dès que le réseau revient.',
           'warning',
-          { title: 'Mode hors-ligne', forceImmediate: true },
+          { title: 'Sans Internet', forceImmediate: true },
         );
         return;
       }
@@ -1277,7 +1277,7 @@
         }
         if (status === 413) {
           uploadUi.close();
-          showToast('Fichier trop lourd pour le serveur. Réduisez sa taille et réessayez.', 'error', { forceImmediate: true });
+          showToast('Ce fichier est trop lourd. Choisissez un fichier plus léger puis réessayez.', 'error', { forceImmediate: true });
           return;
         }
         if (status >= 400) {
@@ -1923,7 +1923,7 @@
         if (aiReadyPill) aiReadyPill.hidden = true;
         if (aiAnswer) {
           aiAnswer.textContent =
-            "Vous êtes hors connexion. L'assistant IA a besoin d'Internet, mais les pages déjà consultées et votre checklist Carte de séjour restent accessibles.";
+            "Pas de connexion Internet pour l'assistant IA, mais les pages déjà ouvertes et votre liste Carte de séjour restent accessibles.";
         }
         if (aiCards) {
           aiCards.textContent = '';
@@ -3086,7 +3086,7 @@
             const st = document.createElement('strong');
             st.textContent = item.title;
             const sp = document.createElement('span');
-            sp.textContent = item.recent ? 'Déjà consultée • Hors-ligne ✓' : 'Disponible hors-ligne ✓';
+            sp.textContent = item.recent ? 'Déjà ouverte ✓' : 'Toujours accessible ✓';
             a.append(st, sp);
             frag.appendChild(a);
           });
@@ -3250,7 +3250,7 @@
         if (!sc) {
           sc = document.createElement('script');
           sc.id = 'poster-studio-script';
-          sc.src = '/static/js/poster_studio.js?v=2';
+          sc.src = '/static/js/poster_studio.js?v=3';
           sc.defer = true;
           document.head.appendChild(sc);
         }

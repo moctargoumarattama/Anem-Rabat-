@@ -37,7 +37,7 @@ STATIC_GUIDE_PAGES: list[dict[str, Any]] = [
         "title": "Carte de séjour — Étudiant Privé (11 pièces & homologation)",
         "badge": "Démarches",
         "meta": "Guichet homologation : Lun & Mer 09h30–12h30, Ven 09h30–12h00 • Timbre 100 DH (1 an) / 300 DH (3 ans)",
-        "excerpt": "Checklist interactive complète pour les écoles privées : passeport légalisé, attestation homologuée, bail, REDAL, certificat médical, casier judiciaire et 7 photos.",
+        "excerpt": "Liste complète des pièces pour les écoles privées : passeport légalisé, attestation homologuée, bail, REDAL, certificat médical, casier judiciaire et 7 photos.",
         "url": "/carte-sejour",
         "keywords": "carte sejour titre prive homologation ecole timbre 100 300 dh renouvellement premiere demande papier dossier prefecture moqataa",
     },

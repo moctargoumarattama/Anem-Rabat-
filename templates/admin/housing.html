@@ -9,54 +9,52 @@
 </div>
 
 <!-- Ajout direct par le bureau (avec photos & vidéo) -->
-<section class="admin-card">
-  <details class="admin-details">
-    <summary class="btn btn-primary btn-sm">+ Publier une annonce logement</summary>
-    <div class="admin-details-body">
-      <form method="POST" action="/admin/housing/create" enctype="multipart/form-data" class="admin-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="form-row-2">
-          <div class="field"><label>Titre *</label><input type="text" name="title" required></div>
-          <div class="field"><label>Quartier *</label><input type="text" name="district" required placeholder="Agdal, Al Irfane..."></div>
+<details class="admin-details admin-add-box">
+  <summary class="btn btn-primary btn-sm">+ Publier une annonce logement</summary>
+  <div class="admin-details-body">
+    <form method="POST" action="/admin/housing/create" enctype="multipart/form-data" class="admin-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-row-2">
+        <div class="field"><label>Titre *</label><input type="text" name="title" required></div>
+        <div class="field"><label>Quartier *</label><input type="text" name="district" required placeholder="Agdal, Al Irfane..."></div>
+      </div>
+      <div class="form-row-3">
+        <div class="field"><label>Loyer (DH/mois) *</label><input type="number" name="price_dh" required min="200"></div>
+        <div class="field">
+          <label>Type *</label>
+          <select name="housing_type">
+            <option value="Colocation">Colocation</option>
+            <option value="Chambre">Chambre</option>
+            <option value="Studio">Studio</option>
+            <option value="Appartement">Appartement</option>
+          </select>
         </div>
-        <div class="form-row-3">
-          <div class="field"><label>Loyer (DH/mois) *</label><input type="number" name="price_dh" required min="200"></div>
-          <div class="field">
-            <label>Type *</label>
-            <select name="housing_type">
-              <option value="Colocation">Colocation</option>
-              <option value="Chambre">Chambre</option>
-              <option value="Studio">Studio</option>
-              <option value="Appartement">Appartement</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Pour qui ?</label>
-            <select name="public_cible">
-              <option value="Mixte">Mixte</option>
-              <option value="Filles">Filles</option>
-              <option value="Garçons">Garçons</option>
-            </select>
-          </div>
+        <div class="field">
+          <label>Pour qui ?</label>
+          <select name="public_cible">
+            <option value="Mixte">Mixte</option>
+            <option value="Filles">Filles</option>
+            <option value="Garçons">Garçons</option>
+          </select>
         </div>
-        <div class="inline-actions">
-          <label class="checkbox-inline"><input type="checkbox" name="bail_legalisable" value="1" checked> <span>Bail légalisable</span></label>
-          <label class="checkbox-inline"><input type="checkbox" name="charges_incluses" value="1"> <span>Charges incluses</span></label>
-        </div>
-        <div class="form-row-2">
-          <div class="field"><label>Photos (jusqu'à 5)</label><input type="file" name="photos" multiple accept="image/*"></div>
-          <div class="field"><label>Vidéo de visite (MP4, max 20 Mo)</label><input type="file" name="video" accept="video/mp4,video/webm"></div>
-        </div>
-        <div class="form-row-2">
-          <div class="field"><label>Nom de l'annonceur / propriétaire *</label><input type="text" name="contact_name" required></div>
-          <div class="field"><label>WhatsApp de l'annonceur (contact direct) *</label><input type="tel" name="whatsapp" required placeholder="+212 6XX XXX XXX"></div>
-        </div>
-        <div class="field"><label>Description *</label><textarea name="description" rows="2" required></textarea></div>
-        <button type="submit" class="btn btn-primary btn-sm">Publier maintenant</button>
-      </form>
-    </div>
-  </details>
-</section>
+      </div>
+      <div class="inline-actions">
+        <label class="checkbox-inline"><input type="checkbox" name="bail_legalisable" value="1" checked> <span>Bail légalisable</span></label>
+        <label class="checkbox-inline"><input type="checkbox" name="charges_incluses" value="1"> <span>Charges incluses</span></label>
+      </div>
+      <div class="form-row-2">
+        <div class="field"><label>Photos (jusqu'à 5)</label><input type="file" name="photos" multiple accept="image/*"></div>
+        <div class="field"><label>Vidéo de visite (max 20 Mo)</label><input type="file" name="video" accept="video/mp4,video/webm"></div>
+      </div>
+      <div class="form-row-2">
+        <div class="field"><label>Nom de l'annonceur / propriétaire *</label><input type="text" name="contact_name" required></div>
+        <div class="field"><label>WhatsApp de l'annonceur (contact direct) *</label><input type="tel" name="whatsapp" required placeholder="+212 6XX XXX XXX"></div>
+      </div>
+      <div class="field"><label>Description *</label><textarea name="description" rows="2" required></textarea></div>
+      <button type="submit" class="btn btn-primary btn-sm">Publier maintenant</button>
+    </form>
+  </div>
+</details>
 
 <!-- Onglets de filtre + Pagination -->
 <section class="admin-card">
@@ -229,7 +227,7 @@
               {% endif %}
               <div class="form-row-2">
                 <div class="field"><label>Ajouter des photos (max 5 au total)</label><input type="file" name="photos" multiple accept="image/*"></div>
-                <div class="field"><label>Ajouter une vidéo (MP4)</label><input type="file" name="video" accept="video/mp4,video/webm"></div>
+                <div class="field"><label>Ajouter une vidéo</label><input type="file" name="video" accept="video/mp4,video/webm"></div>
               </div>
               <div class="field"><label>Description *</label><textarea name="description" rows="2" required>{{ item.description }}</textarea></div>
               <button type="submit" class="btn btn-primary btn-sm">Enregistrer les modifications</button>

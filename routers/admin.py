@@ -250,17 +250,6 @@ def admin_dashboard(request: Request):
     with db_session() as conn:
         counts = _admin_counts(conn)
         member_stats = get_member_stats(conn)
-        pending_housing = conn.execute(
-            "SELECT * FROM housing_listings WHERE status = 'pending' ORDER BY created_at DESC LIMIT 5"
-        ).fetchall()
-        recent_reports_rows = conn.execute(
-            "SELECT * FROM feedback WHERE category = 'signalement' ORDER BY is_read ASC, created_at DESC LIMIT 5"
-        ).fetchall()
-        recent_reports = [dict(r) for r in recent_reports_rows]
-        resolve_reported_targets_batch(conn, recent_reports)
-        recent_feedback = conn.execute(
-            "SELECT * FROM feedback ORDER BY is_read ASC, created_at DESC LIMIT 5"
-        ).fetchall()
 
     return render_page(
         request,
@@ -268,9 +257,6 @@ def admin_dashboard(request: Request):
         {
             "counts": counts,
             "member_stats": member_stats,
-            "pending_housing": [dict(r) for r in pending_housing],
-            "recent_reports": recent_reports,
-            "recent_feedback": [dict(r) for r in recent_feedback],
         },
         active_nav="dashboard",
         page_title="Tableau de bord — Admin ANEM Rabat",

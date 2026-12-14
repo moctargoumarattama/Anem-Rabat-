@@ -6,37 +6,47 @@
     <h1>Membres recensés ({{ member_stats.total }})</h1>
     <p>Annuaire des étudiants inscrits aux événements ou ajoutés manuellement par le bureau.</p>
   </div>
-  <a href="/admin/members/export.csv" class="btn btn-primary btn-sm" download>Exporter en CSV (Excel)</a>
+  <a href="/admin/members/export.csv" class="btn btn-primary btn-sm" download data-no-spa>Télécharger la liste (Excel)</a>
 </div>
 
-<!-- Ajout manuel d'un étudiant (repliable) -->
-<section class="admin-card">
-  <details class="admin-details">
-    <summary class="btn btn-primary btn-sm">+ Ajouter un étudiant manuellement</summary>
-    <div class="admin-details-body">
-      <form method="POST" action="/admin/members/create" class="admin-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="form-row-2">
-          <div class="field"><label for="m-name">Nom complet *</label><input type="text" id="m-name" name="full_name" required placeholder="Ex : Ibrahim Seydou"></div>
-          <div class="field"><label for="m-wa">Numéro WhatsApp *</label><input type="tel" id="m-wa" name="whatsapp" required placeholder="+212 6XX XXX XXX"></div>
-        </div>
-        <div class="form-row-2">
-          <div class="field"><label for="m-school">École / Faculté *</label><input type="text" id="m-school" name="school" required placeholder="FSR, ENSIAS, Sup MTI..."></div>
-          <div class="field"><label for="m-field">Filière *</label><input type="text" id="m-field" name="field_of_study" required placeholder="Informatique, Médecine..."></div>
-        </div>
-        <button type="submit" class="btn btn-primary btn-sm">Enregistrer le membre</button>
-      </form>
-    </div>
-  </details>
-</section>
+<!-- Ajout manuel d'un étudiant (repliable sans boîte inutile) -->
+<details class="admin-details admin-add-box">
+  <summary class="btn btn-primary btn-sm">+ Ajouter un étudiant</summary>
+  <div class="admin-details-body">
+    <form method="POST" action="/admin/members/create" class="admin-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-row-2">
+        <div class="field"><label for="m-name">Nom complet *</label><input type="text" id="m-name" name="full_name" required placeholder="Ex : Ibrahim Seydou"></div>
+        <div class="field"><label for="m-wa">Numéro WhatsApp *</label><input type="tel" id="m-wa" name="whatsapp" required placeholder="+212 6XX XXX XXX"></div>
+      </div>
+      <div class="form-row-2">
+        <div class="field"><label for="m-school">École / Faculté *</label><input type="text" id="m-school" name="school" required placeholder="FSR, ENSIAS, Sup MTI..."></div>
+        <div class="field"><label for="m-field">Filière *</label><input type="text" id="m-field" name="field_of_study" required placeholder="Informatique, Médecine..."></div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-sm">Enregistrer le membre</button>
+    </form>
+  </div>
+</details>
 
 <section class="admin-card">
-  <search>
-    <form method="GET" action="/admin/members" class="search-row" data-live-search="1">
+  <search class="admin-search-wrap">
+    <form method="GET" action="/admin/members" class="search-strip-form" data-live-search="1">
+      <span class="search-strip-ico" aria-hidden="true">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      </span>
       <label for="member-q" class="visually-hidden">Rechercher un étudiant</label>
-      <input type="search" id="member-q" name="q" value="{{ search_query }}" placeholder="Tapez un nom, une école, une filière ou un numéro…" autocomplete="off">
-      <button type="submit" class="btn btn-primary btn-sm">Rechercher</button>
-      {% if search_query %}<a href="/admin/members" class="btn btn-outline btn-sm">Effacer</a>{% endif %}
+      <input
+        type="search"
+        id="member-q"
+        name="q"
+        value="{{ search_query }}"
+        class="search-strip-input"
+        enterkeyhint="search"
+        placeholder="Rechercher un nom, une école, une filière ou un numéro…"
+        autocomplete="off"
+      >
+      <span class="search-strip-count">{{ pagination.total }} membre{% if pagination.total > 1 %}s{% endif %}</span>
+      {% if search_query %}<a href="/admin/members" class="btn btn-outline btn-xs">Effacer</a>{% endif %}
     </form>
   </search>
 

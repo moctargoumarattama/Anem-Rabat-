@@ -8,56 +8,54 @@
   </div>
 </div>
 
-<!-- Formulaire repliable pour éviter le scroll avant la liste -->
-<section class="admin-card">
-  <details class="admin-details">
-    <summary class="btn btn-primary btn-sm">+ Ajouter un nouvel événement</summary>
-    <div class="admin-details-body">
-      <form method="POST" action="/admin/events/create" enctype="multipart/form-data" class="admin-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="form-row-2">
-          <div class="field">
-            <label for="ev-title">Titre *</label>
-            <input type="text" id="ev-title" name="title" required placeholder="Ex : Journée d'intégration 2026">
-          </div>
-          <div class="field">
-            <label for="ev-date">Date *</label>
-            <input type="date" id="ev-date" name="event_date" required>
-          </div>
-        </div>
-        <div class="form-row-3">
-          <div class="field">
-            <label for="ev-start">Heure début</label>
-            <input type="time" id="ev-start" name="start_time" value="10:00">
-          </div>
-          <div class="field">
-            <label for="ev-end">Heure fin</label>
-            <input type="time" id="ev-end" name="end_time" value="14:00">
-          </div>
-          <div class="field">
-            <label for="ev-img">Affiche / Photo (JPG, PNG)</label>
-            <input type="file" id="ev-img" name="image" accept="image/*">
-          </div>
-        </div>
-        <div class="form-row-2">
-          <div class="field">
-            <label for="ev-loc">Lieu *</label>
-            <input type="text" id="ev-loc" name="location" required placeholder="Faculté des Sciences de Rabat">
-          </div>
-          <div class="field">
-            <label for="ev-maps">Lien Google Maps (optionnel)</label>
-            <input type="url" id="ev-maps" name="maps_url" placeholder="https://maps.google.com/...">
-          </div>
+<!-- Formulaire repliable compact -->
+<details class="admin-details admin-add-box">
+  <summary class="btn btn-primary btn-sm">+ Ajouter un événement</summary>
+  <div class="admin-details-body">
+    <form method="POST" action="/admin/events/create" enctype="multipart/form-data" class="admin-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-row-2">
+        <div class="field">
+          <label for="ev-title">Titre *</label>
+          <input type="text" id="ev-title" name="title" required placeholder="Ex : Journée d'intégration 2026">
         </div>
         <div class="field">
-          <label for="ev-desc">Description *</label>
-          <textarea id="ev-desc" name="description" rows="3" required></textarea>
+          <label for="ev-date">Date *</label>
+          <input type="date" id="ev-date" name="event_date" required>
         </div>
-        <button type="submit" class="btn btn-primary btn-sm">Publier l'événement</button>
-      </form>
-    </div>
-  </details>
-</section>
+      </div>
+      <div class="form-row-3">
+        <div class="field">
+          <label for="ev-start">Heure début</label>
+          <input type="time" id="ev-start" name="start_time" value="10:00">
+        </div>
+        <div class="field">
+          <label for="ev-end">Heure fin</label>
+          <input type="time" id="ev-end" name="end_time" value="14:00">
+        </div>
+        <div class="field">
+          <label for="ev-img">Affiche / Photo</label>
+          <input type="file" id="ev-img" name="image" accept="image/*">
+        </div>
+      </div>
+      <div class="form-row-2">
+        <div class="field">
+          <label for="ev-loc">Lieu *</label>
+          <input type="text" id="ev-loc" name="location" required placeholder="Faculté des Sciences de Rabat">
+        </div>
+        <div class="field">
+          <label for="ev-maps">Lien Google Maps (optionnel)</label>
+          <input type="url" id="ev-maps" name="maps_url" placeholder="https://maps.google.com/...">
+        </div>
+      </div>
+      <div class="field">
+        <label for="ev-desc">Description *</label>
+        <textarea id="ev-desc" name="description" rows="3" required></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary btn-sm">Publier l'événement</button>
+    </form>
+  </div>
+</details>
 
 <!-- Onglets À venir / Archives + pagination -->
 <section class="admin-card">
@@ -88,7 +86,7 @@
       </div>
 
       <div class="inline-actions">
-        <a href="/admin/events/{{ ev.id }}/registrations.csv" class="btn btn-outline btn-sm" download>Feuille inscrits (CSV)</a>
+        <a href="/admin/events/{{ ev.id }}/registrations.csv" class="btn btn-outline btn-sm" download data-no-spa>Liste inscrits (Excel)</a>
         <details class="admin-details">
           <summary class="btn btn-outline btn-sm">Modifier / Inscrits</summary>
           <div class="admin-details-body">

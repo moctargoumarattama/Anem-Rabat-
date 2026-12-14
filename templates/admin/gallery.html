@@ -9,22 +9,20 @@
 </div>
 
 <!-- Création d'album repliable -->
-<section class="admin-card">
-  <details class="admin-details">
-    <summary class="btn btn-primary btn-sm">+ Créer un nouvel album</summary>
-    <div class="admin-details-body">
-      <form method="POST" action="/admin/gallery/albums/create" class="admin-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="form-row-3">
-          <div class="field"><label for="alb-title">Titre de l'album *</label><input type="text" id="alb-title" name="title" required placeholder="Ex : Journée d'intégration 2026"></div>
-          <div class="field"><label for="alb-year">Année *</label><input type="number" id="alb-year" name="year" required value="{{ now_year() }}" min="2015" max="2040"></div>
-          <div class="field"><label for="alb-desc">Description courte</label><input type="text" id="alb-desc" name="description" placeholder="Facultatif"></div>
-        </div>
-        <button type="submit" class="btn btn-primary btn-sm">Créer l'album</button>
-      </form>
-    </div>
-  </details>
-</section>
+<details class="admin-details admin-add-box">
+  <summary class="btn btn-primary btn-sm">+ Créer un nouvel album</summary>
+  <div class="admin-details-body">
+    <form method="POST" action="/admin/gallery/albums/create" class="admin-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-row-3">
+        <div class="field"><label for="alb-title">Titre de l'album *</label><input type="text" id="alb-title" name="title" required placeholder="Ex : Journée d'intégration 2026"></div>
+        <div class="field"><label for="alb-year">Année *</label><input type="number" id="alb-year" name="year" required value="{{ now_year() }}" min="2015" max="2040"></div>
+        <div class="field"><label for="alb-desc">Description courte</label><input type="text" id="alb-desc" name="description" placeholder="Facultatif"></div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-sm">Créer l'album</button>
+    </form>
+  </div>
+</details>
 
 <!-- Albums paginés (4 par page) -->
 {% for album in albums %}
@@ -64,7 +62,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <div class="form-row-2">
       <div class="field">
-        <label for="files-{{ album.id }}">Photos (JPG, PNG) ou Vidéos (MP4) *</label>
+        <label for="files-{{ album.id }}">Photos ou vidéos *</label>
         <input type="file" id="files-{{ album.id }}" name="files" multiple required accept="image/*,video/mp4,video/webm">
       </div>
       <div class="field">

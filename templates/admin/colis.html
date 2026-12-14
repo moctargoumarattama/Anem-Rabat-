@@ -9,42 +9,40 @@
 </div>
 
 <!-- Ajout direct par le bureau -->
-<section class="admin-card">
-  <details class="admin-details">
-    <summary class="btn btn-primary btn-sm">+ Publier une annonce colis / kilos</summary>
-    <div class="admin-details-body">
-      <form method="POST" action="/admin/colis/create" class="admin-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="form-row-2">
-          <div class="field">
-            <label>Type *</label>
-            <select name="ad_type" required>
-              {% for code, label in ad_types.items() %}
-              <option value="{{ code }}">{{ label }}</option>
-              {% endfor %}
-            </select>
-          </div>
-          <div class="field"><label>Date du voyage *</label><input type="date" name="travel_date" required min="{{ today_iso }}"></div>
+<details class="admin-details admin-add-box">
+  <summary class="btn btn-primary btn-sm">+ Publier une annonce colis / kilos</summary>
+  <div class="admin-details-body">
+    <form method="POST" action="/admin/colis/create" class="admin-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-row-2">
+        <div class="field">
+          <label>Type *</label>
+          <select name="ad_type" required>
+            {% for code, label in ad_types.items() %}
+            <option value="{{ code }}">{{ label }}</option>
+            {% endfor %}
+          </select>
         </div>
-        <div class="field"><label>Titre *</label><input type="text" name="title" required placeholder="Ex : Vol Casablanca → Niamey, 10 kg disponibles"></div>
-        <div class="form-row-2">
-          <div class="field"><label>Ville de départ *</label><input type="text" name="departure_city" required placeholder="Rabat, Casablanca..."></div>
-          <div class="field"><label>Ville d'arrivée *</label><input type="text" name="arrival_city" required placeholder="Niamey, Rabat..."></div>
-        </div>
-        <div class="form-row-2">
-          <div class="field"><label>Poids / capacité</label><input type="text" name="capacity_or_weight" placeholder="Ex : 10 kg, 1 valise 23 kg"></div>
-          <div class="field"><label>Tarif (optionnel)</label><input type="text" name="price_text" placeholder="Ex : À discuter, 80 DH/kg"></div>
-        </div>
-        <div class="form-row-2">
-          <div class="field"><label>Nom du contact *</label><input type="text" name="contact_name" required></div>
-          <div class="field"><label>WhatsApp du voyageur *</label><input type="tel" name="whatsapp" required placeholder="+212 6XX XXX XXX"></div>
-        </div>
-        <div class="field"><label>Description *</label><textarea name="description" rows="2" required></textarea></div>
-        <button type="submit" class="btn btn-primary btn-sm">Publier maintenant</button>
-      </form>
-    </div>
-  </details>
-</section>
+        <div class="field"><label>Date du voyage *</label><input type="date" name="travel_date" required min="{{ today_iso }}"></div>
+      </div>
+      <div class="field"><label>Titre *</label><input type="text" name="title" required placeholder="Ex : Vol Casablanca → Niamey, 10 kg disponibles"></div>
+      <div class="form-row-2">
+        <div class="field"><label>Ville de départ *</label><input type="text" name="departure_city" required placeholder="Rabat, Casablanca..."></div>
+        <div class="field"><label>Ville d'arrivée *</label><input type="text" name="arrival_city" required placeholder="Niamey, Rabat..."></div>
+      </div>
+      <div class="form-row-2">
+        <div class="field"><label>Poids / capacité</label><input type="text" name="capacity_or_weight" placeholder="Ex : 10 kg, 1 valise 23 kg"></div>
+        <div class="field"><label>Tarif (optionnel)</label><input type="text" name="price_text" placeholder="Ex : À discuter, 80 DH/kg"></div>
+      </div>
+      <div class="form-row-2">
+        <div class="field"><label>Nom du contact *</label><input type="text" name="contact_name" required></div>
+        <div class="field"><label>WhatsApp du voyageur *</label><input type="tel" name="whatsapp" required placeholder="+212 6XX XXX XXX"></div>
+      </div>
+      <div class="field"><label>Description *</label><textarea name="description" rows="2" required></textarea></div>
+      <button type="submit" class="btn btn-primary btn-sm">Publier maintenant</button>
+    </form>
+  </div>
+</details>
 
 <section class="admin-card">
   <div class="admin-card-head">

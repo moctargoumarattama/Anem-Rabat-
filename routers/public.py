@@ -177,7 +177,7 @@ def offline_page(request: Request):
     return render_page(
         request,
         "offline.html",
-        page_title="Mode hors-ligne — ANEM Rabat",
+        page_title="Sans Internet — ANEM Rabat",
     )
 
 
@@ -1240,7 +1240,7 @@ def events_page(
         },
         active_nav="evenements",
         page_title="Agenda & Événements — ANEM Rabat",
-        page_description="Calendrier des prochains événements de l'ANEM Rabat, inscription rapide, Google Calendar / .ics et archives.",
+        page_description="Calendrier des prochains événements de l'ANEM Rabat, inscription rapide, ajout au calendrier et archives.",
     )
 
 

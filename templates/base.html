@@ -80,7 +80,7 @@
   <!-- Bandeau réseau discret (affiché uniquement si la connexion est coupée) -->
   <div id="anem-net-banner" class="net-banner" role="status" aria-live="polite" hidden>
     <span class="net-banner-dot" aria-hidden="true"></span>
-    <span class="net-banner-text" id="anem-net-text">Hors connexion — pages en mémoire et checklist toujours accessibles.</span>
+    <span class="net-banner-text" id="anem-net-text">Sans Internet — les pages déjà ouvertes et votre liste Carte de séjour restent accessibles.</span>
   </div>
 
   <a class="skip-link" href="#contenu-principal">Aller directement au contenu</a>
@@ -260,7 +260,7 @@
           <div class="pwa-perks">
             <span>Écran d'accueil</span>
             <span>Plein écran</span>
-            <span>Hors-ligne</span>
+            <span>Accès sans Internet</span>
           </div>
         </div>
       </div>
@@ -535,7 +535,7 @@
   {% include "_ui_overlays.html" %}
 
   <script src="/static/js/checklist.js?v=11" defer></script>
-  <script src="/static/js/app.js?v=43" defer></script>
+  <script src="/static/js/app.js?v=44" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

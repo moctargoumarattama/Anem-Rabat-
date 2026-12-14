@@ -10,7 +10,7 @@
 <div class="admin-head">
   <div>
     <h1>Studio Affiches ANEM Rabat</h1>
-    <p>Créez une affiche moderne en quelques secondes ou habillez une image Gemini / Canva avec le vrai logo et un QR code.</p>
+    <p>Créez une affiche moderne en quelques secondes ou habillez votre propre image avec le vrai logo ANEM Rabat et un QR code.</p>
   </div>
 </div>
 
@@ -158,7 +158,7 @@
       <!-- Aide IA 100 % gratuite (Textes + Prompt visuel prêt à copier) -->
       <div class="poster-ai-box">
         <div class="poster-ai-head">
-          <strong>Aide IA gratuite (texte &amp; prompt fond visuel)</strong>
+          <strong>Aide à la rédaction &amp; idée de fond</strong>
           <span class="chip chip--ok">Gratuit</span>
         </div>
         <div class="field">
@@ -172,13 +172,13 @@
         </div>
         <div class="inline-actions">
           <button type="button" id="p-ai-copy-btn" class="btn btn-primary btn-xs">✨ Rédiger / Améliorer le texte</button>
-          <button type="button" id="p-ai-prompt-btn" class="btn btn-outline btn-xs">🎨 Créer un prompt fond IA</button>
+          <button type="button" id="p-ai-prompt-btn" class="btn btn-outline btn-xs">🎨 Générer une idée de fond</button>
         </div>
         <div id="p-ai-prompt-box" class="poster-prompt-out" hidden>
-          <label for="p-ai-prompt-out" class="poster-mini-label">Copiez ce prompt dans Gemini, ChatGPT, Ideogram ou Canva (puis importez l'image ci-dessus) :</label>
+          <label for="p-ai-prompt-out" class="poster-mini-label">Copiez ce texte dans votre outil de création d'image préféré (puis importez l'image ci-dessus) :</label>
           <textarea id="p-ai-prompt-out" rows="3" readonly></textarea>
           <div class="inline-actions">
-            <button type="button" id="p-ai-prompt-copy" class="btn btn-primary btn-xs">Copier le prompt</button>
+            <button type="button" id="p-ai-prompt-copy" class="btn btn-primary btn-xs">Copier le texte</button>
           </div>
         </div>
       </div>
@@ -229,9 +229,9 @@
         </div>
       </div>
 
-      <!-- Réglages avancés repliables (cadrage, badge, QR, éléments, PNG) -->
+      <!-- Réglages avancés repliables -->
       <details class="poster-advanced" id="poster-advanced-details">
-        <summary>Réglages avancés (cadrage, badge, QR code, éléments, PNG…)</summary>
+        <summary>Réglages avancés (cadrage, badge, QR code, qualité…)</summary>
         <div class="poster-advanced-body">
           <div class="form-row-2">
             <div class="field">
@@ -319,19 +319,19 @@
               <input type="text" id="p-footer" maxlength="90" value="ANEM Rabat • anemrabat.site • Responsabilité • Entraide • Réussite">
             </div>
             <div class="field">
-              <label for="p-out">Format du fichier</label>
+              <label for="p-out">Qualité du fichier</label>
               <select id="p-out" name="output_format">
-                <option value="jpeg">JPG WhatsApp (léger &amp; net)</option>
-                <option value="png">PNG Haute Définition</option>
+                <option value="jpeg">Image WhatsApp (légère et nette)</option>
+                <option value="png">Qualité maximale (impression)</option>
               </select>
             </div>
           </div>
         </div>
       </details>
 
-      <!-- Actions principales : Télécharger HD + Partager sur WhatsApp + Agrandir -->
+      <!-- Actions principales : Télécharger + Partager sur WhatsApp + Agrandir -->
       <div class="poster-actions-bar">
-        <button type="submit" id="poster-download-btn" class="btn btn-hero">Télécharger l'affiche HD</button>
+        <button type="submit" id="poster-download-btn" class="btn btn-hero">Télécharger l'affiche</button>
         <button type="button" id="poster-share-btn" class="btn btn-wa-poster">
           <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path fill="currentColor" d="M20.52 3.48A11.82 11.82 0 0 0 12.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.59 5.96L0 24l6.29-1.65a11.88 11.88 0 0 0 5.76 1.47h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.17-3.46-8.42ZM12.06 21.8h-.01a9.88 9.88 0 0 1-5.04-1.38l-.36-.21-3.73.98 1-3.64-.24-.37a9.86 9.86 0 0 1-1.52-5.26c0-5.46 4.44-9.9 9.91-9.9 2.64 0 5.13 1.03 7 2.9a9.85 9.85 0 0 1 2.9 7.01c0 5.46-4.45 9.87-9.91 9.87Zm5.43-7.42c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.25-.46-2.38-1.47-.88-.78-1.48-1.75-1.65-2.05-.17-.3-.02-.46.13-.6.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.71.23 1.36.2 1.87.12.57-.08 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35Z"/>
@@ -343,17 +343,17 @@
     </form>
   </section>
 
-  <!-- Aperçu HD instantané (0 ms, Canvas HTML5 natif) -->
+  <!-- Aperçu en direct -->
   <section class="admin-card poster-preview-card">
     <div class="admin-card-head">
-      <h2>Aperçu HD en direct</h2>
+      <h2>Aperçu en direct</h2>
       <span class="muted-small" id="poster-preview-status">Préparation…</span>
     </div>
     <div class="poster-preview-stage">
       <canvas id="poster-canvas" width="1080" height="1080" aria-label="Aperçu en direct de l'affiche ANEM Rabat"></canvas>
     </div>
     <p class="muted-small" style="margin-top:0.65rem;text-align:center;">
-      Rendu instantané en haute définition — aucun appel API image payant.
+      Aperçu instantané — prêt à télécharger ou partager sur WhatsApp.
     </p>
   </section>
 </div>

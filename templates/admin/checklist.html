@@ -9,37 +9,35 @@
 </div>
 
 <!-- Formulaire ajout repliable -->
-<section class="admin-card">
-  <details class="admin-details">
-    <summary class="btn btn-primary btn-sm">+ Ajouter une pièce</summary>
-    <div class="admin-details-body">
-      <form method="POST" action="/admin/checklist/create" class="admin-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="form-row-3">
-          <div class="field">
-            <label>Profil *</label>
-            <select name="profile">
-              <option value="prive" {% if active_profile == 'prive' %}selected{% endif %}>Étudiant Privé</option>
-              <option value="public" {% if active_profile == 'public' %}selected{% endif %}>Étudiant Public / Boursier</option>
-            </select>
-          </div>
-          <div class="field"><label>Intitulé de la pièce *</label><input type="text" name="title" required></div>
-          <div class="field"><label>Ordre</label><input type="number" name="sort_order" value="15"></div>
+<details class="admin-details admin-add-box">
+  <summary class="btn btn-primary btn-sm">+ Ajouter une pièce</summary>
+  <div class="admin-details-body">
+    <form method="POST" action="/admin/checklist/create" class="admin-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-row-3">
+        <div class="field">
+          <label>Profil *</label>
+          <select name="profile">
+            <option value="prive" {% if active_profile == 'prive' %}selected{% endif %}>Étudiant Privé</option>
+            <option value="public" {% if active_profile == 'public' %}selected{% endif %}>Étudiant Public / Boursier</option>
+          </select>
         </div>
-        <div class="field"><label>Précisions utiles</label><input type="text" name="details"></div>
-        <div class="form-row-2">
-          <div class="field"><label>Note 1ère demande (optionnel)</label><input type="text" name="first_request_note"></div>
-          <div class="field"><label>Note Renouvellement (optionnel)</label><input type="text" name="renewal_note"></div>
-        </div>
-        <div class="inline-actions">
-          <label class="checkbox-inline"><input type="checkbox" name="is_fee" value="1"> <span>Frais de timbre</span></label>
-          <label class="checkbox-inline"><input type="checkbox" name="replaceable_by_cite" value="1"> <span>Remplacé si cité universitaire</span></label>
-        </div>
-        <button type="submit" class="btn btn-primary btn-sm">Ajouter</button>
-      </form>
-    </div>
-  </details>
-</section>
+        <div class="field"><label>Intitulé de la pièce *</label><input type="text" name="title" required></div>
+        <div class="field"><label>Ordre</label><input type="number" name="sort_order" value="15"></div>
+      </div>
+      <div class="field"><label>Précisions utiles</label><input type="text" name="details"></div>
+      <div class="form-row-2">
+        <div class="field"><label>Note 1ère demande (optionnel)</label><input type="text" name="first_request_note"></div>
+        <div class="field"><label>Note Renouvellement (optionnel)</label><input type="text" name="renewal_note"></div>
+      </div>
+      <div class="inline-actions">
+        <label class="checkbox-inline"><input type="checkbox" name="is_fee" value="1"> <span>Frais de timbre</span></label>
+        <label class="checkbox-inline"><input type="checkbox" name="replaceable_by_cite" value="1"> <span>Remplacé si cité universitaire</span></label>
+      </div>
+      <button type="submit" class="btn btn-primary btn-sm">Ajouter</button>
+    </form>
+  </div>
+</details>
 
 <!-- Onglets Privé / Public + édition directe -->
 <section class="admin-card">
