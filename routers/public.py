@@ -1298,11 +1298,7 @@ def register_event(
 
 @router.get("/evenements/{event_id}/calendar.ics")
 def event_ics(event_id: int):
-    client_ip = get_client_ip(request)
     with db_session() as conn:
-        if not check_and_record_submission(conn, client_ip, "event_register", max_per_hour=10):
-            flash(request, "Trop d'inscriptions envoyées depuis cet appareil. Réessayez un peu plus tard.", "warning")
-            return RedirectResponse("/evenements", status_code=303)
         ev = get_event_by_id(conn, event_id)
     if not ev:
         raise HTTPException(status_code=404, detail="Événement introuvable.")
