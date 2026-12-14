@@ -1378,48 +1378,47 @@
   width: 100%;
 }
 
-/* ---------- Page Paramètres compacte par onglets ---------- */
+/* ---------- Page Paramètres compacte par onglets (boutons bien cliquables) ---------- */
 .settings-tabs-bar {
   display: flex;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  gap: 0.3rem;
-  padding: 0.32rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0;
   margin-bottom: 1.15rem;
-  border-radius: 999px;
-  background: #E8F1EC;
-  border: 1px solid #D4E3DC;
-  scrollbar-width: none;
-}
-
-.settings-tabs-bar::-webkit-scrollbar {
-  display: none;
 }
 
 .settings-tab {
   flex: 0 0 auto;
-  padding: 0.52rem 1rem;
-  border: 0;
+  min-height: 40px;
+  padding: 0.48rem 1.05rem;
   border-radius: 999px;
-  background: transparent;
-  color: #365249;
+  border: 1.5px solid #C5D9CF;
+  border-bottom: 2.5px solid #B6CFC2;
+  background: var(--surface);
+  color: #163C30;
   font: inherit;
-  font-size: 0.87rem;
+  font-size: 0.88rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+  box-shadow: 0 2px 6px rgba(15, 42, 34, 0.06);
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
 }
 
 .settings-tab:hover:not(.is-active) {
-  background: rgba(255, 255, 255, 0.55);
+  background: #EDF6F1;
+  border-color: var(--brand-green);
+  border-bottom-color: var(--brand-green);
   color: var(--brand-green-dark);
+  transform: translateY(-1px);
 }
 
 .settings-tab.is-active {
   background: var(--brand-green);
+  border-color: var(--brand-green);
+  border-bottom-color: var(--brand-green-dark);
   color: #FFFFFF;
-  box-shadow: 0 3px 10px rgba(15, 76, 58, 0.22);
+  box-shadow: 0 4px 12px rgba(15, 76, 58, 0.24);
 }
 
 .settings-panel[hidden] {

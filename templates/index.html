@@ -153,7 +153,7 @@
           {% endif %}
           <div class="event-body">
             <div class="event-badges">
-              {% if ev.countdown_label %}
+              {% if not ev.image_path and ev.countdown_label %}
               <span class="countdown-badge-inline">{{ ev.countdown_label }}</span>
               {% endif %}
               <span class="date-badge">{{ ev.date_fr }}</span>
@@ -222,12 +222,14 @@
           {% endif %}
           <div class="housing-body">
             <div class="event-badges">
-              <span class="chip">{{ item.housing_type }}</span>
+              {% if item.media %}<span class="chip">{{ item.housing_type }}</span>{% endif %}
               <span class="chip">{{ item.public_cible or 'Mixte' }}</span>
               {% if item.bail_legalisable %}<span class="chip chip--ok">Bail légalisable</span>{% endif %}
             </div>
             <h3>{{ item.title }}</h3>
-            <p class="meta-line"><strong>Quartier :</strong> {{ item.district }}{% if item.contact_name %} • {{ item.contact_name }}{% endif %}</p>
+            {% if item.media or item.contact_name %}
+            <p class="meta-line">{% if item.media %}<strong>Quartier :</strong> {{ item.district }}{% if item.contact_name %} • {% endif %}{% endif %}{% if item.contact_name %}<strong>Contact :</strong> {{ item.contact_name }}{% endif %}</p>
+            {% endif %}
             <div class="card-actions">
               <a href="{{ item.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-sm">{{ ico.wa() }} Contacter {{ item.contact_name or "l'annonceur" }}</a>
               <a href="/logement#logement-{{ item.id }}" class="btn btn-outline btn-sm">Voir l'annonce</a>

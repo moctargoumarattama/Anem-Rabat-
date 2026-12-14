@@ -71,9 +71,6 @@
         </div>
         {% endif %}
         <div class="card-actions" style="margin-top:0;">
-          {% if settings.whatsapp_sg %}
-          <a href="{{ wa_url(settings.whatsapp_sg, 'Bonjour ANEM Rabat, je souhaite des renseignements.') }}" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-sm">{{ ico.wa() }}<span>WhatsApp</span></a>
-          {% endif %}
           {% if settings.social_instagram %}
           <a href="{{ settings.social_instagram }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm btn-social--ig">{{ ico.instagram() }}<span>Instagram</span></a>
           {% endif %}

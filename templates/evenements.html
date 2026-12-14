@@ -48,7 +48,7 @@
           <div class="event-body event-featured-body">
             <div class="event-badges">
               <span class="feature-tag" style="margin-bottom:0;">Prochain rendez-vous</span>
-              {% if feat.countdown_label %}
+              {% if not feat.image_path and feat.countdown_label %}
               <span class="countdown-badge-inline">{{ feat.countdown_label }}</span>
               {% endif %}
               <span class="date-badge">{{ feat.date_fr }}</span>
@@ -111,7 +111,7 @@
           <div class="event-body">
             <div class="event-badges">
               {% if active_tab == 'upcoming' %}
-              {% if ev.countdown_label %}
+              {% if not ev.image_path and ev.countdown_label %}
               <span class="countdown-badge-inline">{{ ev.countdown_label }}</span>
               {% endif %}
               <span class="date-badge">{{ ev.date_fr }}</span>

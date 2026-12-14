@@ -4,10 +4,10 @@
 {% block content %}
 <section class="page-hero page-hero--compact">
   <div class="container">
-    <span class="badge-pill">Entre étudiants</span>
+    <span class="badge-pill">Communauté Rabat</span>
     <h1>Services entre étudiants</h1>
     <p class="page-lead">
-      Coiffure, plats nigériens, couture, réparation PC/téléphone ou cours à Rabat.
+      Trouvez un service près de chez vous et contactez directement sur WhatsApp.
     </p>
     <div class="hero-disclaimer safety-alert" role="note">
       <span class="safety-alert-ico" aria-hidden="true">{{ ico.shield_alert() }}</span>
@@ -157,7 +157,7 @@
       {% if q %}
       <p>Aucun service trouvé pour « {{ q }} ». Essayez un autre mot (ex : coiffure, plats, couture, cours).</p>
       {% else %}
-      <p>Aucun service publié pour le moment. Vous proposez coiffure, plats, couture ou cours ? Ajoutez-le ici.</p>
+      <p>Aucun service publié pour le moment. Ajoutez le vôtre en un clic.</p>
       {% endif %}
       <div class="card-actions" style="justify-content:center;">
         {% if has_active_filters %}

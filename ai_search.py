@@ -63,10 +63,10 @@ STATIC_GUIDE_PAGES: list[dict[str, Any]] = [
         "id": "guide-installation",
         "title": "Guide du nouvel arrivant : SIM, banque, tramway & quartiers",
         "badge": "Guide",
-        "meta": "Maroc Telecom / Orange / Inwi • CIH Code 30 • Tram T1/T2 Irtiyah • Agdal, Al Irfane, Salé",
-        "excerpt": "L'essentiel pour vos premiers jours à Rabat : carte SIM, compte bancaire étudiant, abonnement tramway et budgets de colocation par quartier.",
+        "meta": "Tramway 7 DH (carte étudiant 160 DH/mois, moins de 26 ans) • Bus ALSA 6,5 DH • SIM & Banque",
+        "excerpt": "L'essentiel pour vos premiers jours à Rabat : carte SIM, compte bancaire étudiant, tramway (7 DH / carte 160 DH avec attestation, photo et fiche cachetée par l'école), bus (6,5 DH) et quartiers.",
         "url": "/guide",
-        "keywords": "nouvel arrivant sim inwi orange maroc telecom banque cih compte tramway bus taxi quartier agdal irfane sale hassan ocean",
+        "keywords": "nouvel arrivant sim inwi orange maroc telecom banque cih compte tramway 7 dh 160 abonnement 26 ans fiche bus alsa 6.5 taxi quartier agdal irfane sale hassan ocean",
     },
     {
         "id": "bureau",
