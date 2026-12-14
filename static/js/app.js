@@ -3266,6 +3266,92 @@
         );
       }
     }
+
+    // 5r. Onglets compacts de /admin/settings (sans casser la sauvegarde globale)
+    const settingsTabsBar = root.querySelector('[data-settings-tabs]');
+    if (settingsTabsBar && settingsTabsBar.dataset.bound !== '1') {
+      settingsTabsBar.dataset.bound = '1';
+      const tabs = Array.from(settingsTabsBar.querySelectorAll('[data-settings-tab]'));
+      const panels = Array.from(root.querySelectorAll('[data-settings-panel]'));
+      const saveBar = root.querySelector('[data-settings-save-bar]');
+      const activateSettingsTab = (tabName) => {
+        tabs.forEach((btn) => {
+          const on = btn.dataset.settingsTab === tabName;
+          btn.classList.toggle('is-active', on);
+          btn.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        panels.forEach((panel) => {
+          panel.hidden = panel.dataset.settingsPanel !== tabName;
+        });
+        if (saveBar) {
+          saveBar.hidden = tabName === 'securite';
+        }
+      };
+      tabs.forEach((btn) => {
+        btn.addEventListener('click', () => activateSettingsTab(btn.dataset.settingsTab));
+      });
+      const mainForm = root.querySelector('#settings-main-form');
+      if (mainForm) {
+        mainForm.addEventListener('invalid', (ev) => {
+          const panel = ev.target?.closest?.('[data-settings-panel]');
+          if (panel && panel.hidden) {
+            activateSettingsTab(panel.dataset.settingsPanel);
+          }
+        }, true);
+      }
+      const hash = (window.location.hash || '').replace('#', '');
+      if (hash === 'securite' || hash === 'maintenance') {
+        activateSettingsTab('securite');
+      }
+    }
+
+    // 5s. Sélection et actions par lot sur les listes d'annonces admin (Logement, Colis, Services)
+    root.querySelectorAll('[data-bulk-scope]').forEach((scope) => {
+      if (scope.dataset.bulkBound === '1') return;
+      scope.dataset.bulkBound = '1';
+      const allBox = scope.querySelector('[data-bulk-all]');
+      const itemBoxes = Array.from(scope.querySelectorAll('[data-bulk-item]'));
+      const actionsBar = scope.querySelector('[data-bulk-actions]');
+      const countEl = scope.querySelector('[data-bulk-count]');
+      const bulkForm = scope.querySelector('[data-bulk-form]');
+      const actionInput = scope.querySelector('[data-bulk-action-input]');
+      const idsHolder = scope.querySelector('[data-bulk-ids-holder]');
+      if (!allBox || !itemBoxes.length || !bulkForm || !actionInput || !idsHolder) return;
+
+      const syncBulk = () => {
+        const checked = itemBoxes.filter((cb) => cb.checked);
+        const n = checked.length;
+        if (actionsBar) actionsBar.hidden = n === 0;
+        if (countEl) countEl.textContent = `${n} sélectionnée${n > 1 ? 's' : ''}`;
+        allBox.checked = n > 0 && n === itemBoxes.length;
+        allBox.indeterminate = n > 0 && n < itemBoxes.length;
+      };
+
+      allBox.addEventListener('change', () => {
+        itemBoxes.forEach((cb) => { cb.checked = allBox.checked; });
+        syncBulk();
+      });
+      itemBoxes.forEach((cb) => cb.addEventListener('change', syncBulk));
+
+      bulkForm.querySelectorAll('[data-bulk-submit]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          actionInput.value = btn.dataset.bulkSubmit || '';
+          if (btn.dataset.bulkConfirm) {
+            bulkForm.dataset.confirm = btn.dataset.bulkConfirm;
+          } else {
+            delete bulkForm.dataset.confirm;
+          }
+          idsHolder.textContent = '';
+          itemBoxes.filter((cb) => cb.checked).forEach((cb) => {
+            const inp = document.createElement('input');
+            inp.type = 'hidden';
+            inp.name = 'ids';
+            inp.value = cb.value;
+            idsHolder.appendChild(inp);
+          });
+        });
+      });
+    });
   }
 
   // =========================================================================

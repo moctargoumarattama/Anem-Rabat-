@@ -1157,6 +1157,302 @@
   box-shadow: var(--shadow-md);
 }
 
+/* ==========================================================================
+   Admin Haute Capacité (Toolbar Recherche + Lot + Cartes Compactes + Paramètres)
+   ========================================================================== */
+
+.admin-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid #E6EFEA;
+}
+
+.admin-toolbar .tab-bar--surface {
+  margin-bottom: 0;
+}
+
+.admin-toolbar-search {
+  width: 100%;
+  flex: 0 0 auto;
+}
+
+@media (min-width: 980px) {
+  .admin-toolbar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .admin-toolbar-search {
+    flex: 1 1 320px;
+    max-width: 460px;
+  }
+}
+
+.tab-btn-surface--alert:not(.is-active) {
+  color: var(--brand-orange-dark);
+  background: #FFF1E6;
+}
+
+/* Barre de sélection par lot */
+.admin-bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 0.9rem;
+  padding: 0.58rem 0.85rem;
+  margin-bottom: 0.85rem;
+  border-radius: 12px;
+  background: #F3F8F5;
+  border: 1px solid #D9E7E0;
+}
+
+.admin-bulk-select-all {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--brand-green-dark);
+}
+
+.admin-bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.admin-bulk-actions[hidden] {
+  display: none;
+}
+
+.admin-bulk-count {
+  font-size: 0.82rem;
+  color: var(--brand-green-dark);
+  background: #DCEEE5;
+  padding: 0.24rem 0.65rem;
+  border-radius: 999px;
+}
+
+/* Carte annonce compacte & scannable (20+ par page, pensée pour gros volumes) */
+.admin-ad-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.72rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid #DFEBE5;
+  border-radius: 14px;
+  background: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(15, 42, 34, 0.035);
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.admin-ad-card:hover {
+  border-color: #BED6CB;
+  box-shadow: 0 6px 16px rgba(15, 42, 34, 0.07);
+}
+
+.admin-ad-card--reported {
+  border-left: 4px solid #DC2626;
+  background: #FFFDFC;
+}
+
+.admin-ad-card--pending {
+  border-left: 4px solid var(--brand-orange);
+  background: #FFFCF8;
+}
+
+.admin-ad-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.admin-ad-check {
+  display: inline-flex;
+  align-items: center;
+  padding-top: 0.2rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.admin-ad-check input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--brand-green);
+  cursor: pointer;
+}
+
+.admin-ad-thumb {
+  position: relative;
+  width: 78px;
+  height: 60px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1.5px solid #D9E6DF;
+  padding: 0;
+  background: #EDF3F0;
+  cursor: zoom-in;
+  flex-shrink: 0;
+}
+
+.admin-ad-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.admin-ad-thumb-count {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 0.08rem 0.35rem;
+  border-radius: 999px;
+  background: rgba(11, 40, 31, 0.85);
+  color: #FFFFFF;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.admin-ad-body {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.admin-ad-price {
+  font-size: 0.88rem;
+  color: var(--brand-green-dark);
+  margin-left: auto;
+}
+
+.admin-ad-title {
+  margin: 0.32rem 0 0.15rem;
+  font-size: 0.98rem;
+  line-height: 1.28;
+  color: var(--ink);
+}
+
+.admin-ad-meta {
+  margin: 0 0 0.25rem;
+}
+
+.admin-ad-desc {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #465B54;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.inline-link-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--brand-green);
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.admin-ad-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.42rem;
+  padding-top: 0.62rem;
+  border-top: 1px dashed #E2ECE7;
+}
+
+.admin-details--inline {
+  width: auto;
+}
+
+.admin-details--inline[open] {
+  flex-basis: 100%;
+  width: 100%;
+}
+
+/* ---------- Page Paramètres compacte par onglets ---------- */
+.settings-tabs-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 0.3rem;
+  padding: 0.32rem;
+  margin-bottom: 1.15rem;
+  border-radius: 999px;
+  background: #E8F1EC;
+  border: 1px solid #D4E3DC;
+  scrollbar-width: none;
+}
+
+.settings-tabs-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.settings-tab {
+  flex: 0 0 auto;
+  padding: 0.52rem 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #365249;
+  font: inherit;
+  font-size: 0.87rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.settings-tab:hover:not(.is-active) {
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--brand-green-dark);
+}
+
+.settings-tab.is-active {
+  background: var(--brand-green);
+  color: #FFFFFF;
+  box-shadow: 0 3px 10px rgba(15, 76, 58, 0.22);
+}
+
+.settings-panel[hidden] {
+  display: none;
+}
+
+.admin-card--compact {
+  padding: 1.05rem 1.15rem;
+  margin-bottom: 0.9rem;
+}
+
+.admin-card-title {
+  font-size: 1.02rem;
+  margin: 0 0 0.8rem;
+  color: var(--brand-green-dark);
+}
+
+.settings-save-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding: 0.85rem 1.1rem;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid #D6E4DD;
+  box-shadow: 0 4px 14px rgba(15, 42, 34, 0.05);
+}
+
+.settings-save-bar[hidden] {
+  display: none;
+}
+
 @media (max-width: 480px) {
   .admin-brand-sub { display: none; }
   .admin-topbar-actions .btn-sm {
@@ -1164,6 +1460,8 @@
     padding: 0.35rem 0.62rem;
     font-size: 0.8rem;
   }
-  .admin-card { padding: 0.95rem; }
+  .admin-card { padding: 0.9rem; }
   .admin-event-main { align-items: flex-start; }
+  .admin-ad-thumb { width: 64px; height: 52px; }
+  .admin-ad-price { margin-left: 0; }
 }

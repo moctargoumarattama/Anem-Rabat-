@@ -3,110 +3,194 @@
 {% block admin_content %}
 <div class="admin-head">
   <div>
-    <h1>Paramètres &amp; Contacts officiels</h1>
-    <p>Modifiez les numéros WhatsApp du bureau, l'email associatif, les réseaux sociaux et les infos pratiques. Les changements s'appliquent immédiatement sur tout le site.</p>
+    <h1>Paramètres</h1>
+    <p>Contacts du bureau, infos pratiques, modération et sécurité. Les changements s'appliquent tout de suite sur le site.</p>
   </div>
 </div>
 
-<form method="POST" action="/admin/settings" class="admin-form">
+<!-- Onglets compacts : 1 écran par rubrique, zéro défilement interminable -->
+<div class="settings-tabs-bar" role="tablist" aria-label="Rubriques des paramètres" data-settings-tabs>
+  <button type="button" role="tab" class="settings-tab is-active" aria-selected="true" data-settings-tab="contacts">
+    Contacts &amp; Réseaux
+  </button>
+  <button type="button" role="tab" class="settings-tab" aria-selected="false" data-settings-tab="infos">
+    Association &amp; Lieux
+  </button>
+  <button type="button" role="tab" class="settings-tab" aria-selected="false" data-settings-tab="moderation">
+    Publication annonces
+  </button>
+  <button type="button" role="tab" class="settings-tab" aria-selected="false" data-settings-tab="securite">
+    Sécurité &amp; Sauvegarde
+  </button>
+</div>
+
+<!-- Formulaire unique pour les 3 premiers onglets : tous les champs restent enregistrés d'un coup -->
+<form method="POST" action="/admin/settings" class="admin-form" id="settings-main-form">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-  {% set cat_labels = {
-    'contacts': 'Contacts officiels (WhatsApp & Email)',
-    'moderation': 'Publication & Modération des annonces',
-    'reseaux': 'Réseaux sociaux & Google Drive',
-    'infos_pratiques': 'Ambassade du Niger & Guichet Homologation',
-    'identite': 'Identité de l’association'
-  } %}
-
-  {% for cat_key in ['contacts', 'moderation', 'reseaux', 'infos_pratiques', 'identite'] %}
-    {% if grouped_settings.get(cat_key) %}
-    <section class="admin-card">
-      <h2>{{ cat_labels.get(cat_key, cat_key) }}</h2>
-      <div class="form-row-2">
-        {% for s in grouped_settings[cat_key] %}
+  <!-- Onglet 1 : Contacts officiels + Réseaux sociaux -->
+  <div class="settings-panel" data-settings-panel="contacts">
+    {% if grouped_settings.get('contacts') %}
+    <section class="admin-card admin-card--compact">
+      <h2 class="admin-card-title">Contacts officiels (WhatsApp &amp; Email)</h2>
+      <div class="form-row-3">
+        {% for s in grouped_settings['contacts'] %}
         <div class="field">
           <label for="set-{{ s.key }}">{{ s.label or s.key }}</label>
-          {% if s.key == 'auto_publish_ads' %}
-          <select id="set-{{ s.key }}" name="{{ s.key }}">
-            <option value="1" {% if s.value != '0' %}selected{% endif %}>Activée — publication directe (recommandé)</option>
-            <option value="0" {% if s.value == '0' %}selected{% endif %}>Désactivée — validation manuelle par le bureau</option>
-          </select>
-          {% else %}
           <input
-            type="{{ 'email' if 'email' in s.key else ('url' if ('social_' in s.key or '_url' in s.key) else 'text') }}"
+            type="{{ 'email' if 'email' in s.key else 'text' }}"
             id="set-{{ s.key }}"
             name="{{ s.key }}"
             value="{{ s.value }}"
           >
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+    {% if grouped_settings.get('reseaux') %}
+    <section class="admin-card admin-card--compact">
+      <h2 class="admin-card-title">Réseaux sociaux &amp; Albums Drive</h2>
+      <div class="form-row-3">
+        {% for s in grouped_settings['reseaux'] %}
+        <div class="field">
+          <label for="set-{{ s.key }}">{{ s.label or s.key }}</label>
+          <input
+            type="url"
+            id="set-{{ s.key }}"
+            name="{{ s.key }}"
+            value="{{ s.value }}"
+          >
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+  </div>
+
+  <!-- Onglet 2 : Ambassade, Homologation & Identité -->
+  <div class="settings-panel" data-settings-panel="infos" hidden>
+    {% if grouped_settings.get('infos_pratiques') %}
+    <section class="admin-card admin-card--compact">
+      <h2 class="admin-card-title">Ambassade du Niger &amp; Guichet Homologation</h2>
+      <div class="form-row-2">
+        {% for s in grouped_settings['infos_pratiques'] %}
+        <div class="field">
+          <label for="set-{{ s.key }}">{{ s.label or s.key }}</label>
+          <input
+            type="{{ 'url' if '_url' in s.key else 'text' }}"
+            id="set-{{ s.key }}"
+            name="{{ s.key }}"
+            value="{{ s.value }}"
+          >
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+    {% if grouped_settings.get('identite') %}
+    <section class="admin-card admin-card--compact">
+      <h2 class="admin-card-title">Identité de l’association</h2>
+      <div class="form-row-2">
+        {% for s in grouped_settings['identite'] %}
+        <div class="field">
+          <label for="set-{{ s.key }}">{{ s.label or s.key }}</label>
+          <input type="text" id="set-{{ s.key }}" name="{{ s.key }}" value="{{ s.value }}">
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+  </div>
+
+  <!-- Onglet 3 : Règle de publication des annonces -->
+  <div class="settings-panel" data-settings-panel="moderation" hidden>
+    {% if grouped_settings.get('moderation') %}
+    <section class="admin-card admin-card--compact">
+      <h2 class="admin-card-title">Publication des annonces (Logement, Colis, Services)</h2>
+      <div class="form-row-2">
+        {% for s in grouped_settings['moderation'] %}
+        <div class="field">
+          <label for="set-{{ s.key }}">{{ s.label or s.key }}</label>
+          {% if s.key == 'auto_publish_ads' %}
+          <select id="set-{{ s.key }}" name="{{ s.key }}">
+            <option value="1" {% if s.value != '0' %}selected{% endif %}>Publication directe (recommandé)</option>
+            <option value="0" {% if s.value == '0' %}selected{% endif %}>Validation manuelle par le bureau</option>
+          </select>
+          {% else %}
+          <input type="text" id="set-{{ s.key }}" name="{{ s.key }}" value="{{ s.value }}">
           {% endif %}
         </div>
         {% endfor %}
       </div>
     </section>
     {% endif %}
-  {% endfor %}
+  </div>
 
-  <div class="sticky-save-bar">
-    <button type="submit" class="btn btn-primary">Enregistrer tous les paramètres</button>
+  <div class="settings-save-bar" data-settings-save-bar>
+    <button type="submit" class="btn btn-primary">Enregistrer les paramètres</button>
+    <span class="muted-small">Enregistre les modifications de tous les onglets ci-dessus.</span>
   </div>
 </form>
 
-<!-- Sécurité : Changer le mot de passe administrateur -->
-<section class="admin-card" id="securite" style="margin-top:1.5rem;">
-  <h2>Changer le mot de passe de connexion</h2>
-  <p class="muted-small" style="margin-bottom:1rem;">Utile lors de la passation annuelle du bureau (minimum 8 caractères).</p>
-  <form method="POST" action="/admin/settings/password" class="admin-form">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <div class="form-row-3">
-      <div class="field">
-        <label for="cur-pwd">Mot de passe actuel *</label>
-        <div class="password-wrap">
-          <input type="password" id="cur-pwd" name="current_password" required autocomplete="current-password">
-          <button type="button" class="password-toggle" data-toggle-password="cur-pwd" aria-pressed="false" aria-label="Afficher le mot de passe actuel">Afficher</button>
-        </div>
-      </div>
-      <div class="field">
-        <label for="new-pwd">Nouveau mot de passe *</label>
-        <div class="password-wrap">
-          <input type="password" id="new-pwd" name="new_password" required minlength="8" autocomplete="new-password">
-          <button type="button" class="password-toggle" data-toggle-password="new-pwd" aria-pressed="false" aria-label="Afficher le nouveau mot de passe">Afficher</button>
-        </div>
-      </div>
-      <div class="field">
-        <label for="cnf-pwd">Confirmer le nouveau *</label>
-        <div class="password-wrap">
-          <input type="password" id="cnf-pwd" name="confirm_password" required minlength="8" autocomplete="new-password">
-          <button type="button" class="password-toggle" data-toggle-password="cnf-pwd" aria-pressed="false" aria-label="Afficher la confirmation">Afficher</button>
-        </div>
-      </div>
-    </div>
-    <div>
-      <button type="submit" class="btn btn-secondary btn-sm">Mettre à jour le mot de passe</button>
-    </div>
-  </form>
-</section>
-
-<!-- Maintenance & Sauvegarde (en 1 clic) -->
-<section class="admin-card" id="maintenance">
-  <h2>Sauvegarde &amp; Nettoyage</h2>
-  <p class="muted-small" style="margin-bottom:1rem;">
-    Téléchargez une copie de sécurité de toutes les données du site (membres, événements, annonces, bureau) ou nettoyez les anciennes annonces expirées depuis plus de 90 jours pour libérer de l'espace.
-  </p>
-  <div class="inline-actions">
-    <a href="/admin/settings/backup.db" class="btn btn-primary btn-sm" download data-no-spa>
-      Télécharger une sauvegarde
-    </a>
-    <form
-      method="POST"
-      action="/admin/settings/purge-expired"
-      data-confirm="Supprimer définitivement les annonces expirées depuis plus de 90 jours ainsi que leurs photos et vidéos ?"
-    >
+<!-- Onglet 4 : Sécurité & Sauvegarde (formulaires indépendants) -->
+<div class="settings-panel" data-settings-panel="securite" hidden>
+  <section class="admin-card admin-card--compact" id="securite">
+    <h2 class="admin-card-title">Changer le mot de passe de connexion</h2>
+    <p class="muted-small" style="margin-bottom:0.85rem;">Utile lors de la passation annuelle du bureau (minimum 8 caractères).</p>
+    <form method="POST" action="/admin/settings/password" class="admin-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button type="submit" class="btn btn-outline btn-sm">
-        Nettoyer les anciennes annonces (+ de 90 j : {{ expired_90d_count or 0 }})
-      </button>
+      <div class="form-row-3">
+        <div class="field">
+          <label for="cur-pwd">Mot de passe actuel *</label>
+          <div class="password-wrap">
+            <input type="password" id="cur-pwd" name="current_password" required autocomplete="current-password">
+            <button type="button" class="password-toggle" data-toggle-password="cur-pwd" aria-pressed="false" aria-label="Afficher le mot de passe actuel">Afficher</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="new-pwd">Nouveau mot de passe *</label>
+          <div class="password-wrap">
+            <input type="password" id="new-pwd" name="new_password" required minlength="8" autocomplete="new-password">
+            <button type="button" class="password-toggle" data-toggle-password="new-pwd" aria-pressed="false" aria-label="Afficher le nouveau mot de passe">Afficher</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="cnf-pwd">Confirmer le nouveau *</label>
+          <div class="password-wrap">
+            <input type="password" id="cnf-pwd" name="confirm_password" required minlength="8" autocomplete="new-password">
+            <button type="button" class="password-toggle" data-toggle-password="cnf-pwd" aria-pressed="false" aria-label="Afficher la confirmation">Afficher</button>
+          </div>
+        </div>
+      </div>
+      <div>
+        <button type="submit" class="btn btn-secondary btn-sm">Mettre à jour le mot de passe</button>
+      </div>
     </form>
-  </div>
-</section>
+  </section>
+
+  <section class="admin-card admin-card--compact" id="maintenance">
+    <h2 class="admin-card-title">Sauvegarde &amp; Nettoyage</h2>
+    <p class="muted-small" style="margin-bottom:0.85rem;">
+      Téléchargez une copie de sécurité de toutes les données du site ou nettoyez les anciennes annonces expirées depuis plus de 90 jours.
+    </p>
+    <div class="inline-actions">
+      <a href="/admin/settings/backup.db" class="btn btn-primary btn-sm" download data-no-spa>
+        Télécharger une sauvegarde
+      </a>
+      <form
+        method="POST"
+        action="/admin/settings/purge-expired"
+        data-confirm="Supprimer définitivement les annonces expirées depuis plus de 90 jours ainsi que leurs photos et vidéos ?"
+      >
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-outline btn-sm">
+          Nettoyer les anciennes annonces (+ de 90 j : {{ expired_90d_count or 0 }})
+        </button>
+      </form>
+    </div>
+  </section>
+</div>
 {% endblock %}

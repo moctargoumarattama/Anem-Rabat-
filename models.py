@@ -28,12 +28,12 @@ def invalidate_settings_cache() -> None:
 
 
 def build_pagination(page: int, per_page: int, total: int) -> dict[str, Any]:
-    """Calcule les métadonnées de pagination propres et bornées."""
+    """Calcule les métadonnées de pagination propres, bornées et adaptées aux gros volumes."""
     total_pages = max(1, math.ceil(total / per_page)) if total > 0 else 1
     current = max(1, min(int(page or 1), total_pages))
     offset = (current - 1) * per_page
 
-    # Fenêtre compacte de numéros de pages
+    # Fenêtre compacte avec raccourcis 1re et dernière page pour des centaines de pages
     start_p = max(1, current - 2)
     end_p = min(total_pages, current + 2)
     pages = list(range(start_p, end_p + 1))
@@ -49,6 +49,10 @@ def build_pagination(page: int, per_page: int, total: int) -> dict[str, Any]:
         "prev_page": current - 1,
         "next_page": current + 1,
         "pages": pages,
+        "show_first": start_p > 1,
+        "show_first_ellipsis": start_p > 2,
+        "show_last": end_p < total_pages,
+        "show_last_ellipsis": end_p < total_pages - 1,
     }
 
 
@@ -949,8 +953,29 @@ def create_ad_report(
     )
 
 
-def get_reported_counts(conn: sqlite3.Connection, target_type: str) -> dict[int, int]:
+def get_reported_counts(
+    conn: sqlite3.Connection,
+    target_type: str,
+    target_ids: list[int] | None = None,
+) -> dict[int, int]:
     """Retourne {target_id: nombre_de_signalements} pour afficher un badge dans /admin."""
+    if target_ids is not None:
+        if not target_ids:
+            return {}
+        placeholders = ",".join("?" for _ in target_ids)
+        rows = conn.execute(
+            f"""
+            SELECT target_id, COUNT(*) AS cnt
+            FROM feedback
+            WHERE category = 'signalement'
+              AND target_type = ?
+              AND target_id IN ({placeholders})
+            GROUP BY target_id
+            """,
+            (target_type, *target_ids),
+        ).fetchall()
+        return {int(r["target_id"]): int(r["cnt"]) for r in rows}
+
     rows = conn.execute(
         """
         SELECT target_id, COUNT(*) AS cnt
@@ -963,6 +988,28 @@ def get_reported_counts(conn: sqlite3.Connection, target_type: str) -> dict[int,
         (target_type,),
     ).fetchall()
     return {int(r["target_id"]): int(r["cnt"]) for r in rows}
+
+
+def count_reported_targets(conn: sqlite3.Connection, target_type: str) -> int:
+    """Compte le nombre d'annonces distinctes ayant reçu au moins un signalement dans un module."""
+    table_map = {
+        "logement": "housing_listings",
+        "colis": "travel_ads",
+        "services": "community_services",
+    }
+    tbl = table_map.get(target_type)
+    if not tbl:
+        return 0
+    row = conn.execute(
+        f"""
+        SELECT COUNT(DISTINCT f.target_id)
+        FROM feedback f
+        JOIN {tbl} t ON t.id = f.target_id
+        WHERE f.category = 'signalement' AND f.target_type = ?
+        """,
+        (target_type,),
+    ).fetchone()
+    return int(row[0]) if row else 0
 
 
 def resolve_reported_targets_batch(

@@ -7,6 +7,12 @@
   {% endif %}
 
   <div class="page-numbers">
+    {% if pagination.show_first %}
+    <a class="page-num" href="{{ page_url(1) }}">1</a>
+    {% endif %}
+    {% if pagination.show_first_ellipsis %}
+    <span class="page-ellipsis" aria-hidden="true">…</span>
+    {% endif %}
     {% for p in pagination.pages %}
       {% if p == pagination.page %}
       <span class="page-num is-current" aria-current="page">{{ p }}</span>
@@ -14,6 +20,12 @@
       <a class="page-num" href="{{ page_url(p) }}">{{ p }}</a>
       {% endif %}
     {% endfor %}
+    {% if pagination.show_last_ellipsis %}
+    <span class="page-ellipsis" aria-hidden="true">…</span>
+    {% endif %}
+    {% if pagination.show_last %}
+    <a class="page-num" href="{{ page_url(pagination.total_pages) }}">{{ pagination.total_pages }}</a>
+    {% endif %}
   </div>
 
   {% if pagination.has_next %}
@@ -22,4 +34,5 @@
   <span class="page-btn is-disabled" aria-disabled="true">Suivant &rarr;</span>
   {% endif %}
 </nav>
+<p class="pagination-meta">Page {{ pagination.page }} / {{ pagination.total_pages }} • {{ pagination.total }} élément{% if pagination.total > 1 %}s{% endif %}</p>
 {% endif %}

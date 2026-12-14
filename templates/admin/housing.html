@@ -4,11 +4,11 @@
 <div class="admin-head">
   <div>
     <h1>Annonces Logement</h1>
-    <p>Masquez, prolongez (+30 j) ou supprimez rapidement une annonce expirée ou signalée.</p>
+    <p>Recherchez, filtrez les signalements, prolongez (+30 j) ou modérez plusieurs annonces en un clic.</p>
   </div>
 </div>
 
-<!-- Ajout direct par le bureau (avec photos & vidéo) -->
+<!-- Ajout direct par le bureau (repliable) -->
 <details class="admin-details admin-add-box">
   <summary class="btn btn-primary btn-sm">+ Publier une annonce logement</summary>
   <div class="admin-details-body">
@@ -47,8 +47,8 @@
         <div class="field"><label>Vidéo de visite (max 20 Mo)</label><input type="file" name="video" accept="video/mp4,video/webm"></div>
       </div>
       <div class="form-row-2">
-        <div class="field"><label>Nom de l'annonceur / propriétaire *</label><input type="text" name="contact_name" required></div>
-        <div class="field"><label>WhatsApp de l'annonceur (contact direct) *</label><input type="tel" name="whatsapp" required placeholder="+212 6XX XXX XXX"></div>
+        <div class="field"><label>Nom de l'annonceur *</label><input type="text" name="contact_name" required></div>
+        <div class="field"><label>WhatsApp direct *</label><input type="tel" name="whatsapp" required placeholder="+212 6XX XXX XXX"></div>
       </div>
       <div class="field"><label>Description *</label><textarea name="description" rows="2" required></textarea></div>
       <button type="submit" class="btn btn-primary btn-sm">Publier maintenant</button>
@@ -56,105 +56,145 @@
   </div>
 </details>
 
-<!-- Onglets de filtre + Pagination -->
-<section class="admin-card">
-  <div class="admin-card-head">
+<!-- Barre de contrôle haute capacité : Onglets + Recherche instantanée + Actions par lot -->
+<section class="admin-card" data-bulk-scope>
+  <div class="admin-toolbar">
     <div class="tab-bar tab-bar--surface" role="navigation" aria-label="Filtrer par statut">
-      <a href="/admin/housing" class="tab-btn-surface {% if status_filter == 'approved' %}is-active{% endif %}">Publiées ({{ counts.active_housing }})</a>
-      <a href="/admin/housing?status=archived" class="tab-btn-surface {% if status_filter == 'archived' %}is-active{% endif %}">Expirées / Refusées</a>
+      <a href="/admin/housing{% if search_query %}?q={{ search_query | urlencode }}{% endif %}" class="tab-btn-surface {% if status_filter == 'approved' %}is-active{% endif %}">Publiées ({{ counts.active_housing }})</a>
+      <a href="/admin/housing?status=reported{% if search_query %}&amp;q={{ search_query | urlencode }}{% endif %}" class="tab-btn-surface {% if status_filter == 'reported' %}is-active{% endif %} {% if reported_total %}tab-btn-surface--alert{% endif %}">Signalées ({{ reported_total }})</a>
+      <a href="/admin/housing?status=archived{% if search_query %}&amp;q={{ search_query | urlencode }}{% endif %}" class="tab-btn-surface {% if status_filter == 'archived' %}is-active{% endif %}">Expirées / Masquées</a>
       {% if counts.pending_housing > 0 or status_filter == 'pending' %}
-      <a href="/admin/housing?status=pending" class="tab-btn-surface {% if status_filter == 'pending' %}is-active{% endif %}">En attente ({{ counts.pending_housing }})</a>
+      <a href="/admin/housing?status=pending{% if search_query %}&amp;q={{ search_query | urlencode }}{% endif %}" class="tab-btn-surface {% if status_filter == 'pending' %}is-active{% endif %}">En attente ({{ counts.pending_housing }})</a>
       {% endif %}
-      <a href="/admin/housing?status=all" class="tab-btn-surface {% if status_filter == 'all' %}is-active{% endif %}">Toutes</a>
+      <a href="/admin/housing?status=all{% if search_query %}&amp;q={{ search_query | urlencode }}{% endif %}" class="tab-btn-surface {% if status_filter == 'all' %}is-active{% endif %}">Toutes</a>
     </div>
+
+    <search class="admin-toolbar-search">
+      <form method="GET" action="/admin/housing" class="search-strip-form" data-live-search="1">
+        {% if status_filter != 'approved' %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
+        <span class="search-strip-ico" aria-hidden="true">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </span>
+        <label for="housing-admin-q" class="visually-hidden">Rechercher une annonce logement</label>
+        <input
+          type="search"
+          id="housing-admin-q"
+          name="q"
+          value="{{ search_query }}"
+          class="search-strip-input"
+          enterkeyhint="search"
+          placeholder="Rechercher titre, quartier, nom, WhatsApp ou #ID…"
+          autocomplete="off"
+        >
+        <span class="search-strip-count">{{ pagination.total }} résultat{% if pagination.total > 1 %}s{% endif %}</span>
+        {% if search_query %}<a href="/admin/housing{% if status_filter != 'approved' %}?status={{ status_filter }}{% endif %}" class="btn btn-outline btn-xs">Effacer</a>{% endif %}
+      </form>
+    </search>
   </div>
 
   {% if listings %}
+  <!-- Barre de sélection par lot pour modérer rapidement -->
+  <div class="admin-bulk-bar">
+    <label class="checkbox-inline admin-bulk-select-all">
+      <input type="checkbox" data-bulk-all>
+      <span>Tout cocher ({{ listings | length }})</span>
+    </label>
+    <div class="admin-bulk-actions" data-bulk-actions hidden>
+      <strong class="admin-bulk-count" data-bulk-count>0 sélectionnée</strong>
+      <form method="POST" action="/admin/housing/bulk" class="inline-actions" data-bulk-form>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="" data-bulk-action-input>
+        <div data-bulk-ids-holder></div>
+        <button type="submit" class="btn btn-primary btn-xs" data-bulk-submit="renew">Prolonger +30 j</button>
+        <button type="submit" class="btn btn-outline btn-xs" data-bulk-submit="reject">Masquer</button>
+        <button type="submit" class="btn btn-danger btn-xs" data-bulk-submit="delete" data-bulk-confirm="Supprimer définitivement les annonces sélectionnées et leurs médias ?">Supprimer</button>
+      </form>
+    </div>
+  </div>
+
   <div class="admin-list">
     {% for item in listings %}
-    <div class="admin-list-item admin-list-item--stack">
-      <div>
-        <div class="event-badges">
-          {% if item.status == 'pending' %}
-            <span class="chip chip--warn">En attente</span>
-          {% elif item.is_expired %}
-            <span class="chip">Expirée (&gt; 30 j)</span>
-          {% elif item.status == 'approved' %}
-            <span class="chip chip--ok">Publiée ({{ item.age_days or 0 }} j)</span>
-          {% else %}
-            <span class="chip chip--danger">Masquée / Refusée</span>
-          {% endif %}
-          {% if item.report_count %}
-            <span class="chip chip--danger">Signalée ({{ item.report_count }})</span>
-          {% endif %}
-          <span class="chip">{{ item.housing_type }}</span>
-          <span class="chip">{{ item.public_cible or 'Mixte' }}</span>
-          {% if item.bail_legalisable %}<span class="chip chip--ok">Bail</span>{% endif %}
-          <strong>{{ item.price_dh }} DH / mois</strong>
-        </div>
-        <h3>{{ item.title }}</h3>
-        <p class="muted-small">
-          <strong>{{ item.district }}</strong> • Annonceur : {{ item.contact_name or 'Non précisé' }}
-          (<a href="{{ item.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="inline-link">{{ item.whatsapp_display }}</a>)
-        </p>
-        <p>{{ item.description }}</p>
+    <article class="admin-ad-card {% if item.report_count %}admin-ad-card--reported{% elif item.status == 'pending' %}admin-ad-card--pending{% endif %}">
+      <div class="admin-ad-top">
+        <label class="admin-ad-check" aria-label="Sélectionner l'annonce #{{ item.id }}">
+          <input type="checkbox" value="{{ item.id }}" data-bulk-item>
+        </label>
 
-        {% if item.media %}
-        <div class="admin-housing-thumbs">
-          {% for m in item.images %}
-          <button
-            type="button"
-            class="admin-thumb-btn"
-            data-lightbox-src="{{ m.file_path }}"
-            data-lightbox-type="image"
-            data-lightbox-caption="{{ item.title }} ({{ item.district }})"
-            data-lightbox-group="admin-housing-{{ item.id }}"
-            aria-label="Agrandir photo de {{ item.title }}"
-          >
-            <img src="{{ m.file_path }}" alt="" width="88" height="62" loading="lazy" class="admin-thumb">
-          </button>
-          {% endfor %}
-          {% for v in item.videos %}
-          <button
-            type="button"
-            class="btn btn-outline btn-xs"
-            data-lightbox-src="{{ v.file_path }}"
-            data-lightbox-type="video"
-            data-lightbox-caption="Vidéo — {{ item.title }} ({{ item.district }})"
-            data-lightbox-group="admin-housing-{{ item.id }}"
-          >
-            Agrandir vidéo
-          </button>
-          {% endfor %}
-        </div>
+        {% if item.images %}
+        <button
+          type="button"
+          class="admin-ad-thumb"
+          data-lightbox-src="{{ item.images[0].file_path }}"
+          data-lightbox-type="image"
+          data-lightbox-caption="{{ item.title }} ({{ item.district }})"
+          data-lightbox-group="admin-housing-{{ item.id }}"
+          aria-label="Agrandir photo de {{ item.title }}"
+        >
+          <img src="{{ item.images[0].file_path }}" alt="" width="78" height="60" loading="lazy">
+          {% if (item.images | length) > 1 or item.videos %}
+          <span class="admin-ad-thumb-count">+{{ (item.images | length) + (item.videos | length) - 1 }}</span>
+          {% endif %}
+        </button>
         {% endif %}
+
+        <div class="admin-ad-body">
+          <div class="event-badges">
+            <span class="chip chip--xs">#{{ item.id }}</span>
+            {% if item.status == 'pending' %}
+              <span class="chip chip--warn">En attente</span>
+            {% elif item.is_expired %}
+              <span class="chip">Expirée</span>
+            {% elif item.status == 'approved' %}
+              <span class="chip chip--ok">En ligne • {{ item.age_days or 0 }} j</span>
+            {% else %}
+              <span class="chip chip--danger">Masquée</span>
+            {% endif %}
+            {% if item.report_count %}
+              <span class="chip chip--danger">Signalée ({{ item.report_count }})</span>
+            {% endif %}
+            <span class="chip">{{ item.housing_type }}</span>
+            <span class="chip">{{ item.public_cible or 'Mixte' }}</span>
+            {% if item.bail_legalisable %}<span class="chip chip--ok">Bail</span>{% endif %}
+            <strong class="admin-ad-price">{{ item.price_dh }} DH/mois</strong>
+          </div>
+
+          <h3 class="admin-ad-title">{{ item.title }}</h3>
+          <p class="muted-small admin-ad-meta">
+            <strong>{{ item.district }}</strong> • {{ item.contact_name or 'Annonceur' }}
+            (<a href="{{ item.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="inline-link">{{ item.whatsapp_display }}</a>)
+            {% if item.videos %}
+              • <button type="button" class="inline-link-btn" data-lightbox-src="{{ item.videos[0].file_path }}" data-lightbox-type="video" data-lightbox-caption="Vidéo — {{ item.title }}">Voir la vidéo</button>
+            {% endif %}
+          </p>
+          <p class="admin-ad-desc">{{ item.description }}</p>
+        </div>
       </div>
 
-      <div class="inline-actions">
+      <div class="admin-ad-actions">
         {% if item.status != 'approved' %}
         <form method="POST" action="/admin/housing/{{ item.id }}/status">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="action" value="approve">
-          <button type="submit" class="btn btn-primary btn-sm">Réactiver</button>
+          <button type="submit" class="btn btn-primary btn-xs">Réactiver</button>
         </form>
         {% endif %}
 
         <form method="POST" action="/admin/housing/{{ item.id }}/status">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="action" value="renew">
-          <button type="submit" class="btn btn-outline btn-sm">Prolonger +30 j</button>
+          <button type="submit" class="btn btn-outline btn-xs">+30 j</button>
         </form>
 
         {% if item.status != 'rejected' %}
         <form method="POST" action="/admin/housing/{{ item.id }}/status">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="action" value="reject">
-          <button type="submit" class="btn btn-outline btn-sm">Masquer</button>
+          <button type="submit" class="btn btn-outline btn-xs">Masquer</button>
         </form>
         {% endif %}
 
-        <details class="admin-details">
-          <summary class="btn btn-outline btn-sm">Modifier</summary>
+        <details class="admin-details admin-details--inline">
+          <summary class="btn btn-outline btn-xs">Modifier</summary>
           <div class="admin-details-body">
             <form method="POST" action="/admin/housing/{{ item.id }}/update" enctype="multipart/form-data" class="admin-form">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -167,16 +207,16 @@
                 <div class="field">
                   <label>Type *</label>
                   <select name="housing_type">
-                    {% for t in ['Colocation', 'Chambre', 'Studio', 'Appartement'] %}
-                    <option value="{{ t }}" {% if item.housing_type == t %}selected{% endif %}>{{ t }}</option>
+                    {% for ht in ['Colocation', 'Chambre', 'Studio', 'Appartement'] %}
+                    <option value="{{ ht }}" {% if item.housing_type == ht %}selected{% endif %}>{{ ht }}</option>
                     {% endfor %}
                   </select>
                 </div>
                 <div class="field">
                   <label>Pour qui ?</label>
                   <select name="public_cible">
-                    {% for c in ['Mixte', 'Filles', 'Garçons'] %}
-                    <option value="{{ c }}" {% if (item.public_cible or 'Mixte') == c %}selected{% endif %}>{{ c }}</option>
+                    {% for pc in ['Mixte', 'Filles', 'Garçons'] %}
+                    <option value="{{ pc }}" {% if (item.public_cible or 'Mixte') == pc %}selected{% endif %}>{{ pc }}</option>
                     {% endfor %}
                   </select>
                 </div>
@@ -186,34 +226,25 @@
                 <label class="checkbox-inline"><input type="checkbox" name="charges_incluses" value="1" {% if item.charges_incluses %}checked{% endif %}> <span>Charges incluses</span></label>
               </div>
               <div class="form-row-2">
-                <div class="field"><label>Nom de l'annonceur / propriétaire *</label><input type="text" name="contact_name" value="{{ item.contact_name }}" required></div>
-                <div class="field"><label>WhatsApp de l'annonceur (contact direct) *</label><input type="tel" name="whatsapp" value="{{ item.whatsapp_display }}" required></div>
+                <div class="field"><label>Nom de l'annonceur *</label><input type="text" name="contact_name" value="{{ item.contact_name or '' }}" required></div>
+                <div class="field"><label>WhatsApp *</label><input type="tel" name="whatsapp" value="{{ item.whatsapp_display }}" required></div>
               </div>
               {% if item.media %}
               <div class="existing-media-box">
-                <p class="existing-media-title">Photos et vidéos actuelles (cliquez sur « Retirer » puis enregistrez)</p>
+                <p class="existing-media-title">Photos et vidéo actuelles ({{ item.media|length }}) — cliquez « Retirer » pour en supprimer</p>
                 <div class="existing-media-grid">
                   {% for m in item.media %}
                   <div class="existing-media-card">
                     <div class="existing-media-thumb-wrap">
-                      <button
-                        type="button"
-                        data-lightbox-src="{{ m.file_path }}"
-                        data-lightbox-type="{{ 'video' if m.media_type == 'video' else 'image' }}"
-                        data-lightbox-caption="{{ item.title }} ({{ item.district }})"
-                        data-lightbox-group="admin-housing-edit-{{ item.id }}"
-                        aria-label="Agrandir ce média"
-                      >
-                        {% if m.media_type == 'video' %}
-                          {% if m.poster_path %}
-                          <img src="{{ m.poster_path }}" alt="" loading="lazy">
-                          {% else %}
-                          <span class="existing-media-video-badge">▶ Vidéo</span>
-                          {% endif %}
-                        {% else %}
-                          <img src="{{ m.file_path }}" alt="" loading="lazy">
-                        {% endif %}
+                      {% if m.media_type == 'video' %}
+                      <button type="button" data-lightbox-src="{{ m.file_path }}" data-lightbox-type="video" data-lightbox-caption="Vidéo — {{ item.title }}" aria-label="Voir la vidéo de {{ item.title }}">
+                        {% if m.poster_path %}<img src="{{ m.poster_path }}" alt="" loading="lazy">{% else %}<span class="existing-media-video-pill">▶ Vidéo</span>{% endif %}
                       </button>
+                      {% else %}
+                      <button type="button" data-lightbox-src="{{ m.file_path }}" data-lightbox-type="image" data-lightbox-caption="{{ item.title }}" aria-label="Agrandir la photo">
+                        <img src="{{ m.file_path }}" alt="" loading="lazy">
+                      </button>
+                      {% endif %}
                       <span class="existing-media-removed-tag">Sera retiré</span>
                     </div>
                     <label class="existing-media-toggle">
@@ -230,23 +261,23 @@
                 <div class="field"><label>Ajouter une vidéo</label><input type="file" name="video" accept="video/mp4,video/webm"></div>
               </div>
               <div class="field"><label>Description *</label><textarea name="description" rows="2" required>{{ item.description }}</textarea></div>
-              <button type="submit" class="btn btn-primary btn-sm">Enregistrer les modifications</button>
+              <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
             </form>
           </div>
         </details>
 
         <form method="POST" action="/admin/housing/{{ item.id }}/delete" data-confirm="Supprimer définitivement cette annonce et ses médias ?">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button type="submit" class="btn btn-danger btn-sm">Supprimer</button>
+          <button type="submit" class="btn btn-danger btn-xs">Supprimer</button>
         </form>
       </div>
-    </div>
+    </article>
     {% endfor %}
   </div>
 
   {% include "_pagination.html" %}
   {% else %}
-  <p class="muted-small">Aucune annonce dans cette catégorie.</p>
+  <p class="muted-small">Aucune annonce logement dans cette vue.</p>
   {% endif %}
 </section>
 {% endblock %}

@@ -4,7 +4,7 @@
 <div class="admin-head">
   <div>
     <h1>Annonces Services</h1>
-    <p>Publication directe pour 60 jours. Masquez, prolongez (+60 j) ou supprimez un service.</p>
+    <p>Visibles 60 jours. Recherchez, prolongez (+60 j) ou modérez plusieurs services en un clic.</p>
   </div>
 </div>
 
@@ -37,87 +37,135 @@
   </div>
 </details>
 
-<section class="admin-card">
-  <div class="admin-card-head">
+<section class="admin-card" data-bulk-scope>
+  <div class="admin-toolbar">
     <div class="tab-bar tab-bar--surface" role="navigation" aria-label="Filtrer par statut">
-      <a href="/admin/services" class="tab-btn-surface {% if status_filter == 'approved' %}is-active{% endif %}">Publiées ({{ counts.active_services }})</a>
-      <a href="/admin/services?status=archived" class="tab-btn-surface {% if status_filter == 'archived' %}is-active{% endif %}">Expirées / Refusées</a>
+      <a href="/admin/services{% if search_query %}?q={{ search_query | urlencode }}{% endif %}" class="tab-btn-surface {% if status_filter == 'approved' %}is-active{% endif %}">Publiés ({{ counts.active_services }})</a>
+      <a href="/admin/services?status=reported{% if search_query %}&amp;q={{ search_query | urlencode }}{% endif %}" class="tab-btn-surface {% if status_filter == 'reported' %}is-active{% endif %} {% if reported_total %}tab-btn-surface--alert{% endif %}">Signalés ({{ reported_total }})</a>
+      <a href="/admin/services?status=archived{% if search_query %}&amp;q={{ search_query | urlencode }}{% endif %}" class="tab-btn-surface {% if status_filter == 'archived' %}is-active{% endif %}">Expirés / Masqués</a>
       {% if counts.pending_services > 0 or status_filter == 'pending' %}
-      <a href="/admin/services?status=pending" class="tab-btn-surface {% if status_filter == 'pending' %}is-active{% endif %}">En attente ({{ counts.pending_services }})</a>
+      <a href="/admin/services?status=pending{% if search_query %}&amp;q={{ search_query | urlencode }}{% endif %}" class="tab-btn-surface {% if status_filter == 'pending' %}is-active{% endif %}">En attente ({{ counts.pending_services }})</a>
       {% endif %}
+      <a href="/admin/services?status=all{% if search_query %}&amp;q={{ search_query | urlencode }}{% endif %}" class="tab-btn-surface {% if status_filter == 'all' %}is-active{% endif %}">Tous</a>
     </div>
+
+    <search class="admin-toolbar-search">
+      <form method="GET" action="/admin/services" class="search-strip-form" data-live-search="1">
+        {% if status_filter != 'approved' %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
+        <span class="search-strip-ico" aria-hidden="true">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </span>
+        <label for="services-admin-q" class="visually-hidden">Rechercher un service</label>
+        <input
+          type="search"
+          id="services-admin-q"
+          name="q"
+          value="{{ search_query }}"
+          class="search-strip-input"
+          enterkeyhint="search"
+          placeholder="Rechercher nom, catégorie, quartier, WhatsApp ou #ID…"
+          autocomplete="off"
+        >
+        <span class="search-strip-count">{{ pagination.total }} résultat{% if pagination.total > 1 %}s{% endif %}</span>
+        {% if search_query %}<a href="/admin/services{% if status_filter != 'approved' %}?status={{ status_filter }}{% endif %}" class="btn btn-outline btn-xs">Effacer</a>{% endif %}
+      </form>
+    </search>
   </div>
 
   {% if services %}
+  <div class="admin-bulk-bar">
+    <label class="checkbox-inline admin-bulk-select-all">
+      <input type="checkbox" data-bulk-all>
+      <span>Tout cocher ({{ services | length }})</span>
+    </label>
+    <div class="admin-bulk-actions" data-bulk-actions hidden>
+      <strong class="admin-bulk-count" data-bulk-count>0 sélectionné</strong>
+      <form method="POST" action="/admin/services/bulk" class="inline-actions" data-bulk-form>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="" data-bulk-action-input>
+        <div data-bulk-ids-holder></div>
+        <button type="submit" class="btn btn-primary btn-xs" data-bulk-submit="renew">Prolonger +60 j</button>
+        <button type="submit" class="btn btn-outline btn-xs" data-bulk-submit="reject">Masquer</button>
+        <button type="submit" class="btn btn-danger btn-xs" data-bulk-submit="delete" data-bulk-confirm="Supprimer définitivement les services sélectionnés ?">Supprimer</button>
+      </form>
+    </div>
+  </div>
+
   <div class="admin-list">
     {% for svc in services %}
-    <div class="admin-list-item admin-list-item--stack">
-      <div>
-        <div class="event-badges">
-          {% if svc.status == 'pending' %}
-            <span class="chip chip--warn">En attente</span>
-          {% elif svc.status == 'rejected' %}
-            <span class="chip chip--danger">Masqué / Refusé</span>
-          {% elif svc.is_expired %}
-            <span class="chip">Expiré (&gt; 60 j)</span>
-          {% else %}
-            <span class="chip chip--ok">Publié ({{ svc.days_remaining }} j restants)</span>
-          {% endif %}
-          {% if svc.report_count %}
-            <span class="chip chip--danger">Signalé ({{ svc.report_count }})</span>
-          {% endif %}
-          <span class="chip">{{ svc.category }}</span>
-          <span class="chip">{{ svc.district }}</span>
-          {% if svc.price_hint %}<strong>{{ svc.price_hint }}</strong>{% endif %}
-        </div>
-        <h3>{{ svc.business_name }}</h3>
-        <p class="muted-small">
-          WhatsApp : <a href="{{ svc.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="inline-link">{{ svc.whatsapp_display }}</a>
-        </p>
-        <p>{{ svc.description }}</p>
+    <article class="admin-ad-card {% if svc.report_count %}admin-ad-card--reported{% elif svc.status == 'pending' %}admin-ad-card--pending{% endif %}">
+      <div class="admin-ad-top">
+        <label class="admin-ad-check" aria-label="Sélectionner le service #{{ svc.id }}">
+          <input type="checkbox" value="{{ svc.id }}" data-bulk-item>
+        </label>
 
         {% if svc.image_path %}
-        <div class="admin-housing-thumbs">
-          <button
-            type="button"
-            class="admin-thumb-btn"
-            data-lightbox-src="{{ svc.image_path }}"
-            data-lightbox-type="image"
-            data-lightbox-caption="{{ svc.business_name }} ({{ svc.category }})"
-            data-lightbox-group="admin-services"
-            aria-label="Agrandir la photo de {{ svc.business_name }}"
-          >
-            <img src="{{ svc.image_path }}" alt="" width="88" height="62" loading="lazy" class="admin-thumb">
-          </button>
-        </div>
+        <button
+          type="button"
+          class="admin-ad-thumb"
+          data-lightbox-src="{{ svc.image_path }}"
+          data-lightbox-type="image"
+          data-lightbox-caption="{{ svc.business_name }} ({{ svc.category }})"
+          data-lightbox-group="admin-services"
+          aria-label="Agrandir la photo de {{ svc.business_name }}"
+        >
+          <img src="{{ svc.image_path }}" alt="" width="78" height="60" loading="lazy">
+        </button>
         {% endif %}
+
+        <div class="admin-ad-body">
+          <div class="event-badges">
+            <span class="chip chip--xs">#{{ svc.id }}</span>
+            {% if svc.status == 'pending' %}
+              <span class="chip chip--warn">En attente</span>
+            {% elif svc.status == 'rejected' %}
+              <span class="chip chip--danger">Masqué</span>
+            {% elif svc.is_expired %}
+              <span class="chip">Expiré</span>
+            {% else %}
+              <span class="chip chip--ok">En ligne • {{ svc.days_remaining }} j</span>
+            {% endif %}
+            {% if svc.report_count %}
+              <span class="chip chip--danger">Signalé ({{ svc.report_count }})</span>
+            {% endif %}
+            <span class="chip">{{ svc.category }}</span>
+            <span class="chip">{{ svc.district }}</span>
+            {% if svc.price_hint %}<strong class="admin-ad-price">{{ svc.price_hint }}</strong>{% endif %}
+          </div>
+
+          <h3 class="admin-ad-title">{{ svc.business_name }}</h3>
+          <p class="muted-small admin-ad-meta">
+            WhatsApp : <a href="{{ svc.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="inline-link">{{ svc.whatsapp_display }}</a>
+          </p>
+          <p class="admin-ad-desc">{{ svc.description }}</p>
+        </div>
       </div>
 
-      <div class="inline-actions">
+      <div class="admin-ad-actions">
         {% if svc.status != 'approved' %}
         <form method="POST" action="/admin/services/{{ svc.id }}/status">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="action" value="approve">
-          <button type="submit" class="btn btn-primary btn-sm">Réactiver</button>
+          <button type="submit" class="btn btn-primary btn-xs">Réactiver</button>
         </form>
         {% endif %}
 
         <form method="POST" action="/admin/services/{{ svc.id }}/status">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="action" value="renew">
-          <button type="submit" class="btn btn-outline btn-sm">Prolonger +60 j</button>
+          <button type="submit" class="btn btn-outline btn-xs">+60 j</button>
         </form>
 
         {% if svc.status != 'rejected' %}
         <form method="POST" action="/admin/services/{{ svc.id }}/status">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="action" value="reject">
-          <button type="submit" class="btn btn-outline btn-sm">Masquer</button>
+          <button type="submit" class="btn btn-outline btn-xs">Masquer</button>
         </form>
         {% endif %}
 
-        <details class="admin-details">
-          <summary class="btn btn-outline btn-sm">Modifier</summary>
+        <details class="admin-details admin-details--inline">
+          <summary class="btn btn-outline btn-xs">Modifier</summary>
           <div class="admin-details-body">
             <form method="POST" action="/admin/services/{{ svc.id }}/update" enctype="multipart/form-data" class="admin-form">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -143,44 +191,38 @@
                 <div class="existing-media-grid existing-media-grid--single">
                   <div class="existing-media-card">
                     <div class="existing-media-thumb-wrap">
-                      <button
-                        type="button"
-                        data-lightbox-src="{{ svc.image_path }}"
-                        data-lightbox-type="image"
-                        data-lightbox-caption="{{ svc.business_name }}"
-                        aria-label="Agrandir la photo de {{ svc.business_name }}"
-                      >
+                      <button type="button" data-lightbox-src="{{ svc.image_path }}" data-lightbox-type="image" data-lightbox-caption="{{ svc.business_name }}" aria-label="Agrandir la photo">
                         <img src="{{ svc.image_path }}" alt="" loading="lazy">
                       </button>
                       <span class="existing-media-removed-tag">Sera retirée</span>
                     </div>
                     <label class="existing-media-toggle">
-                      <input type="checkbox" name="remove_photo" value="1" class="visually-hidden" data-remove-existing data-remove-existing-single>
+                      <input type="checkbox" name="remove_image" value="1" class="visually-hidden" data-remove-existing data-remove-existing-single>
                       <span data-toggle-label>Retirer</span>
                     </label>
                   </div>
                 </div>
               </div>
               {% endif %}
-              <div class="field"><label>{% if svc.image_path %}Changer la photo{% else %}Ajouter une photo{% endif %}</label><input type="file" name="photo" accept="image/*"></div>
+              <div class="field"><label>{% if svc.image_path %}Remplacer la photo{% else %}Ajouter une photo{% endif %}</label><input type="file" name="photo" accept="image/*"></div>
               <div class="field"><label>Description *</label><textarea name="description" rows="2" required>{{ svc.description }}</textarea></div>
-              <button type="submit" class="btn btn-primary btn-sm">Enregistrer les modifications</button>
+              <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
             </form>
           </div>
         </details>
 
-        <form method="POST" action="/admin/services/{{ svc.id }}/delete" data-confirm="Supprimer définitivement ce service et sa photo ?">
+        <form method="POST" action="/admin/services/{{ svc.id }}/delete" data-confirm="Supprimer définitivement ce service ?">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button type="submit" class="btn btn-danger btn-sm">Supprimer</button>
+          <button type="submit" class="btn btn-danger btn-xs">Supprimer</button>
         </form>
       </div>
-    </div>
+    </article>
     {% endfor %}
   </div>
 
   {% include "_pagination.html" %}
   {% else %}
-  <p class="muted-small">Aucun service dans cette catégorie.</p>
+  <p class="muted-small">Aucun service dans cette vue.</p>
   {% endif %}
 </section>
 {% endblock %}

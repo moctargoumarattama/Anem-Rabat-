@@ -1379,7 +1379,7 @@ summary.btn::-webkit-details-marker {
   color: #7BF0B0;
 }
 
-/* ---------- Bandeau Accès rapides ultra-compact (Accueil) ---------- */
+/* ---------- Bandeau Accès rapides : boutons-cartes tactiles (Option 1 flèches colorées) ---------- */
 .quick-rail-section {
   padding-block: clamp(1rem, 2.2vw, 1.45rem);
 }
@@ -1393,42 +1393,82 @@ summary.btn::-webkit-details-marker {
 @media (min-width: 900px) {
   .quick-rail {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.85rem;
+    gap: 0.9rem;
   }
 }
 
 .quick-rail-item {
+  --qr-accent: var(--brand-green);
+  --qr-soft: #E5F3EC;
+  --qr-border: #CFE0D7;
   display: flex;
   align-items: center;
-  gap: 0.68rem;
+  gap: 0.6rem;
   min-width: 0;
-  padding: 0.72rem 0.82rem;
-  border-radius: 13px;
+  padding: 0.78rem 0.75rem 0.78rem 0.78rem;
+  border-radius: 15px;
   background: var(--surface);
-  border: 1px solid #D9E5DF;
+  border: 1.5px solid var(--qr-border);
+  border-bottom: 3px solid var(--qr-border);
   color: var(--ink);
   text-decoration: none;
-  box-shadow: 0 2px 6px rgba(15, 42, 34, 0.04);
-  transition: border-color 0.15s ease, transform 0.14s ease, box-shadow 0.15s ease;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(15, 42, 34, 0.06);
+  transition: border-color 0.15s ease, transform 0.14s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.quick-rail-item--green {
+  --qr-accent: #0F6B4F;
+  --qr-soft: #E3F5EE;
+  --qr-border: #C3DFD3;
+}
+
+.quick-rail-item--orange {
+  --qr-accent: #E05206;
+  --qr-soft: #FFF0E5;
+  --qr-border: #F5CEB5;
+}
+
+.quick-rail-item--teal {
+  --qr-accent: #0B7285;
+  --qr-soft: #E3F4F8;
+  --qr-border: #BDDCE4;
+}
+
+.quick-rail-item--amber {
+  --qr-accent: #C26D0A;
+  --qr-soft: #FEF4E2;
+  --qr-border: #EED5AA;
 }
 
 .quick-rail-item:hover {
-  border-color: var(--brand-green);
+  border-color: var(--qr-accent);
+  border-bottom-color: var(--qr-accent);
   transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(15, 42, 34, 0.09);
+  box-shadow: 0 10px 22px rgba(15, 42, 34, 0.11);
   color: var(--ink);
 }
 
+.quick-rail-item:active {
+  transform: translateY(1px) scale(0.985);
+  box-shadow: 0 2px 6px rgba(15, 42, 34, 0.08);
+}
+
+.quick-rail-item:focus-visible {
+  outline: 2.5px solid var(--qr-accent);
+  outline-offset: 2px;
+}
+
 .quick-rail-ico {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: var(--brand-green-soft);
-  color: var(--brand-green);
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--qr-soft);
+  color: var(--qr-accent);
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
 }
 
 .quick-rail-ico .ico {
@@ -1437,13 +1477,14 @@ summary.btn::-webkit-details-marker {
 }
 
 .quick-rail-item:hover .quick-rail-ico {
-  background: var(--brand-green);
+  background: var(--qr-accent);
   color: var(--white);
 }
 
 .quick-rail-copy {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -1457,12 +1498,54 @@ summary.btn::-webkit-details-marker {
 }
 
 .quick-rail-copy small {
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   color: var(--ink-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-top: 0.08rem;
+  margin-top: 0.1rem;
+}
+
+.quick-rail-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--qr-accent);
+  color: var(--white);
+  flex-shrink: 0;
+  box-shadow: 0 2px 7px rgba(15, 42, 34, 0.14);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.quick-rail-arrow svg {
+  width: 14px;
+  height: 14px;
+}
+
+.quick-rail-item:hover .quick-rail-arrow {
+  transform: translateX(3px);
+  filter: brightness(1.06);
+}
+
+@media (max-width: 400px) {
+  .quick-rail-item {
+    gap: 0.45rem;
+    padding: 0.68rem 0.55rem 0.68rem 0.6rem;
+  }
+  .quick-rail-ico {
+    width: 32px;
+    height: 32px;
+  }
+  .quick-rail-arrow {
+    width: 23px;
+    height: 23px;
+  }
+  .quick-rail-copy strong {
+    font-size: 0.84rem;
+  }
 }
 
 .hero h1 { color: var(--white); margin-top: 0.55rem; }
@@ -2859,8 +2942,11 @@ summary.btn::-webkit-details-marker {
 /* ---------- Onglets modernes (Hero + Surface) ---------- */
 .tab-bar {
   display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 0.3rem;
   margin-top: 1.1rem;
   padding: 0.28rem;
   border-radius: 999px;
@@ -2869,10 +2955,16 @@ summary.btn::-webkit-details-marker {
   backdrop-filter: blur(6px);
 }
 
+.tab-bar::-webkit-scrollbar {
+  display: none;
+}
+
 .tab-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: 0 0 auto;
+  white-space: nowrap;
   min-height: 38px;
   padding: 0.42rem 1.05rem;
   border-radius: 999px;
@@ -2908,8 +3000,10 @@ summary.btn::-webkit-details-marker {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: 0 0 auto;
+  white-space: nowrap;
   min-height: 38px;
-  padding: 0.42rem 1rem;
+  padding: 0.42rem 0.95rem;
   border-radius: 999px;
   border: 1.5px solid transparent;
   background: transparent;
@@ -4089,7 +4183,27 @@ progress::-moz-progress-bar { background: var(--brand-green); border-radius: 999
 
 .page-numbers {
   display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 0.35rem;
+}
+
+.page-ellipsis {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  color: var(--ink-muted);
+  font-weight: 700;
+  user-select: none;
+}
+
+.pagination-meta {
+  text-align: center;
+  margin-top: 0.55rem;
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+  font-weight: 600;
 }
 
 /* ---------- Formulaires accessibles (standard moderne : halo focus, :user-invalid, étapes, dropzone) ---------- */

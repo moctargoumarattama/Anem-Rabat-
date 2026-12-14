@@ -35,39 +35,51 @@
   </div>
 </section>
 
-<!-- 2. Bandeau Accès rapides ultra-compact (zéro doublon avec le Hero) -->
+<!-- 2. Bandeau Accès rapides ultra-compact : 4 boutons-cartes tactiles avec flèche colorée -->
 <section class="section section--tight quick-rail-section" aria-label="Accès rapides">
   <div class="container">
     <div class="quick-rail">
-      <a href="/logement" class="quick-rail-item">
+      <a href="/logement" class="quick-rail-item quick-rail-item--green">
         <span class="quick-rail-ico" aria-hidden="true">{{ ico.home() }}</span>
         <span class="quick-rail-copy">
           <strong>Logement</strong>
           <small>Chambres &amp; colocs</small>
         </span>
+        <span class="quick-rail-arrow" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.5 5.5 5.5-5.5 5.5"/></svg>
+        </span>
       </a>
 
-      <a href="/colis" class="quick-rail-item">
+      <a href="/colis" class="quick-rail-item quick-rail-item--orange">
         <span class="quick-rail-ico" aria-hidden="true">{{ ico.package_box() }}</span>
         <span class="quick-rail-copy">
           <strong>Colis &amp; Kilos</strong>
           <small>Maroc – Niger</small>
         </span>
+        <span class="quick-rail-arrow" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.5 5.5 5.5-5.5 5.5"/></svg>
+        </span>
       </a>
 
-      <a href="/services" class="quick-rail-item">
+      <a href="/services" class="quick-rail-item quick-rail-item--teal">
         <span class="quick-rail-ico" aria-hidden="true">{{ ico.briefcase() }}</span>
         <span class="quick-rail-copy">
           <strong>Services</strong>
           <small>Coiffure, plats, cours…</small>
         </span>
+        <span class="quick-rail-arrow" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.5 5.5 5.5-5.5 5.5"/></svg>
+        </span>
       </a>
 
-      <a href="/bureau" class="quick-rail-item">
+      <a href="/bureau" class="quick-rail-item quick-rail-item--amber">
         <span class="quick-rail-ico" aria-hidden="true">{{ ico.users() }}</span>
         <span class="quick-rail-copy">
           <strong>Bureau</strong>
           <small>{{ active_mandate.label if active_mandate else 'Contacts directs' }}</small>
+        </span>
+        <span class="quick-rail-arrow" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.5 5.5 5.5-5.5 5.5"/></svg>
         </span>
       </a>
     </div>

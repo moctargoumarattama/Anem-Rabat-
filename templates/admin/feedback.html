@@ -6,15 +6,43 @@
     <h1>Boîte à idées &amp; Signalements</h1>
     <p>Suggestions de la page Contact et signalements d'annonces (Logement, Colis, Services) avec modération en 1 clic.</p>
   </div>
+  {% if counts.unread_feedback > 0 %}
+  <form method="POST" action="/admin/feedback/mark-all-read">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="btn btn-outline btn-sm">Tout marquer comme lu ({{ counts.unread_feedback }})</button>
+  </form>
+  {% endif %}
 </div>
 
 <section class="admin-card">
-  <div class="admin-card-head">
+  <div class="admin-toolbar">
     <div class="tab-bar tab-bar--surface" role="navigation" aria-label="Filtrer les messages">
-      <a href="/admin/feedback" class="tab-btn-surface {% if only_filter == 'all' %}is-active{% endif %}">Tous</a>
-      <a href="/admin/feedback?only=reports" class="tab-btn-surface {% if only_filter == 'reports' %}is-active{% endif %}">Signalements ({{ counts.unread_reports }} non lus)</a>
-      <a href="/admin/feedback?only=unread" class="tab-btn-surface {% if only_filter == 'unread' %}is-active{% endif %}">Non lus ({{ counts.unread_feedback }})</a>
+      <a href="/admin/feedback{% if search_query %}?q={{ search_query | urlencode }}{% endif %}" class="tab-btn-surface {% if only_filter == 'all' %}is-active{% endif %}">Tous</a>
+      <a href="/admin/feedback?only=reports{% if search_query %}&amp;q={{ search_query | urlencode }}{% endif %}" class="tab-btn-surface {% if only_filter == 'reports' %}is-active{% endif %} {% if counts.unread_reports %}tab-btn-surface--alert{% endif %}">Signalements ({{ counts.unread_reports }} non lus)</a>
+      <a href="/admin/feedback?only=unread{% if search_query %}&amp;q={{ search_query | urlencode }}{% endif %}" class="tab-btn-surface {% if only_filter == 'unread' %}is-active{% endif %}">Non lus ({{ counts.unread_feedback }})</a>
     </div>
+
+    <search class="admin-toolbar-search">
+      <form method="GET" action="/admin/feedback" class="search-strip-form" data-live-search="1">
+        {% if only_filter != 'all' %}<input type="hidden" name="only" value="{{ only_filter }}">{% endif %}
+        <span class="search-strip-ico" aria-hidden="true">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </span>
+        <label for="feedback-admin-q" class="visually-hidden">Rechercher dans les messages</label>
+        <input
+          type="search"
+          id="feedback-admin-q"
+          name="q"
+          value="{{ search_query }}"
+          class="search-strip-input"
+          enterkeyhint="search"
+          placeholder="Rechercher un message, auteur ou contact…"
+          autocomplete="off"
+        >
+        <span class="search-strip-count">{{ pagination.total }}</span>
+        {% if search_query %}<a href="/admin/feedback{% if only_filter != 'all' %}?only={{ only_filter }}{% endif %}" class="btn btn-outline btn-xs">Effacer</a>{% endif %}
+      </form>
+    </search>
   </div>
 
   {% if messages %}

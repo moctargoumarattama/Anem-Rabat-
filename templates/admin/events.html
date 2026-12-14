@@ -57,17 +57,39 @@
   </div>
 </details>
 
-<!-- Onglets À venir / Archives + pagination -->
+<!-- Onglets À venir / Archives + recherche instantanée + pagination -->
 <section class="admin-card">
-  <div class="admin-card-head">
+  <div class="admin-toolbar">
     <div class="tab-bar tab-bar--surface" role="navigation" aria-label="Filtrer les événements">
-      <a href="/admin/events?tab=upcoming" class="tab-btn-surface {% if active_tab == 'upcoming' %}is-active{% endif %}">
+      <a href="/admin/events?tab=upcoming{% if search_query %}&amp;q={{ search_query | urlencode }}{% endif %}" class="tab-btn-surface {% if active_tab == 'upcoming' %}is-active{% endif %}">
         À venir ({{ upcoming_total }})
       </a>
-      <a href="/admin/events?tab=archives" class="tab-btn-surface {% if active_tab == 'archives' %}is-active{% endif %}">
+      <a href="/admin/events?tab=archives{% if search_query %}&amp;q={{ search_query | urlencode }}{% endif %}" class="tab-btn-surface {% if active_tab == 'archives' %}is-active{% endif %}">
         Archives ({{ archives_total }})
       </a>
     </div>
+
+    <search class="admin-toolbar-search">
+      <form method="GET" action="/admin/events" class="search-strip-form" data-live-search="1">
+        <input type="hidden" name="tab" value="{{ active_tab }}">
+        <span class="search-strip-ico" aria-hidden="true">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </span>
+        <label for="events-admin-q" class="visually-hidden">Rechercher un événement</label>
+        <input
+          type="search"
+          id="events-admin-q"
+          name="q"
+          value="{{ search_query }}"
+          class="search-strip-input"
+          enterkeyhint="search"
+          placeholder="Rechercher un titre ou un lieu…"
+          autocomplete="off"
+        >
+        <span class="search-strip-count">{{ pagination.total }}</span>
+        {% if search_query %}<a href="/admin/events?tab={{ active_tab }}" class="btn btn-outline btn-xs">Effacer</a>{% endif %}
+      </form>
+    </search>
   </div>
 
   {% if events %}

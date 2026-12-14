@@ -4,7 +4,7 @@
 <div class="admin-head">
   <div>
     <h1>Annonces Colis, Kilos &amp; Valises</h1>
-    <p>Publication directe, masquage automatique après le voyage. Retirez en 1 clic toute annonce douteuse.</p>
+    <p>Masquage automatique après la date du voyage. Recherchez ou modérez plusieurs annonces en un clic.</p>
   </div>
 </div>
 
@@ -44,55 +44,105 @@
   </div>
 </details>
 
-<section class="admin-card">
-  <div class="admin-card-head">
+<section class="admin-card" data-bulk-scope>
+  <div class="admin-toolbar">
     <div class="tab-bar tab-bar--surface" role="navigation" aria-label="Filtrer par statut">
-      <a href="/admin/colis" class="tab-btn-surface {% if status_filter == 'approved' %}is-active{% endif %}">Publiées ({{ counts.active_colis }})</a>
-      <a href="/admin/colis?status=archived" class="tab-btn-surface {% if status_filter == 'archived' %}is-active{% endif %}">Expirées / Refusées</a>
+      <a href="/admin/colis{% if search_query %}?q={{ search_query | urlencode }}{% endif %}" class="tab-btn-surface {% if status_filter == 'approved' %}is-active{% endif %}">Publiées ({{ counts.active_colis }})</a>
+      <a href="/admin/colis?status=reported{% if search_query %}&amp;q={{ search_query | urlencode }}{% endif %}" class="tab-btn-surface {% if status_filter == 'reported' %}is-active{% endif %} {% if reported_total %}tab-btn-surface--alert{% endif %}">Signalées ({{ reported_total }})</a>
+      <a href="/admin/colis?status=archived{% if search_query %}&amp;q={{ search_query | urlencode }}{% endif %}" class="tab-btn-surface {% if status_filter == 'archived' %}is-active{% endif %}">Expirées / Masquées</a>
       {% if counts.pending_colis > 0 or status_filter == 'pending' %}
-      <a href="/admin/colis?status=pending" class="tab-btn-surface {% if status_filter == 'pending' %}is-active{% endif %}">En attente ({{ counts.pending_colis }})</a>
+      <a href="/admin/colis?status=pending{% if search_query %}&amp;q={{ search_query | urlencode }}{% endif %}" class="tab-btn-surface {% if status_filter == 'pending' %}is-active{% endif %}">En attente ({{ counts.pending_colis }})</a>
       {% endif %}
+      <a href="/admin/colis?status=all{% if search_query %}&amp;q={{ search_query | urlencode }}{% endif %}" class="tab-btn-surface {% if status_filter == 'all' %}is-active{% endif %}">Toutes</a>
     </div>
+
+    <search class="admin-toolbar-search">
+      <form method="GET" action="/admin/colis" class="search-strip-form" data-live-search="1">
+        {% if status_filter != 'approved' %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
+        <span class="search-strip-ico" aria-hidden="true">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </span>
+        <label for="colis-admin-q" class="visually-hidden">Rechercher une annonce colis</label>
+        <input
+          type="search"
+          id="colis-admin-q"
+          name="q"
+          value="{{ search_query }}"
+          class="search-strip-input"
+          enterkeyhint="search"
+          placeholder="Rechercher ville, titre, voyageur, WhatsApp ou #ID…"
+          autocomplete="off"
+        >
+        <span class="search-strip-count">{{ pagination.total }} résultat{% if pagination.total > 1 %}s{% endif %}</span>
+        {% if search_query %}<a href="/admin/colis{% if status_filter != 'approved' %}?status={{ status_filter }}{% endif %}" class="btn btn-outline btn-xs">Effacer</a>{% endif %}
+      </form>
+    </search>
   </div>
 
   {% if ads %}
+  <div class="admin-bulk-bar">
+    <label class="checkbox-inline admin-bulk-select-all">
+      <input type="checkbox" data-bulk-all>
+      <span>Tout cocher ({{ ads | length }})</span>
+    </label>
+    <div class="admin-bulk-actions" data-bulk-actions hidden>
+      <strong class="admin-bulk-count" data-bulk-count>0 sélectionnée</strong>
+      <form method="POST" action="/admin/colis/bulk" class="inline-actions" data-bulk-form>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="" data-bulk-action-input>
+        <div data-bulk-ids-holder></div>
+        <button type="submit" class="btn btn-primary btn-xs" data-bulk-submit="approve">Réactiver</button>
+        <button type="submit" class="btn btn-outline btn-xs" data-bulk-submit="reject">Masquer</button>
+        <button type="submit" class="btn btn-danger btn-xs" data-bulk-submit="delete" data-bulk-confirm="Supprimer définitivement les annonces sélectionnées ?">Supprimer</button>
+      </form>
+    </div>
+  </div>
+
   <div class="admin-list">
     {% for ad in ads %}
-    <div class="admin-list-item admin-list-item--stack">
-      <div>
-        <div class="event-badges">
-          {% if ad.status == 'pending' %}
-            <span class="chip chip--warn">En attente</span>
-          {% elif ad.status == 'rejected' %}
-            <span class="chip chip--danger">Masquée / Refusée</span>
-          {% elif ad.is_expired %}
-            <span class="chip">Date passée</span>
-          {% else %}
-            <span class="chip chip--ok">Publiée</span>
-          {% endif %}
-          {% if ad.report_count %}
-            <span class="chip chip--danger">Signalée ({{ ad.report_count }})</span>
-          {% endif %}
-          <span class="chip">{{ ad.ad_type_label }}</span>
-          <span class="date-badge">{{ ad.travel_date_fr }}</span>
-          {% if ad.price_text %}<strong>{{ ad.price_text }}</strong>{% endif %}
+    <article class="admin-ad-card {% if ad.report_count %}admin-ad-card--reported{% elif ad.status == 'pending' %}admin-ad-card--pending{% endif %}">
+      <div class="admin-ad-top">
+        <label class="admin-ad-check" aria-label="Sélectionner l'annonce #{{ ad.id }}">
+          <input type="checkbox" value="{{ ad.id }}" data-bulk-item>
+        </label>
+
+        <div class="admin-ad-body">
+          <div class="event-badges">
+            <span class="chip chip--xs">#{{ ad.id }}</span>
+            {% if ad.status == 'pending' %}
+              <span class="chip chip--warn">En attente</span>
+            {% elif ad.status == 'rejected' %}
+              <span class="chip chip--danger">Masquée</span>
+            {% elif ad.is_expired %}
+              <span class="chip">Date passée</span>
+            {% else %}
+              <span class="chip chip--ok">En ligne</span>
+            {% endif %}
+            {% if ad.report_count %}
+              <span class="chip chip--danger">Signalée ({{ ad.report_count }})</span>
+            {% endif %}
+            <span class="chip">{{ ad.ad_type_label }}</span>
+            <span class="date-badge">{{ ad.travel_date_fr }}</span>
+            {% if ad.price_text %}<strong class="admin-ad-price">{{ ad.price_text }}</strong>{% endif %}
+          </div>
+
+          <h3 class="admin-ad-title">{{ ad.title }}</h3>
+          <p class="muted-small admin-ad-meta">
+            <strong>{{ ad.departure_city }} &rarr; {{ ad.arrival_city }}</strong>
+            {% if ad.capacity_or_weight %} • {{ ad.capacity_or_weight }}{% endif %}
+            • {{ ad.contact_name or 'Voyageur' }}
+            (<a href="{{ ad.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="inline-link">{{ ad.whatsapp_display }}</a>)
+          </p>
+          <p class="admin-ad-desc">{{ ad.description }}</p>
         </div>
-        <h3>{{ ad.title }}</h3>
-        <p class="muted-small">
-          <strong>{{ ad.departure_city }} &rarr; {{ ad.arrival_city }}</strong>
-          {% if ad.capacity_or_weight %} • {{ ad.capacity_or_weight }}{% endif %}
-          • Contact : {{ ad.contact_name or 'Non précisé' }}
-          (<a href="{{ ad.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="inline-link">{{ ad.whatsapp_display }}</a>)
-        </p>
-        <p>{{ ad.description }}</p>
       </div>
 
-      <div class="inline-actions">
+      <div class="admin-ad-actions">
         {% if ad.status != 'approved' %}
         <form method="POST" action="/admin/colis/{{ ad.id }}/status">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="action" value="approve">
-          <button type="submit" class="btn btn-primary btn-sm">Réactiver</button>
+          <button type="submit" class="btn btn-primary btn-xs">Réactiver</button>
         </form>
         {% endif %}
 
@@ -100,12 +150,12 @@
         <form method="POST" action="/admin/colis/{{ ad.id }}/status">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="action" value="reject">
-          <button type="submit" class="btn btn-outline btn-sm">Masquer</button>
+          <button type="submit" class="btn btn-outline btn-xs">Masquer</button>
         </form>
         {% endif %}
 
-        <details class="admin-details">
-          <summary class="btn btn-outline btn-sm">Modifier</summary>
+        <details class="admin-details admin-details--inline">
+          <summary class="btn btn-outline btn-xs">Modifier</summary>
           <div class="admin-details-body">
             <form method="POST" action="/admin/colis/{{ ad.id }}/update" class="admin-form">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -134,23 +184,23 @@
                 <div class="field"><label>WhatsApp *</label><input type="tel" name="whatsapp" value="{{ ad.whatsapp_display }}" required></div>
               </div>
               <div class="field"><label>Description *</label><textarea name="description" rows="2" required>{{ ad.description }}</textarea></div>
-              <button type="submit" class="btn btn-primary btn-sm">Enregistrer les modifications</button>
+              <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
             </form>
           </div>
         </details>
 
         <form method="POST" action="/admin/colis/{{ ad.id }}/delete" data-confirm="Supprimer définitivement cette annonce colis ?">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button type="submit" class="btn btn-danger btn-sm">Supprimer</button>
+          <button type="submit" class="btn btn-danger btn-xs">Supprimer</button>
         </form>
       </div>
-    </div>
+    </article>
     {% endfor %}
   </div>
 
   {% include "_pagination.html" %}
   {% else %}
-  <p class="muted-small">Aucune annonce dans cette catégorie.</p>
+  <p class="muted-small">Aucune annonce colis dans cette vue.</p>
   {% endif %}
 </section>
 {% endblock %}

@@ -50,6 +50,7 @@ from models import (
     check_and_record_submission,
     clear_admin_login_failures,
     clear_security_failures,
+    count_reported_targets,
     create_community_service,
     create_housing_listing,
     create_travel_ad,
@@ -478,6 +479,7 @@ def admin_member_delete(request: Request, member_id: int, csrf_token: str = Form
 def admin_events(
     request: Request,
     tab: str = Query(default="upcoming"),
+    q: str = Query(default=""),
     page: str = Query(default="1"),
 ):
     redir = _require_admin_redirect(request)
@@ -486,11 +488,50 @@ def admin_events(
 
     page_num = parse_page(page)
     active_tab = "archives" if tab == "archives" else "upcoming"
+    clean_q = q.strip()[:120]
     with db_session() as conn:
         counts = _admin_counts(conn)
-        events, pagination, upcoming_total, archives_total = list_events_paginated(
-            conn, tab=active_tab, page=page_num, per_page=8
-        )
+        if clean_q:
+            today_str = date.today().isoformat()
+            cmp_op = ">=" if active_tab == "upcoming" else "<"
+            order_dir = "ASC" if active_tab == "upcoming" else "DESC"
+            like = f"%{clean_q}%"
+            upcoming_total = conn.execute(
+                "SELECT COUNT(*) FROM events WHERE event_date >= ?", (today_str,)
+            ).fetchone()[0]
+            archives_total = conn.execute(
+                "SELECT COUNT(*) FROM events WHERE event_date < ?", (today_str,)
+            ).fetchone()[0]
+            total = conn.execute(
+                f"""
+                SELECT COUNT(*) FROM events
+                WHERE event_date {cmp_op} ?
+                  AND (title LIKE ? OR location LIKE ? OR description LIKE ?)
+                """,
+                (today_str, like, like, like),
+            ).fetchone()[0]
+            pagination = build_pagination(page_num, 12, total)
+            rows = conn.execute(
+                f"""
+                SELECT e.*,
+                       (SELECT COUNT(*) FROM event_registrations er WHERE er.event_id = e.id) AS registered_count
+                FROM events e
+                WHERE e.event_date {cmp_op} ?
+                  AND (e.title LIKE ? OR e.location LIKE ? OR e.description LIKE ?)
+                ORDER BY e.event_date {order_dir}, e.start_time ASC
+                LIMIT ? OFFSET ?
+                """,
+                (today_str, like, like, like, pagination["per_page"], pagination["offset"]),
+            ).fetchall()
+            events = []
+            for r in rows:
+                d = dict(r)
+                d["date_fr"] = format_date_fr(d["event_date"])
+                events.append(d)
+        else:
+            events, pagination, upcoming_total, archives_total = list_events_paginated(
+                conn, tab=active_tab, page=page_num, per_page=12
+            )
         event_ids = [ev["id"] for ev in events]
         regs_by_event: dict[int, list[dict]] = {}
         if event_ids:
@@ -515,11 +556,12 @@ def admin_events(
             "counts": counts,
             "events": events,
             "active_tab": active_tab,
+            "search_query": clean_q,
             "upcoming_total": upcoming_total,
             "archives_total": archives_total,
             "regs_by_event": regs_by_event,
             "pagination": pagination,
-            "page_url": lambda p: _page_url("/admin/events", p, tab=active_tab),
+            "page_url": lambda p: _page_url("/admin/events", p, tab=active_tab, q=clean_q),
         },
         active_nav="events",
         page_title="Gestion des Événements — Admin ANEM Rabat",
@@ -710,6 +752,7 @@ def admin_event_delete(request: Request, event_id: int, csrf_token: str = Form(.
 def admin_housing(
     request: Request,
     status_filter: str = Query(default="approved", alias="status"),
+    q: str = Query(default=""),
     page: str = Query(default="1"),
 ):
     redir = _require_admin_redirect(request)
@@ -717,22 +760,38 @@ def admin_housing(
         return redir
 
     page_num = parse_page(page)
-    clean_filter = status_filter if status_filter in ("pending", "approved", "archived", "all") else "approved"
+    clean_filter = status_filter if status_filter in ("pending", "approved", "reported", "archived", "all") else "approved"
+    clean_q = q.strip()[:120]
 
     with db_session() as conn:
         counts = _admin_counts(conn)
-        reported_map = get_reported_counts(conn, "logement")
-        if clean_filter == "pending":
-            where = "WHERE status = 'pending'"
-        elif clean_filter == "approved":
-            where = "WHERE status = 'approved' AND datetime(COALESCE(approved_at, created_at)) >= datetime('now', '-30 days')"
-        elif clean_filter == "archived":
-            where = "WHERE status = 'rejected' OR (status = 'approved' AND datetime(COALESCE(approved_at, created_at)) < datetime('now', '-30 days'))"
-        else:
-            where = ""
+        reported_total = count_reported_targets(conn, "logement")
+        conds: list[str] = []
+        params: list[object] = []
 
-        total = conn.execute(f"SELECT COUNT(*) FROM housing_listings {where}").fetchone()[0]
-        pagination = build_pagination(page_num, 10, total)
+        if clean_filter == "pending":
+            conds.append("status = 'pending'")
+        elif clean_filter == "approved":
+            conds.append("status = 'approved' AND datetime(COALESCE(approved_at, created_at)) >= datetime('now', '-30 days')")
+        elif clean_filter == "reported":
+            conds.append(
+                "EXISTS (SELECT 1 FROM feedback f WHERE f.category = 'signalement' AND f.target_type = 'logement' AND f.target_id = housing_listings.id)"
+            )
+        elif clean_filter == "archived":
+            conds.append(
+                "(status = 'rejected' OR (status = 'approved' AND datetime(COALESCE(approved_at, created_at)) < datetime('now', '-30 days')))"
+            )
+
+        if clean_q:
+            like = f"%{clean_q}%"
+            conds.append(
+                "(title LIKE ? OR district LIKE ? OR housing_type LIKE ? OR contact_name LIKE ? OR whatsapp LIKE ? OR description LIKE ? OR CAST(id AS TEXT) = ?)"
+            )
+            params.extend([like, like, like, like, like, like, clean_q])
+
+        where = f"WHERE {' AND '.join(conds)}" if conds else ""
+        total = conn.execute(f"SELECT COUNT(*) FROM housing_listings {where}", params).fetchone()[0]
+        pagination = build_pagination(page_num, 20, total)
 
         rows = conn.execute(
             f"""
@@ -741,11 +800,14 @@ def admin_housing(
             FROM housing_listings
             {where}
             ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END,
-                     created_at DESC
+                     created_at DESC, id DESC
             LIMIT ? OFFSET ?
             """,
-            (pagination["per_page"], pagination["offset"]),
+            [*params, pagination["per_page"], pagination["offset"]],
         ).fetchall()
+
+        page_ids = [int(r["id"]) for r in rows]
+        reported_map = get_reported_counts(conn, "logement", page_ids)
 
         listings = []
         for r in rows:
@@ -767,9 +829,14 @@ def admin_housing(
             "counts": counts,
             "listings": listings,
             "status_filter": clean_filter,
+            "search_query": clean_q,
+            "reported_total": reported_total,
             "pagination": pagination,
             "page_url": lambda p: _page_url(
-                "/admin/housing", p, status=clean_filter if clean_filter != "approved" else ""
+                "/admin/housing",
+                p,
+                status=clean_filter if clean_filter != "approved" else "",
+                q=clean_q,
             ),
         },
         active_nav="housing",
@@ -1021,6 +1088,58 @@ def admin_housing_delete(request: Request, listing_id: int, csrf_token: str = Fo
         conn.execute("DELETE FROM housing_listings WHERE id = ?", (listing_id,))
     invalidate_search_cache()
     flash(request, "Annonce supprimée.", "info")
+    return RedirectResponse("/admin/housing", status_code=303)
+
+
+@router.post("/housing/bulk")
+def admin_housing_bulk(
+    request: Request,
+    csrf_token: str = Form(...),
+    action: str = Form(...),
+    ids: List[int] = Form(default=[]),
+):
+    redir = _require_admin_redirect(request)
+    if redir:
+        return redir
+    _check_csrf(request, csrf_token)
+    clean_ids = sorted({int(i) for i in ids if int(i) > 0})[:100]
+    if not clean_ids or action not in ("approve", "reject", "renew", "delete"):
+        flash(request, "Sélectionnez au moins une annonce.", "warning")
+        return RedirectResponse("/admin/housing", status_code=303)
+
+    placeholders = ",".join("?" for _ in clean_ids)
+    with db_session() as conn:
+        if action == "approve":
+            conn.execute(
+                f"UPDATE housing_listings SET status = 'approved', approved_at = datetime('now') WHERE id IN ({placeholders})",
+                clean_ids,
+            )
+            msg = f"{len(clean_ids)} annonce(s) réactivée(s)."
+        elif action == "renew":
+            conn.execute(
+                f"UPDATE housing_listings SET status = 'approved', approved_at = datetime('now') WHERE id IN ({placeholders})",
+                clean_ids,
+            )
+            msg = f"{len(clean_ids)} annonce(s) prolongée(s) de 30 jours."
+        elif action == "reject":
+            conn.execute(
+                f"UPDATE housing_listings SET status = 'rejected' WHERE id IN ({placeholders})",
+                clean_ids,
+            )
+            msg = f"{len(clean_ids)} annonce(s) masquée(s)."
+        else:
+            media_rows = conn.execute(
+                f"SELECT file_path, poster_path FROM housing_media WHERE listing_id IN ({placeholders})",
+                clean_ids,
+            ).fetchall()
+            for mr in media_rows:
+                delete_upload_file(mr["file_path"])
+                if mr["poster_path"]:
+                    delete_upload_file(mr["poster_path"])
+            conn.execute(f"DELETE FROM housing_listings WHERE id IN ({placeholders})", clean_ids)
+            msg = f"{len(clean_ids)} annonce(s) supprimée(s)."
+    invalidate_search_cache()
+    flash(request, msg, "success" if action != "delete" else "info")
     return RedirectResponse("/admin/housing", status_code=303)
 
 
@@ -1628,6 +1747,7 @@ def admin_checklist_delete(request: Request, item_id: int, csrf_token: str = For
 def admin_colis(
     request: Request,
     status_filter: str = Query(default="approved", alias="status"),
+    q: str = Query(default=""),
     page: str = Query(default="1"),
 ):
     redir = _require_admin_redirect(request)
@@ -1635,20 +1755,36 @@ def admin_colis(
         return redir
 
     page_num = parse_page(page)
-    clean_filter = status_filter if status_filter in ("approved", "archived", "pending") else "approved"
+    clean_filter = status_filter if status_filter in ("approved", "reported", "archived", "pending", "all") else "approved"
+    clean_q = q.strip()[:120]
 
     with db_session() as conn:
         counts = _admin_counts(conn)
-        reported_map = get_reported_counts(conn, "colis")
-        if clean_filter == "pending":
-            where = "WHERE status = 'pending'"
-        elif clean_filter == "archived":
-            where = "WHERE status = 'rejected' OR (status = 'approved' AND travel_date < date('now', 'localtime'))"
-        else:
-            where = "WHERE status = 'approved' AND travel_date >= date('now', 'localtime')"
+        reported_total = count_reported_targets(conn, "colis")
+        conds: list[str] = []
+        params: list[object] = []
 
-        total = conn.execute(f"SELECT COUNT(*) FROM travel_ads {where}").fetchone()[0]
-        pagination = build_pagination(page_num, 10, total)
+        if clean_filter == "pending":
+            conds.append("status = 'pending'")
+        elif clean_filter == "reported":
+            conds.append(
+                "EXISTS (SELECT 1 FROM feedback f WHERE f.category = 'signalement' AND f.target_type = 'colis' AND f.target_id = travel_ads.id)"
+            )
+        elif clean_filter == "archived":
+            conds.append("(status = 'rejected' OR (status = 'approved' AND travel_date < date('now', 'localtime')))")
+        elif clean_filter == "approved":
+            conds.append("status = 'approved' AND travel_date >= date('now', 'localtime')")
+
+        if clean_q:
+            like = f"%{clean_q}%"
+            conds.append(
+                "(title LIKE ? OR departure_city LIKE ? OR arrival_city LIKE ? OR contact_name LIKE ? OR whatsapp LIKE ? OR description LIKE ? OR CAST(id AS TEXT) = ?)"
+            )
+            params.extend([like, like, like, like, like, like, clean_q])
+
+        where = f"WHERE {' AND '.join(conds)}" if conds else ""
+        total = conn.execute(f"SELECT COUNT(*) FROM travel_ads {where}", params).fetchone()[0]
+        pagination = build_pagination(page_num, 20, total)
         rows = conn.execute(
             f"""
             SELECT *,
@@ -1658,8 +1794,11 @@ def admin_colis(
             ORDER BY created_at DESC, id DESC
             LIMIT ? OFFSET ?
             """,
-            (pagination["per_page"], pagination["offset"]),
+            [*params, pagination["per_page"], pagination["offset"]],
         ).fetchall()
+
+        page_ids = [int(r["id"]) for r in rows]
+        reported_map = get_reported_counts(conn, "colis", page_ids)
 
         ads = []
         for r in rows:
@@ -1683,9 +1822,14 @@ def admin_colis(
             "ad_types": TRAVEL_AD_TYPES,
             "today_iso": date.today().isoformat(),
             "status_filter": clean_filter,
+            "search_query": clean_q,
+            "reported_total": reported_total,
             "pagination": pagination,
             "page_url": lambda p: _page_url(
-                "/admin/colis", p, status=clean_filter if clean_filter != "approved" else ""
+                "/admin/colis",
+                p,
+                status=clean_filter if clean_filter != "approved" else "",
+                q=clean_q,
             ),
         },
         active_nav="colis",
@@ -1835,6 +1979,38 @@ def admin_colis_delete(request: Request, ad_id: int, csrf_token: str = Form(...)
     return RedirectResponse("/admin/colis", status_code=303)
 
 
+@router.post("/colis/bulk")
+def admin_colis_bulk(
+    request: Request,
+    csrf_token: str = Form(...),
+    action: str = Form(...),
+    ids: List[int] = Form(default=[]),
+):
+    redir = _require_admin_redirect(request)
+    if redir:
+        return redir
+    _check_csrf(request, csrf_token)
+    clean_ids = sorted({int(i) for i in ids if int(i) > 0})[:100]
+    if not clean_ids or action not in ("approve", "reject", "delete"):
+        flash(request, "Sélectionnez au moins une annonce.", "warning")
+        return RedirectResponse("/admin/colis", status_code=303)
+
+    placeholders = ",".join("?" for _ in clean_ids)
+    with db_session() as conn:
+        if action == "approve":
+            conn.execute(f"UPDATE travel_ads SET status = 'approved' WHERE id IN ({placeholders})", clean_ids)
+            msg = f"{len(clean_ids)} annonce(s) colis réactivée(s)."
+        elif action == "reject":
+            conn.execute(f"UPDATE travel_ads SET status = 'rejected' WHERE id IN ({placeholders})", clean_ids)
+            msg = f"{len(clean_ids)} annonce(s) colis masquée(s)."
+        else:
+            conn.execute(f"DELETE FROM travel_ads WHERE id IN ({placeholders})", clean_ids)
+            msg = f"{len(clean_ids)} annonce(s) colis supprimée(s)."
+    invalidate_search_cache()
+    flash(request, msg, "success" if action != "delete" else "info")
+    return RedirectResponse("/admin/colis", status_code=303)
+
+
 # ---------------------------------------------------------------------------
 # Modération Services & Business (/admin/services)
 # ---------------------------------------------------------------------------
@@ -1843,6 +2019,7 @@ def admin_colis_delete(request: Request, ad_id: int, csrf_token: str = Form(...)
 def admin_services(
     request: Request,
     status_filter: str = Query(default="approved", alias="status"),
+    q: str = Query(default=""),
     page: str = Query(default="1"),
 ):
     redir = _require_admin_redirect(request)
@@ -1850,20 +2027,36 @@ def admin_services(
         return redir
 
     page_num = parse_page(page)
-    clean_filter = status_filter if status_filter in ("approved", "archived", "pending") else "approved"
+    clean_filter = status_filter if status_filter in ("approved", "reported", "archived", "pending", "all") else "approved"
+    clean_q = q.strip()[:120]
 
     with db_session() as conn:
         counts = _admin_counts(conn)
-        reported_map = get_reported_counts(conn, "services")
-        if clean_filter == "pending":
-            where = "WHERE status = 'pending'"
-        elif clean_filter == "archived":
-            where = "WHERE status = 'rejected' OR (status = 'approved' AND expires_at < datetime('now'))"
-        else:
-            where = "WHERE status = 'approved' AND expires_at >= datetime('now')"
+        reported_total = count_reported_targets(conn, "services")
+        conds: list[str] = []
+        params: list[object] = []
 
-        total = conn.execute(f"SELECT COUNT(*) FROM community_services {where}").fetchone()[0]
-        pagination = build_pagination(page_num, 10, total)
+        if clean_filter == "pending":
+            conds.append("status = 'pending'")
+        elif clean_filter == "reported":
+            conds.append(
+                "EXISTS (SELECT 1 FROM feedback f WHERE f.category = 'signalement' AND f.target_type = 'services' AND f.target_id = community_services.id)"
+            )
+        elif clean_filter == "archived":
+            conds.append("(status = 'rejected' OR (status = 'approved' AND expires_at < datetime('now')))")
+        elif clean_filter == "approved":
+            conds.append("status = 'approved' AND expires_at >= datetime('now')")
+
+        if clean_q:
+            like = f"%{clean_q}%"
+            conds.append(
+                "(business_name LIKE ? OR category LIKE ? OR district LIKE ? OR whatsapp LIKE ? OR description LIKE ? OR CAST(id AS TEXT) = ?)"
+            )
+            params.extend([like, like, like, like, like, clean_q])
+
+        where = f"WHERE {' AND '.join(conds)}" if conds else ""
+        total = conn.execute(f"SELECT COUNT(*) FROM community_services {where}", params).fetchone()[0]
+        pagination = build_pagination(page_num, 20, total)
         rows = conn.execute(
             f"""
             SELECT *,
@@ -1873,8 +2066,11 @@ def admin_services(
             ORDER BY created_at DESC, id DESC
             LIMIT ? OFFSET ?
             """,
-            (pagination["per_page"], pagination["offset"]),
+            [*params, pagination["per_page"], pagination["offset"]],
         ).fetchall()
+
+        page_ids = [int(r["id"]) for r in rows]
+        reported_map = get_reported_counts(conn, "services", page_ids)
 
         services = []
         for r in rows:
@@ -1898,9 +2094,14 @@ def admin_services(
             "services": services,
             "categories": SERVICE_CATEGORIES,
             "status_filter": clean_filter,
+            "search_query": clean_q,
+            "reported_total": reported_total,
             "pagination": pagination,
             "page_url": lambda p: _page_url(
-                "/admin/services", p, status=clean_filter if clean_filter != "approved" else ""
+                "/admin/services",
+                p,
+                status=clean_filter if clean_filter != "approved" else "",
+                q=clean_q,
             ),
         },
         active_nav="services",
@@ -2073,6 +2274,47 @@ def admin_services_delete(request: Request, service_id: int, csrf_token: str = F
     return RedirectResponse("/admin/services", status_code=303)
 
 
+@router.post("/services/bulk")
+def admin_services_bulk(
+    request: Request,
+    csrf_token: str = Form(...),
+    action: str = Form(...),
+    ids: List[int] = Form(default=[]),
+):
+    redir = _require_admin_redirect(request)
+    if redir:
+        return redir
+    _check_csrf(request, csrf_token)
+    clean_ids = sorted({int(i) for i in ids if int(i) > 0})[:100]
+    if not clean_ids or action not in ("approve", "reject", "renew", "delete"):
+        flash(request, "Sélectionnez au moins un service.", "warning")
+        return RedirectResponse("/admin/services", status_code=303)
+
+    placeholders = ",".join("?" for _ in clean_ids)
+    with db_session() as conn:
+        if action in ("approve", "renew"):
+            conn.execute(
+                f"UPDATE community_services SET status = 'approved', expires_at = datetime('now', '+60 days') WHERE id IN ({placeholders})",
+                clean_ids,
+            )
+            msg = f"{len(clean_ids)} service(s) prolongé(s) / réactivé(s) (+60 j)."
+        elif action == "reject":
+            conn.execute(f"UPDATE community_services SET status = 'rejected' WHERE id IN ({placeholders})", clean_ids)
+            msg = f"{len(clean_ids)} service(s) masqué(s)."
+        else:
+            img_rows = conn.execute(
+                f"SELECT image_path FROM community_services WHERE id IN ({placeholders})", clean_ids
+            ).fetchall()
+            for r in img_rows:
+                if r["image_path"]:
+                    delete_upload_file(r["image_path"])
+            conn.execute(f"DELETE FROM community_services WHERE id IN ({placeholders})", clean_ids)
+            msg = f"{len(clean_ids)} service(s) supprimé(s)."
+    invalidate_search_cache()
+    flash(request, msg, "success" if action != "delete" else "info")
+    return RedirectResponse("/admin/services", status_code=303)
+
+
 # ---------------------------------------------------------------------------
 # Boîte à idées & Signalements (filtre non lus / signalements + modération 1-clic)
 # ---------------------------------------------------------------------------
@@ -2081,6 +2323,7 @@ def admin_services_delete(request: Request, service_id: int, csrf_token: str = F
 def admin_feedback(
     request: Request,
     only: str = Query(default="all"),
+    q: str = Query(default=""),
     page: str = Query(default="1"),
 ):
     redir = _require_admin_redirect(request)
@@ -2089,17 +2332,24 @@ def admin_feedback(
 
     page_num = parse_page(page)
     clean_only = only if only in ("unread", "reports") else "all"
+    clean_q = q.strip()[:120]
+    conds: list[str] = []
+    params: list[object] = []
+
     if clean_only == "unread":
-        where = "WHERE is_read = 0"
+        conds.append("is_read = 0")
     elif clean_only == "reports":
-        where = "WHERE category = 'signalement'"
-    else:
-        where = ""
+        conds.append("category = 'signalement'")
+    if clean_q:
+        like = f"%{clean_q}%"
+        conds.append("(message LIKE ? OR author_name LIKE ? OR contact LIKE ?)")
+        params.extend([like, like, like])
+    where = f"WHERE {' AND '.join(conds)}" if conds else ""
 
     with db_session() as conn:
         counts = _admin_counts(conn)
-        total = conn.execute(f"SELECT COUNT(*) FROM feedback {where}").fetchone()[0]
-        pagination = build_pagination(page_num, 10, total)
+        total = conn.execute(f"SELECT COUNT(*) FROM feedback {where}", params).fetchone()[0]
+        pagination = build_pagination(page_num, 15, total)
         rows = conn.execute(
             f"""
             SELECT * FROM feedback
@@ -2107,7 +2357,7 @@ def admin_feedback(
             ORDER BY is_read ASC, created_at DESC
             LIMIT ? OFFSET ?
             """,
-            (pagination["per_page"], pagination["offset"]),
+            [*params, pagination["per_page"], pagination["offset"]],
         ).fetchall()
 
         messages = [dict(r) for r in rows]
@@ -2121,14 +2371,30 @@ def admin_feedback(
             "counts": counts,
             "messages": messages,
             "only_filter": clean_only,
+            "search_query": clean_q,
             "pagination": pagination,
             "page_url": lambda p: _page_url(
-                "/admin/feedback", p, only=clean_only if clean_only != "all" else ""
+                "/admin/feedback",
+                p,
+                only=clean_only if clean_only != "all" else "",
+                q=clean_q,
             ),
         },
         active_nav="feedback",
         page_title="Boîte à idées & Signalements — Admin ANEM Rabat",
     )
+
+
+@router.post("/feedback/mark-all-read")
+def admin_feedback_mark_all_read(request: Request, csrf_token: str = Form(...)):
+    redir = _require_admin_redirect(request)
+    if redir:
+        return redir
+    _check_csrf(request, csrf_token)
+    with db_session() as conn:
+        conn.execute("UPDATE feedback SET is_read = 1 WHERE is_read = 0")
+    flash(request, "Tous les messages ont été marqués comme lus.", "success")
+    return RedirectResponse("/admin/feedback", status_code=303)
 
 
 @router.post("/feedback/{msg_id}/moderate-target")
