@@ -76,6 +76,20 @@
       if (sel.form) sel.form.submit();
     });
   });
+
+  // Protection anti double-clic & retour visuel immédiat sur les formulaires Trésorerie
+  document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    if ((form.method || 'GET').toUpperCase() !== 'POST') return;
+    const btn = form.querySelector('button[type="submit"]');
+    if (btn && !btn.disabled) {
+      btn.disabled = true;
+      btn.setAttribute('aria-busy', 'true');
+      btn.dataset.origText = btn.textContent || '';
+      btn.textContent = 'Enregistrement…';
+    }
+  });
 })();
 </script>
 {% endblock %}

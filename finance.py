@@ -2347,8 +2347,13 @@ def list_audit_log_paginated(
 # Synthèse annuelle, Tableau de bord & Bilan
 # ---------------------------------------------------------------------------
 
-def build_annual_report(conn: sqlite3.Connection, year_row: dict[str, Any]) -> dict[str, Any]:
-    """Construit le bilan annuel complet (Prévu vs Réel, modes de paiement, cotisations, contre-passations)."""
+def build_annual_report(
+    conn: sqlite3.Connection,
+    year_row: dict[str, Any],
+    *,
+    include_details: bool = True,
+) -> dict[str, Any]:
+    """Construit le bilan annuel (Prévu vs Réel, cotisations, et détails complets si demandés)."""
     year_id = int(year_row["id"])
     totals = compute_year_totals(conn, year_row)
     categories = list_finance_categories(conn)
@@ -2408,67 +2413,72 @@ def build_annual_report(conn: sqlite3.Connection, year_row: dict[str, Any]) -> d
             planned_expense_total += planned
             expense_lines.append(line)
 
-    # Ventilation par mode de paiement
-    pm_rows = conn.execute(
-        """
-        SELECT
-            payment_method,
-            COALESCE(SUM(CASE WHEN direction = 'in' THEN amount_cents ELSE 0 END), 0) AS in_cents,
-            COALESCE(SUM(CASE WHEN direction = 'out' THEN amount_cents ELSE 0 END), 0) AS out_cents,
-            COUNT(*) AS ops_count
-        FROM finance_ledger
-        WHERE year_id = ?
-        GROUP BY payment_method
-        """,
-        (year_id,),
-    ).fetchall()
-    pm_map = {r["payment_method"]: dict(r) for r in pm_rows}
     payment_breakdown: list[dict[str, Any]] = []
-    for code, lbl in PAYMENT_METHODS:
-        pr = pm_map.get(code)
-        in_c = int(pr["in_cents"]) if pr else 0
-        out_c = int(pr["out_cents"]) if pr else 0
-        ops = int(pr["ops_count"]) if pr else 0
-        if ops > 0 or in_c != 0 or out_c != 0:
-            payment_breakdown.append(
-                {
-                    "code": code,
-                    "label": lbl,
-                    "in_cents": in_c,
-                    "out_cents": out_c,
-                    "net_cents": in_c - out_c,
-                    "ops_count": ops,
-                }
-            )
+    rev_rows: list[Any] = []
+    year_head = None
+    global_head = None
 
-    # Liste des contre-passations de l'exercice
-    rev_rows = conn.execute(
-        """
-        SELECT
-            r.entry_uid, r.entry_date, r.amount_cents, r.reversal_reason,
-            r.created_by_name, r.created_at,
-            o.entry_uid AS original_uid, o.label AS original_label,
-            c.name AS category_name
-        FROM finance_ledger r
-        LEFT JOIN finance_ledger o ON o.id = r.reversal_of_id
-        JOIN finance_categories c ON c.id = r.category_id
-        WHERE r.year_id = ? AND r.entry_type = 'reversal'
-        ORDER BY r.id DESC
-        """,
-        (year_id,),
-    ).fetchall()
+    if include_details:
+        # Ventilation par mode de paiement
+        pm_rows = conn.execute(
+            """
+            SELECT
+                payment_method,
+                COALESCE(SUM(CASE WHEN direction = 'in' THEN amount_cents ELSE 0 END), 0) AS in_cents,
+                COALESCE(SUM(CASE WHEN direction = 'out' THEN amount_cents ELSE 0 END), 0) AS out_cents,
+                COUNT(*) AS ops_count
+            FROM finance_ledger
+            WHERE year_id = ?
+            GROUP BY payment_method
+            """,
+            (year_id,),
+        ).fetchall()
+        pm_map = {r["payment_method"]: dict(r) for r in pm_rows}
+        for code, lbl in PAYMENT_METHODS:
+            pr = pm_map.get(code)
+            in_c = int(pr["in_cents"]) if pr else 0
+            out_c = int(pr["out_cents"]) if pr else 0
+            ops = int(pr["ops_count"]) if pr else 0
+            if ops > 0 or in_c != 0 or out_c != 0:
+                payment_breakdown.append(
+                    {
+                        "code": code,
+                        "label": lbl,
+                        "in_cents": in_c,
+                        "out_cents": out_c,
+                        "net_cents": in_c - out_c,
+                        "ops_count": ops,
+                    }
+                )
 
-    # Cotisations (synthèse anonyme + annexe nominative)
-    dues = compute_dues_overview(conn, year_row, per_page=10_000)
+        # Liste des contre-passations de l'exercice
+        rev_rows = conn.execute(
+            """
+            SELECT
+                r.entry_uid, r.entry_date, r.amount_cents, r.reversal_reason,
+                r.created_by_name, r.created_at,
+                o.entry_uid AS original_uid, o.label AS original_label,
+                c.name AS category_name
+            FROM finance_ledger r
+            LEFT JOIN finance_ledger o ON o.id = r.reversal_of_id
+            JOIN finance_categories c ON c.id = r.category_id
+            WHERE r.year_id = ? AND r.entry_type = 'reversal'
+            ORDER BY r.id DESC
+            """,
+            (year_id,),
+        ).fetchall()
 
-    # Empreinte finale du grand livre sur cet exercice (et globale)
-    year_head = conn.execute(
-        "SELECT entry_uid, entry_hash FROM finance_ledger WHERE year_id = ? ORDER BY id DESC LIMIT 1",
-        (year_id,),
-    ).fetchone()
-    global_head = conn.execute(
-        "SELECT entry_uid, entry_hash FROM finance_ledger ORDER BY id DESC LIMIT 1"
-    ).fetchone()
+        # Empreinte finale du grand livre sur cet exercice (et globale)
+        year_head = conn.execute(
+            "SELECT entry_uid, entry_hash FROM finance_ledger WHERE year_id = ? ORDER BY id DESC LIMIT 1",
+            (year_id,),
+        ).fetchone()
+        global_head = conn.execute(
+            "SELECT entry_uid, entry_hash FROM finance_ledger ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+
+    # Cotisations (synthèse anonyme + annexe nominative si demandée)
+    dues = compute_dues_overview(conn, year_row, per_page=10_000 if include_details else 1)
 
     return {
         "year": year_row,
@@ -2482,7 +2492,7 @@ def build_annual_report(conn: sqlite3.Connection, year_row: dict[str, Any]) -> d
         "payment_breakdown": payment_breakdown,
         "reversals": [dict(r) for r in rev_rows],
         "dues_summary": dues["summary"],
-        "dues_members": dues["all_rows"],
+        "dues_members": dues["all_rows"] if include_details else [],
         "year_head_uid": year_head["entry_uid"] if year_head else "—",
         "year_head_hash": year_head["entry_hash"] if year_head else "GENESIS",
         "global_head_hash": global_head["entry_hash"] if global_head else "GENESIS",

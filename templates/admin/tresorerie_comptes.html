@@ -25,7 +25,7 @@
       style="flex:1 1 260px;padding:.55rem .75rem;border:1px solid var(--border);border-radius:10px;background:#F6FAF8;font-size:.9rem;"
       onclick="this.select()"
     >
-    <button type="button" class="btn btn-primary btn-sm" id="copy-treasury-link-btn">Copier le lien</button>
+    <button type="button" class="btn btn-primary btn-sm" id="copy-treasury-link-btn" data-copy-input="treasury-share-url">Copier le lien</button>
     <a href="{{ treasury_wa_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Envoyer sur WhatsApp</a>
   </div>
 </section>
@@ -121,7 +121,9 @@
               <button
                 type="button"
                 class="btn btn-outline btn-sm"
-                onclick="openResetPwdModal({{ u.id }}, '{{ u.username|e }}')"
+                data-open-reset-pwd
+                data-user-id="{{ u.id }}"
+                data-username="{{ u.username|e }}"
               >
                 Mot de passe
               </button>
@@ -167,33 +169,44 @@
   </form>
 </dialog>
 
+{% endblock %}
+
+{% block scripts_extra %}
 <script>
 (() => {
-  const copyBtn = document.getElementById('copy-treasury-link-btn');
-  const urlInp = document.getElementById('treasury-share-url');
-  if (copyBtn && urlInp) {
-    copyBtn.addEventListener('click', async () => {
+  'use strict';
+  if (window.__anemTresoAccountsInit) return;
+  window.__anemTresoAccountsInit = true;
+
+  document.addEventListener('click', async (e) => {
+    const copyBtn = e.target.closest('[data-copy-input]');
+    if (copyBtn) {
+      const inp = document.getElementById(copyBtn.getAttribute('data-copy-input'));
+      if (!inp) return;
       try {
-        await navigator.clipboard.writeText(urlInp.value);
+        await navigator.clipboard.writeText(inp.value);
       } catch {
-        urlInp.select();
+        inp.select();
         document.execCommand('copy');
       }
+      const prev = copyBtn.textContent;
       copyBtn.textContent = 'Copié ✓';
-      setTimeout(() => { copyBtn.textContent = 'Copier le lien'; }, 2000);
-    });
-  }
-})();
+      setTimeout(() => { copyBtn.textContent = prev; }, 2000);
+      return;
+    }
 
-function openResetPwdModal(userId, username) {
-  const dlg = document.getElementById('reset-fin-pwd-dialog');
-  const form = document.getElementById('reset-fin-pwd-form');
-  const lbl = document.getElementById('reset-fin-pwd-user');
-  if (!dlg || !form) return;
-  form.action = '/admin/tresorerie-comptes/' + userId + '/reset-password';
-  if (lbl) lbl.textContent = username;
-  form.reset();
-  dlg.showModal();
-}
+    const pwdBtn = e.target.closest('[data-open-reset-pwd]');
+    if (pwdBtn) {
+      const dlg = document.getElementById('reset-fin-pwd-dialog');
+      const form = document.getElementById('reset-fin-pwd-form');
+      const lbl = document.getElementById('reset-fin-pwd-user');
+      if (!dlg || !form) return;
+      form.action = '/admin/tresorerie-comptes/' + pwdBtn.dataset.userId + '/reset-password';
+      if (lbl) lbl.textContent = pwdBtn.dataset.username || '';
+      form.reset();
+      dlg.showModal();
+    }
+  });
+})();
 </script>
 {% endblock %}

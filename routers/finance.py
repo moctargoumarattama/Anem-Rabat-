@@ -318,7 +318,7 @@ def finance_dashboard(request: Request, year_id: int | None = Query(default=None
             return redir
         years, active_year = _select_year(conn, year_id)
         last_integrity = get_last_integrity_check(conn)
-        report = build_annual_report(conn, active_year) if active_year else None
+        report = build_annual_report(conn, active_year, include_details=False) if active_year else None
         recent_entries: list[dict[str, Any]] = []
         if active_year:
             recent_entries, _ = list_ledger_paginated(

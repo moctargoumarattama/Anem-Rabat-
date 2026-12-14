@@ -850,6 +850,7 @@
     if (isAdminScope) {
       if (!url.pathname.startsWith('/admin')) return false;
       if (url.pathname === '/admin/login' || url.pathname === '/admin/logout') return false;
+      if (url.pathname.startsWith('/admin/tresorerie-comptes')) return false;
       return true;
     }
     if (url.pathname.startsWith('/admin')) return false;

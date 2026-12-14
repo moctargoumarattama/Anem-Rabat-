@@ -282,7 +282,24 @@
     }
 
     if (printBtn) {
-      printBtn.addEventListener('click', () => window.print());
+      printBtn.addEventListener('click', () => {
+        let didPrint = false;
+        const onBeforePrint = () => { didPrint = true; };
+        window.addEventListener('beforeprint', onBeforePrint, { once: true });
+        try {
+          window.print();
+        } catch {}
+        window.setTimeout(() => {
+          window.removeEventListener('beforeprint', onBeforePrint);
+          if (!didPrint && window.ANEM && typeof window.ANEM.toast === 'function') {
+            window.ANEM.toast(
+              'Ouvrez le menu de votre navigateur (⋮ ou Partager) puis choisissez « Imprimer / PDF ».',
+              'info',
+              { title: 'Impression / PDF', duration: 6000 },
+            );
+          }
+        }, 450);
+      });
     }
 
     if (shareBtn) {
