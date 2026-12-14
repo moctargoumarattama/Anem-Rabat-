@@ -137,6 +137,7 @@ def list_all_checklist_items(conn: sqlite3.Connection) -> list[sqlite3.Row]:
 
 def _enrich_housing(r: sqlite3.Row) -> dict[str, Any]:
     item = dict(r)
+    item.pop("manage_token_hash", None)
     poster = (item.get("contact_name") or "").strip()
     greeting = f"Bonjour {poster}," if poster else "Bonjour,"
     msg = (
@@ -148,6 +149,32 @@ def _enrich_housing(r: sqlite3.Row) -> dict[str, Any]:
     item["whatsapp_display"] = format_whatsapp_display(item["whatsapp"])
     item["days_remaining"] = max(0, 30 - int(item["age_days"] or 0))
     return item
+
+
+def serialize_housing_for_viewer(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Extrait uniquement les champs publics utiles à la visionneuse photos/vidéos (zéro fuite interne)."""
+    safe: list[dict[str, Any]] = []
+    for it in items:
+        media = [
+            {
+                "file_path": m.get("file_path", ""),
+                "media_type": m.get("media_type", "image"),
+                "poster_path": m.get("poster_path", ""),
+            }
+            for m in (it.get("media") or [])
+        ]
+        safe.append(
+            {
+                "id": it.get("id"),
+                "title": it.get("title", ""),
+                "price_dh": it.get("price_dh", 0),
+                "district": it.get("district", ""),
+                "contact_name": it.get("contact_name", ""),
+                "whatsapp_url": it.get("whatsapp_url", ""),
+                "media": media,
+            }
+        )
+    return safe
 
 
 def attach_housing_media(conn: sqlite3.Connection, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -1061,6 +1088,7 @@ def moderate_reported_target(
 
 def _enrich_travel_ad(r: sqlite3.Row) -> dict[str, Any]:
     item = dict(r)
+    item.pop("manage_token_hash", None)
     item["ad_type_label"] = TRAVEL_AD_TYPES.get(item["ad_type"], item["ad_type"])
     item["travel_date_fr"] = format_date_fr(item["travel_date"])
     poster = (item.get("contact_name") or "").strip()
@@ -1328,6 +1356,7 @@ def list_active_travel_ads_paginated(
 
 def _enrich_service(r: sqlite3.Row) -> dict[str, Any]:
     item = dict(r)
+    item.pop("manage_token_hash", None)
     msg = (
         f"Bonjour, je vous contacte via ANEM Rabat au sujet de votre service « {item['business_name']} » "
         f"({item['category']} — {item['district']}). Pouvez-vous me donner plus d'infos ?"

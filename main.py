@@ -219,6 +219,11 @@ class CacheAndSecurityHeadersMiddleware:
 
                 if path.startswith("/admin"):
                     headers["Cache-Control"] = "no-store"
+                    headers["X-Robots-Tag"] = "noindex, nofollow"
+                elif path.startswith("/annonce/"):
+                    headers["Cache-Control"] = "no-store"
+                    headers["Referrer-Policy"] = "no-referrer"
+                    headers["X-Robots-Tag"] = "noindex, nofollow"
                 elif path.startswith("/static/uploads/"):
                     headers.setdefault("Cache-Control", "public, max-age=86400, must-revalidate")
                 elif path.startswith("/static/") and b"v=" in query:

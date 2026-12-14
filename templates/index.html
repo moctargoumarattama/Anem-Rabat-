@@ -141,10 +141,10 @@
           {% endif %}
           <div class="event-body">
             <div class="event-badges">
-              <span class="date-badge">{{ ev.date_fr }}</span>
-              {% if not ev.image_path and ev.countdown_label %}
-              <span class="chip chip--soft">{{ ev.countdown_label }}</span>
+              {% if ev.countdown_label %}
+              <span class="countdown-badge-inline">{{ ev.countdown_label }}</span>
               {% endif %}
+              <span class="date-badge">{{ ev.date_fr }}</span>
             </div>
             <h3><a href="/evenements#event-{{ ev.id }}" class="event-title-link">{{ ev.title }}</a></h3>
             <p class="meta-line"><strong>Heure :</strong> {{ ev.start_time }} – {{ ev.end_time }}</p>
@@ -284,5 +284,5 @@
 </section>
 {% endif %}
 
-<script id="housing-listings-data" type="application/json">{{ housing_preview | tojson }}</script>
+<script id="housing-listings-data" type="application/json">{{ housing_viewer_data | tojson }}</script>
 {% endblock %}

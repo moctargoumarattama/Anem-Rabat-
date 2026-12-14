@@ -334,6 +334,17 @@ def admin_members(
     )
 
 
+def _safe_csv_cell(val: object) -> object:
+    """Empêche l'injection de formules Excel (=, @, \\t, \\r ou +/- hors téléphones +212...)."""
+    if not isinstance(val, str) or not val:
+        return val
+    if val[0] in ("=", "@", "\t", "\r") or (
+        val[0] in ("+", "-") and not re.fullmatch(r"\+[0-9\s\-]{6,22}", val)
+    ):
+        return f"'{val}"
+    return val
+
+
 @router.get("/members/export.csv")
 def admin_members_export_csv(request: Request):
     redir = _require_admin_redirect(request)
@@ -358,10 +369,10 @@ def admin_members_export_csv(request: Request):
     for r in rows:
         writer.writerow([
             r["id"],
-            r["full_name"],
-            r["school"],
-            r["field_of_study"],
-            r["whatsapp_display"],
+            _safe_csv_cell(r["full_name"]),
+            _safe_csv_cell(r["school"]),
+            _safe_csv_cell(r["field_of_study"]),
+            _safe_csv_cell(r["whatsapp_display"]),
             r["events_count"],
             r["created_at"],
         ])
@@ -370,7 +381,10 @@ def admin_members_export_csv(request: Request):
     return Response(
         content=buf.getvalue().encode("utf-8"),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
     )
 
 
@@ -661,17 +675,27 @@ def admin_event_registrations_csv(request: Request, event_id: int):
     buf = io.StringIO()
     buf.write("\ufeff")
     writer = csv.writer(buf, delimiter=";")
-    writer.writerow(["Événement", ev["title"], "Date", ev["event_date"]])
+    writer.writerow(["Événement", _safe_csv_cell(ev["title"]), "Date", ev["event_date"]])
     writer.writerow([])
     writer.writerow(["Nom complet", "École / Faculté", "Filière", "WhatsApp", "Date inscription", "Présence (émargement)"])
     for r in rows:
-        writer.writerow([r["full_name"], r["school"], r["field_of_study"], r["whatsapp_display"], r["registered_at"], ""])
+        writer.writerow([
+            _safe_csv_cell(r["full_name"]),
+            _safe_csv_cell(r["school"]),
+            _safe_csv_cell(r["field_of_study"]),
+            _safe_csv_cell(r["whatsapp_display"]),
+            r["registered_at"],
+            "",
+        ])
 
     filename = f"inscrits-evenement-{event_id}.csv"
     return Response(
         content=buf.getvalue().encode("utf-8"),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
     )
 
 

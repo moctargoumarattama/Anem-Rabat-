@@ -48,6 +48,7 @@ from models import (
     list_mandates_with_members,
     record_security_failure,
     register_member_to_event,
+    serialize_housing_for_viewer,
 )
 from routers import flash, get_client_ip, parse_page, push_manage_notice, render_page
 
@@ -104,19 +105,19 @@ def web_manifest():
         "categories": ["education", "lifestyle", "social"],
         "icons": [
             {
-                "src": "/static/uploads/brand/icon-192.png",
+                "src": "/static/uploads/brand/icon-192.png?v=2",
                 "sizes": "192x192",
                 "type": "image/png",
                 "purpose": "any",
             },
             {
-                "src": "/static/uploads/brand/icon-512.png",
+                "src": "/static/uploads/brand/icon-512.png?v=2",
                 "sizes": "512x512",
                 "type": "image/png",
                 "purpose": "any",
             },
             {
-                "src": "/static/uploads/brand/icon-maskable-512.png",
+                "src": "/static/uploads/brand/icon-maskable-512.png?v=2",
                 "sizes": "512x512",
                 "type": "image/png",
                 "purpose": "maskable",
@@ -127,25 +128,25 @@ def web_manifest():
                 "name": "Carte de séjour",
                 "short_name": "Carte séjour",
                 "url": "/carte-sejour",
-                "icons": [{"src": "/static/uploads/brand/icon-192.png", "sizes": "192x192", "type": "image/png"}],
+                "icons": [{"src": "/static/uploads/brand/icon-192.png?v=2", "sizes": "192x192", "type": "image/png"}],
             },
             {
                 "name": "Logement & Colocation",
                 "short_name": "Logement",
                 "url": "/logement",
-                "icons": [{"src": "/static/uploads/brand/icon-192.png", "sizes": "192x192", "type": "image/png"}],
+                "icons": [{"src": "/static/uploads/brand/icon-192.png?v=2", "sizes": "192x192", "type": "image/png"}],
             },
             {
                 "name": "Événements",
                 "short_name": "Agenda",
                 "url": "/evenements",
-                "icons": [{"src": "/static/uploads/brand/icon-192.png", "sizes": "192x192", "type": "image/png"}],
+                "icons": [{"src": "/static/uploads/brand/icon-192.png?v=2", "sizes": "192x192", "type": "image/png"}],
             },
             {
                 "name": "Guide Nouvel Arrivant",
                 "short_name": "Guide",
                 "url": "/guide",
-                "icons": [{"src": "/static/uploads/brand/icon-192.png", "sizes": "192x192", "type": "image/png"}],
+                "icons": [{"src": "/static/uploads/brand/icon-192.png?v=2", "sizes": "192x192", "type": "image/png"}],
             },
         ],
     }
@@ -247,6 +248,7 @@ def home(request: Request):
             "settings": settings,
             "upcoming_events": upcoming_events,
             "housing_preview": housing_preview,
+            "housing_viewer_data": serialize_housing_for_viewer(housing_preview),
             "community_photos": community_photos,
             "active_mandate": active_mandate,
             "stats": {
@@ -340,6 +342,7 @@ def logement_page(
         {
             "settings": settings,
             "listings": listings,
+            "housing_viewer_data": serialize_housing_for_viewer(listings),
             "q": clean_q,
             "auto_publish": auto_publish,
             "has_active_filters": has_active_filters,

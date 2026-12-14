@@ -48,6 +48,9 @@
           <div class="event-body event-featured-body">
             <div class="event-badges">
               <span class="feature-tag" style="margin-bottom:0;">Prochain rendez-vous</span>
+              {% if feat.countdown_label %}
+              <span class="countdown-badge-inline">{{ feat.countdown_label }}</span>
+              {% endif %}
               <span class="date-badge">{{ feat.date_fr }}</span>
               <span class="chip chip--soft">{{ feat.registered_count }} inscrit{% if feat.registered_count > 1 %}s{% endif %}</span>
               <span class="chip chip--ok" data-registered-badge="{{ feat.id }}" hidden>Inscrit ✓</span>
@@ -109,10 +112,10 @@
           <div class="event-body">
             <div class="event-badges">
               {% if active_tab == 'upcoming' %}
-              <span class="date-badge">{{ ev.date_fr }}</span>
-              {% if not ev.image_path and ev.countdown_label %}
-              <span class="chip chip--soft">{{ ev.countdown_label }}</span>
+              {% if ev.countdown_label %}
+              <span class="countdown-badge-inline">{{ ev.countdown_label }}</span>
               {% endif %}
+              <span class="date-badge">{{ ev.date_fr }}</span>
               <span class="chip chip--soft">{{ ev.registered_count }} inscrit{% if ev.registered_count > 1 %}s{% endif %}</span>
               <span class="chip chip--ok" data-registered-badge="{{ ev.id }}" hidden>Inscrit ✓</span>
               {% else %}
