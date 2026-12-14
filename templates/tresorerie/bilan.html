@@ -151,9 +151,9 @@
     <h2>Cotisations ({{ report.dues_summary.recovery_rate_pct|round|int }} % encaissé)</h2>
     <div class="fin-no-print">
       {% if show_annex %}
-      <a href="/tresorerie/bilan?year_id={{ active_year.id }}" class="btn btn-ghost-dark btn-sm">Masquer les noms</a>
+      <a href="/tresorerie/bilan?year_id={{ active_year.id }}" class="btn btn-ghost-dark btn-sm">Masquer le détail</a>
       {% else %}
-      <a href="/tresorerie/bilan?year_id={{ active_year.id }}&show_annex=1" class="btn btn-outline btn-sm">Voir qui a payé (avec noms)</a>
+      <a href="/tresorerie/bilan?year_id={{ active_year.id }}&show_annex=1" class="btn btn-outline btn-sm">Voir le détail par membre</a>
       {% endif %}
     </div>
   </div>
@@ -198,11 +198,7 @@
 {% if show_annex %}
 <section class="fin-card">
   <div class="fin-card-head">
-    <div>
-      <h2>Détail par membre — qui a payé</h2>
-      <p class="muted" style="margin:.2rem 0 0;font-size:.82rem;">Liste complète des membres recensés (cachée par défaut à l'impression pour ne pas afficher les noms devant tout le monde en AG).</p>
-    </div>
-    <span class="fin-badge fin-badge--warn">Confidentiel</span>
+    <h2>Détail des cotisations par membre ({{ report.dues_members|length }})</h2>
   </div>
   <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Liste nominative cotisations">
     <table class="fin-table fin-table--stack">
