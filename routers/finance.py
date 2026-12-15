@@ -1282,10 +1282,26 @@ def finance_budgets_close_year(
     request: Request,
     csrf_token: str = Form(...),
     year_id: int = Form(...),
+    confirm_text: str = Form(""),
 ):
     with db_session() as conn:
         actor = _require_writer(request, conn)
         _check_csrf(request, csrf_token)
+        year_row = get_finance_year(conn, year_id)
+        if not year_row:
+            flash(request, "Année introuvable.", "error")
+            return RedirectResponse("/tresorerie/budgets", status_code=303)
+
+        expected_phrase = f"CLOTURER {year_row['label']}".upper()
+        typed_norm = " ".join((confirm_text or "").strip().upper().replace("Ô", "O").split())
+        if typed_norm != expected_phrase:
+            flash(
+                request,
+                f"Clôture annulée : recopiez exactement « {expected_phrase} » pour confirmer.",
+                "error",
+            )
+            return RedirectResponse(f"/tresorerie/budgets{_year_qs(year_id)}", status_code=303)
+
         try:
             totals = close_finance_year(
                 conn, year_id=year_id, actor=actor, ip_address=get_client_ip(request)

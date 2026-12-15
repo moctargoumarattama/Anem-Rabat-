@@ -314,23 +314,43 @@
   </form>
 </dialog>
 
-<!-- Modale Clôture Année -->
+<!-- Modale Clôture Année (avertissements + phrase à recopier) -->
 <dialog id="modal-close-year" class="fin-dialog" closedby="any" data-prefill-hook="prefillCloseYear" aria-labelledby="dlg-close-title">
   <div class="fin-dialog-head">
-    <h1 id="dlg-close-title">Clôturer l'année</h1>
+    <h1 id="dlg-close-title">Attention — Clôturer l'année</h1>
     <button type="button" class="fin-dialog-close" data-fin-close aria-label="Fermer">&times;</button>
   </div>
   <form method="POST" action="/tresorerie/budgets/close_year" data-no-draft>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="year_id" id="close-year-id" value="">
     <div class="fin-dialog-body">
-      <div class="fin-banner fin-banner--warn" style="margin:0;">
-        <span>L'année <strong id="close-year-label"></strong> sera verrouillée définitivement. Le reste en caisse sera proposé automatiquement pour la nouvelle année.</span>
+      <div class="fin-banner fin-banner--err" style="margin:0;flex-direction:column;align-items:flex-start;gap:.45rem;">
+        <strong>Action définitive et irréversible pour l'année <span id="close-year-label"></span> :</strong>
+        <ul style="margin:0;padding-left:1.15rem;font-size:.86rem;line-height:1.45;">
+          <li>Plus aucune entrée, sortie, correction ou annulation ne sera possible.</li>
+          <li>Plus aucune cotisation ne pourra être encaissée sur cette année.</li>
+          <li>L'année restera consultable et imprimable en PDF, et le reste en caisse sera proposé pour la nouvelle année.</li>
+        </ul>
+      </div>
+      <div class="field" style="margin-top:.2rem;">
+        <label for="close-confirm-input">
+          Pour confirmer, recopiez exactement : <strong id="close-expected-phrase" class="fin-mono" style="color:#991B1B;user-select:all;"></strong>
+        </label>
+        <input
+          type="text"
+          id="close-confirm-input"
+          name="confirm_text"
+          required
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          placeholder="Recopiez la phrase ci-dessus..."
+        >
       </div>
     </div>
     <div class="fin-dialog-foot">
-      <button type="button" class="btn btn-outline btn-sm" data-fin-close autofocus>Annuler</button>
-      <button type="submit" class="btn btn-accent btn-sm">Confirmer la clôture</button>
+      <button type="button" class="btn btn-outline btn-sm" data-fin-close>Annuler</button>
+      <button type="submit" id="btn-confirm-close-year" class="btn btn-accent btn-sm" disabled>Clôturer définitivement</button>
     </div>
   </form>
 </dialog>
@@ -340,8 +360,25 @@
 {% block scripts_extra %}
 <script>
 window.prefillCloseYear = function (dlg, btn) {
+  const lbl = (btn.dataset.yearLabel || '').trim();
+  const phrase = ('CLOTURER ' + lbl).toUpperCase();
   document.getElementById('close-year-id').value = btn.dataset.yearId || '';
-  document.getElementById('close-year-label').textContent = btn.dataset.yearLabel || '';
+  document.getElementById('close-year-label').textContent = lbl;
+  const expEl = document.getElementById('close-expected-phrase');
+  if (expEl) expEl.textContent = phrase;
+  const inp = document.getElementById('close-confirm-input');
+  const submitBtn = document.getElementById('btn-confirm-close-year');
+  if (inp && submitBtn) {
+    inp.value = '';
+    inp.dataset.expected = phrase;
+    submitBtn.disabled = true;
+    const check = () => {
+      const norm = (inp.value || '').trim().toUpperCase().replace(/Ô/g, 'O').replace(/\s+/g, ' ');
+      submitBtn.disabled = (norm !== inp.dataset.expected);
+    };
+    inp.oninput = check;
+    setTimeout(() => inp.focus(), 40);
+  }
 };
 window.prefillRenameCat = function (dlg, btn) {
   const form = document.getElementById('form-rename-cat');

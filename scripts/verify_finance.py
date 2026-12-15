@@ -717,10 +717,19 @@ def run_all_tests() -> None:
         finally:
             saved_jpg.write_bytes(orig_jpg_bytes)
 
-        # Clôture de l'exercice + vérification du blocage des écritures après clôture
+        # Clôture refusée sans la phrase de confirmation exacte
+        r_close_bad = treso_client.post(
+            "/tresorerie/budgets/close_year",
+            data={"csrf_token": csrf_treso, "year_id": str(year_id), "confirm_text": "oui"},
+        )
+        assert r_close_bad.status_code == 303
+        with database.db_session() as conn:
+            assert finance.get_finance_year(conn, year_id)["status"] == "open", "Clôture aurait dû être refusée sans confirmation exacte"
+
+        # Clôture de l'exercice avec la phrase exacte + vérification du blocage des écritures après clôture
         r_close = treso_client.post(
             "/tresorerie/budgets/close_year",
-            data={"csrf_token": csrf_treso, "year_id": str(year_id)},
+            data={"csrf_token": csrf_treso, "year_id": str(year_id), "confirm_text": "CLOTURER 2026-2027"},
         )
         assert r_close.status_code == 303
         with database.db_session() as conn:
