@@ -4,7 +4,6 @@
 <div class="fin-head">
   <div>
     <h1>Cotisations</h1>
-    <p>Voyez qui a payé et envoyez le reçu directement sur WhatsApp.</p>
   </div>
   <div class="fin-head-controls">
     {% if years %}
@@ -48,7 +47,7 @@
 
   <article class="fin-kpi">
     <span class="fin-kpi-label">Membres ({{ s.total_members }})</span>
-    <span class="fin-kpi-value" style="font-size:1.05rem;">
+    <span class="fin-kpi-value" style="font-size:.95rem;white-space:normal;line-height:1.3;">
       <span class="fin-kpi-value--ok">{{ s.paid_count }} payés</span> ·
       <span class="fin-kpi-value--out">{{ s.unpaid_count }} non payés</span>
     </span>
@@ -111,30 +110,34 @@
         {% for m in overview.rows %}
         <tr>
           <td data-label="Membre">
-            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;">
-              <span class="fin-id-badge">{{ m.member_code }}</span>
-              <strong>{{ m.full_name }}</strong>
-            </div>
-            <div style="font-size:.78rem;color:var(--ink-muted);margin-top:.15rem;">
-              {{ m.profile_status }}{% if m.school %} · {{ m.school }}{% endif %}{% if m.whatsapp_display %} · {{ m.whatsapp_display }}{% endif %}
+            <div class="fin-cell-val">
+              <div class="fin-row-title">
+                <span class="fin-id-badge">{{ m.member_code }}</span>
+                <strong>{{ m.full_name }}</strong>
+              </div>
+              <div style="font-size:.78rem;color:var(--ink-muted);">
+                {{ m.profile_status }}{% if m.school %} · {{ m.school }}{% endif %}{% if m.whatsapp_display %} · {{ m.whatsapp_display }}{% endif %}
+              </div>
             </div>
           </td>
           <td data-label="Situation">
-            {% if m.dues_status == 'Payé' %}
-              <span class="fin-badge fin-badge--paid">Payé &check;</span>
-              <div style="font-size:.78rem;color:var(--ink-muted);margin-top:.15rem;">{{ format_dh(m.paid_cents) }}</div>
-            {% elif m.dues_status == 'Partiel' %}
-              <span class="fin-badge fin-badge--partial">Reste {{ format_dh(m.remaining_cents) }}</span>
-              <div style="font-size:.78rem;color:var(--ink-muted);margin-top:.15rem;">Payé {{ format_dh(m.paid_cents) }} / {{ format_dh(m.expected_cents) }}</div>
-            {% elif m.dues_status == 'Exonéré' %}
-              <span class="fin-badge fin-badge--exempt">Dispensé</span>
-              {% if m.active_exemption %}
-              <div style="font-size:.76rem;color:var(--ink-muted);margin-top:.15rem;">{{ m.active_exemption.reason }}</div>
+            <div class="fin-cell-val">
+              {% if m.dues_status == 'Payé' %}
+                <span class="fin-badge fin-badge--paid">Payé &check;</span>
+                <span style="font-size:.78rem;color:var(--ink-muted);">{{ format_dh(m.paid_cents) }}</span>
+              {% elif m.dues_status == 'Partiel' %}
+                <span class="fin-badge fin-badge--partial">Reste {{ format_dh(m.remaining_cents) }}</span>
+                <span style="font-size:.78rem;color:var(--ink-muted);">Payé {{ format_dh(m.paid_cents) }} / {{ format_dh(m.expected_cents) }}</span>
+              {% elif m.dues_status == 'Exonéré' %}
+                <span class="fin-badge fin-badge--exempt">Dispensé</span>
+                {% if m.active_exemption %}
+                <span style="font-size:.76rem;color:var(--ink-muted);">{{ m.active_exemption.reason }}</span>
+                {% endif %}
+              {% else %}
+                <span class="fin-badge fin-badge--unpaid">Non payé</span>
+                <span style="font-size:.78rem;color:var(--ink-muted);">Tarif : {{ format_dh(m.expected_cents) }}</span>
               {% endif %}
-            {% else %}
-              <span class="fin-badge fin-badge--unpaid">Non payé</span>
-              <div style="font-size:.78rem;color:var(--ink-muted);margin-top:.15rem;">Tarif : {{ format_dh(m.expected_cents) }}</div>
-            {% endif %}
+            </div>
           </td>
           <td data-label="Reçu">
             {% if m.active_payments %}

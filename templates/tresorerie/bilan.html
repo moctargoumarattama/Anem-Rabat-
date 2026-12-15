@@ -4,7 +4,6 @@
 <div class="fin-head fin-no-print">
   <div>
     <h1>Bilan &amp; Réglages</h1>
-    <p>Le résumé propre de l'année à imprimer pour l'Assemblée Générale ou télécharger en Excel.</p>
   </div>
   <div class="fin-head-controls">
     {% if years %}
@@ -23,12 +22,12 @@
   </div>
 </div>
 
-<!-- Switch simple entre Bilan, Réglages et Historique & Contrôle -->
+<!-- Switch simple entre Bilan, Réglages et Historique -->
 <div class="fin-segmented-row fin-no-print">
   <div class="fin-segmented" role="tablist" aria-label="Bilan et réglages">
-    <a href="/tresorerie/bilan{% if active_year %}?year_id={{ active_year.id }}{% endif %}" class="is-active">Bilan de l'année</a>
-    <a href="/tresorerie/budgets{% if active_year %}?year_id={{ active_year.id }}{% endif %}">Réglages &amp; Catégories</a>
-    <a href="/tresorerie/integrite{% if active_year %}?year_id={{ active_year.id }}{% endif %}">Historique &amp; Contrôle</a>
+    <a href="/tresorerie/bilan{% if active_year %}?year_id={{ active_year.id }}{% endif %}" class="is-active">Bilan</a>
+    <a href="/tresorerie/budgets{% if active_year %}?year_id={{ active_year.id }}{% endif %}">Réglages</a>
+    <a href="/tresorerie/integrite{% if active_year %}?year_id={{ active_year.id }}{% endif %}">Historique</a>
   </div>
   {% if active_year and report %}
   <div class="fin-row-actions">
@@ -158,7 +157,7 @@
     </div>
   </div>
   <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Cotisations par profil">
-    <table class="fin-table">
+    <table class="fin-table fin-table--stack">
       <thead>
         <tr>
           <th>Profil</th>
@@ -173,22 +172,22 @@
         {% for p in report.dues_summary.by_profile.values() %}
         {% if (p.paid + p.partial + p.exempt + p.unpaid) > 0 %}
         <tr>
-          <td><strong>{{ p.profile }}</strong></td>
-          <td class="fin-num">{{ p.paid }}</td>
-          <td class="fin-num">{{ p.partial }}</td>
-          <td class="fin-num">{{ p.exempt }}</td>
-          <td class="fin-num">{{ p.unpaid }}</td>
-          <td class="fin-num">{{ format_dh(p.collected_cents) }}</td>
+          <td data-label="Profil"><strong>{{ p.profile }}</strong></td>
+          <td data-label="Payés" class="fin-num">{{ p.paid }}</td>
+          <td data-label="Partiels" class="fin-num">{{ p.partial }}</td>
+          <td data-label="Dispensés" class="fin-num">{{ p.exempt }}</td>
+          <td data-label="Non payés" class="fin-num">{{ p.unpaid }}</td>
+          <td data-label="Total reçu" class="fin-num">{{ format_dh(p.collected_cents) }}</td>
         </tr>
         {% endif %}
         {% endfor %}
         <tr style="background:#EFF6F2;font-weight:800;">
-          <td>Total ({{ report.dues_summary.total_members }} membres)</td>
-          <td class="fin-num">{{ report.dues_summary.paid_count }}</td>
-          <td class="fin-num">{{ report.dues_summary.partial_count }}</td>
-          <td class="fin-num">{{ report.dues_summary.exempt_count }}</td>
-          <td class="fin-num">{{ report.dues_summary.unpaid_count }}</td>
-          <td class="fin-num">{{ format_dh(report.dues_summary.total_collected_cents) }}</td>
+          <td data-label="Total">Total ({{ report.dues_summary.total_members }})</td>
+          <td data-label="Payés" class="fin-num">{{ report.dues_summary.paid_count }}</td>
+          <td data-label="Partiels" class="fin-num">{{ report.dues_summary.partial_count }}</td>
+          <td data-label="Dispensés" class="fin-num">{{ report.dues_summary.exempt_count }}</td>
+          <td data-label="Non payés" class="fin-num">{{ report.dues_summary.unpaid_count }}</td>
+          <td data-label="Total reçu" class="fin-num">{{ format_dh(report.dues_summary.total_collected_cents) }}</td>
         </tr>
       </tbody>
     </table>

@@ -75,7 +75,8 @@
       Encaissé par : <strong>{{ receipt.created_by_name }}</strong>
     </div>
     <div style="text-align:right;">
-      Le {{ receipt.created_at[:16].replace('T', ' ') }} · Code : <span class="fin-mono">{{ receipt.event_hash[:12] }}</span>
+      Le {{ receipt.created_at[:16].replace('T', ' ') }}
+      <span class="fin-print-only"> · Code : <span class="fin-mono">{{ receipt.event_hash[:12] }}</span></span>
     </div>
   </footer>
 </article>

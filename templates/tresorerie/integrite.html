@@ -4,7 +4,6 @@
 <div class="fin-head">
   <div>
     <h1>Bilan &amp; Réglages</h1>
-    <p>Vérifiez en un clic que tous les montants et reçus sont intacts, et voyez qui a fait quoi.</p>
   </div>
   <div class="fin-head-controls">
     <form method="POST" action="/tresorerie/integrite/verify" class="inline-form">
@@ -14,12 +13,12 @@
   </div>
 </div>
 
-<!-- Switch simple entre Bilan, Réglages et Historique & Contrôle -->
+<!-- Switch simple entre Bilan, Réglages et Historique -->
 <div class="fin-segmented-row">
   <div class="fin-segmented" role="tablist" aria-label="Bilan et réglages">
-    <a href="/tresorerie/bilan{% if active_year %}?year_id={{ active_year.id }}{% endif %}">Bilan de l'année</a>
-    <a href="/tresorerie/budgets{% if active_year %}?year_id={{ active_year.id }}{% endif %}">Réglages &amp; Catégories</a>
-    <a href="/tresorerie/integrite{% if active_year %}?year_id={{ active_year.id }}{% endif %}" class="is-active">Historique &amp; Contrôle</a>
+    <a href="/tresorerie/bilan{% if active_year %}?year_id={{ active_year.id }}{% endif %}">Bilan</a>
+    <a href="/tresorerie/budgets{% if active_year %}?year_id={{ active_year.id }}{% endif %}">Réglages</a>
+    <a href="/tresorerie/integrite{% if active_year %}?year_id={{ active_year.id }}{% endif %}" class="is-active">Historique</a>
   </div>
 </div>
 
@@ -55,29 +54,15 @@
 <!-- Historique clair des opérations financières -->
 <section class="fin-card">
   <div class="fin-card-head">
-    <h2>Historique des opérations financières ({{ pagination.total }})</h2>
+    <h2>Opérations enregistrées ({{ pagination.total }})</h2>
+    <form method="GET" action="/tresorerie/integrite" class="fin-inline-search">
+      {% if active_year %}<input type="hidden" name="year_id" value="{{ active_year.id }}">{% endif %}
+      <input type="search" name="q" value="{{ filters.q }}" placeholder="Rechercher un nom, montant..." aria-label="Rechercher">
+      {% if filters.q %}
+      <a href="/tresorerie/integrite{% if active_year %}?year_id={{ active_year.id }}{% endif %}" class="btn btn-outline btn-sm">Effacer</a>
+      {% endif %}
+    </form>
   </div>
-
-  <form method="GET" action="/tresorerie/integrite" class="fin-filters" style="margin-bottom:1rem;">
-    {% if active_year %}<input type="hidden" name="year_id" value="{{ active_year.id }}">{% endif %}
-    <div class="field">
-      <label for="au-q">Rechercher</label>
-      <input type="search" id="au-q" name="q" value="{{ filters.q }}" placeholder="Nom, référence, détail...">
-    </div>
-    <div class="field">
-      <label for="au-act">Action</label>
-      <select id="au-act" name="action">
-        <option value="">Toutes</option>
-        {% for code, lbl in action_labels.items() %}
-        <option value="{{ code }}" {% if filters.action == code %}selected{% endif %}>{{ lbl }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="field" style="display:flex;gap:.4rem;">
-      <button type="submit" class="btn btn-primary btn-sm">Filtrer</button>
-      <a href="/tresorerie/integrite" class="btn btn-outline btn-sm">Effacer</a>
-    </div>
-  </form>
 
   {% if audit_rows %}
   <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Historique des actions">

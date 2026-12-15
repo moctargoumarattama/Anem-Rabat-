@@ -4,7 +4,6 @@
 <div class="fin-head">
   <div>
     <h1>Bilan &amp; Réglages</h1>
-    <p>Ajustez l'année en cours ou vos catégories en toute liberté.</p>
   </div>
   <div class="fin-head-controls">
     {% if can_write %}
@@ -13,12 +12,12 @@
   </div>
 </div>
 
-<!-- Switch simple entre Bilan, Réglages et Historique & Contrôle -->
+<!-- Switch simple entre Bilan, Réglages et Historique -->
 <div class="fin-segmented-row">
   <div class="fin-segmented" role="tablist" aria-label="Bilan et réglages">
-    <a href="/tresorerie/bilan{% if active_year %}?year_id={{ active_year.id }}{% endif %}">Bilan de l'année</a>
-    <a href="/tresorerie/budgets{% if active_year %}?year_id={{ active_year.id }}{% endif %}" class="is-active">Réglages &amp; Catégories</a>
-    <a href="/tresorerie/integrite{% if active_year %}?year_id={{ active_year.id }}{% endif %}">Historique &amp; Contrôle</a>
+    <a href="/tresorerie/bilan{% if active_year %}?year_id={{ active_year.id }}{% endif %}">Bilan</a>
+    <a href="/tresorerie/budgets{% if active_year %}?year_id={{ active_year.id }}{% endif %}" class="is-active">Réglages</a>
+    <a href="/tresorerie/integrite{% if active_year %}?year_id={{ active_year.id }}{% endif %}">Historique</a>
   </div>
 </div>
 

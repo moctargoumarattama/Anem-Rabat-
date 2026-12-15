@@ -3,8 +3,7 @@
 {% block finance_content %}
 <div class="fin-head">
   <div>
-    <h1>Toutes les opérations</h1>
-    <p>Recherchez, corrigez ou ajoutez un reçu sur n'importe quelle opération.</p>
+    <h1>Opérations</h1>
   </div>
   <div class="fin-head-controls">
     <a href="/tresorerie{% if active_year %}?year_id={{ active_year.id }}{% endif %}" class="btn btn-outline btn-sm">&larr; Retour à la caisse</a>
@@ -63,30 +62,34 @@
         {% for e in entries %}
         <tr class="{% if e.is_reversed %}is-reversed{% elif e.entry_type == 'reversal' %}is-reversal{% endif %}">
           <td data-label="Date">
-            <strong>{{ e.entry_date }}</strong>
-            <div style="font-size:.76rem;color:var(--ink-muted);">{{ e.payment_method_label }}</div>
+            <div class="fin-cell-val">
+              <strong>{{ e.entry_date }}</strong>
+              <span style="font-size:.76rem;color:var(--ink-muted);">{{ e.payment_method_label }}</span>
+            </div>
           </td>
           <td data-label="Opération">
-            <div class="fin-row-title">
-              <strong>{{ e.label }}</strong>
-              <span class="fin-badge fin-badge--muted" style="margin-left:.3rem;">{{ e.category_name }}</span>
-              {% if e.member_code %}
-              <span class="fin-id-badge" style="margin-left:.2rem;">{{ e.member_code }}</span>
+            <div class="fin-cell-val">
+              <div class="fin-row-title">
+                <strong>{{ e.label }}</strong>
+                <span class="fin-badge fin-badge--muted">{{ e.category_name }}</span>
+                {% if e.member_code %}
+                <span class="fin-id-badge">{{ e.member_code }}</span>
+                {% endif %}
+                {% if e.dues_receipt_number %}
+                <a href="/tresorerie/recus/{{ e.dues_receipt_number }}" class="fin-badge fin-badge--info">{{ e.dues_receipt_number }}</a>
+                {% endif %}
+              </div>
+              {% if e.counterparty or e.notes %}
+              <div style="font-size:.78rem;color:var(--ink-muted);">
+                {{ e.counterparty }}{% if e.counterparty and e.notes %} · {% endif %}{{ e.notes }}
+              </div>
               {% endif %}
-              {% if e.dues_receipt_number %}
-              <a href="/tresorerie/recus/{{ e.dues_receipt_number }}" class="fin-badge fin-badge--info" style="margin-left:.2rem;">{{ e.dues_receipt_number }}</a>
+              {% if e.is_reversed %}
+              <div><span class="fin-badge fin-badge--muted">Annulée / Corrigée</span></div>
+              {% elif e.entry_type == 'reversal' %}
+              <div><span class="fin-badge fin-badge--reversal">Annulation{% if e.reversal_reason %} · {{ e.reversal_reason }}{% endif %}</span></div>
               {% endif %}
             </div>
-            {% if e.counterparty or e.notes %}
-            <div style="font-size:.78rem;color:var(--ink-muted);margin-top:.15rem;">
-              {{ e.counterparty }}{% if e.counterparty and e.notes %} · {% endif %}{{ e.notes }}
-            </div>
-            {% endif %}
-            {% if e.is_reversed %}
-            <div style="margin-top:.25rem;"><span class="fin-badge fin-badge--muted">Annulée / Corrigée</span></div>
-            {% elif e.entry_type == 'reversal' %}
-            <div style="margin-top:.25rem;"><span class="fin-badge fin-badge--reversal">Annulation{% if e.reversal_reason %} · {{ e.reversal_reason }}{% endif %}</span></div>
-            {% endif %}
           </td>
           <td data-label="Montant" class="fin-num">
             {% if e.direction == 'in' %}
