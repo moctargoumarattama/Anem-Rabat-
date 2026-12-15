@@ -7056,17 +7056,10 @@ html.is-offline .admin-body .toast-region {
 }
 
 .drive-showcase-foot {
-  margin-top: 0.9rem;
+  margin-top: 0.85rem;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  font-size: 0.84rem;
-}
-
-.drive-foot-hint {
-  color: var(--ink-muted);
+  justify-content: flex-end;
+  font-size: 0.86rem;
 }
 
 @media (max-width: 960px) {

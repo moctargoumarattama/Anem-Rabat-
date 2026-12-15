@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from datetime import date
 import html as html_lib
+import random
 import re
 import secrets
 import threading
@@ -1323,9 +1324,9 @@ def event_ics(event_id: int):
     )
 
 
-_DRIVE_PREVIEW_CACHE: dict[str, tuple[float, dict]] = {}
+_DRIVE_PREVIEW_CACHE: dict[str, tuple[float, list[tuple[str, str]], int]] = {}
 _DRIVE_PREVIEW_LOCK = threading.Lock()
-_DRIVE_PREVIEW_TTL = 1800.0  # 30 minutes
+_DRIVE_PREVIEW_TTL = 3600.0  # Rafraîchissement de la liste Drive toutes les heures
 _DRIVE_IMG_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".bmp")
 
 
@@ -1334,15 +1335,46 @@ def _extract_drive_folder_id(url: str) -> str:
     return m.group(1) if m else ""
 
 
+def _build_hourly_drive_payload(
+    folder_id: str,
+    source: list[tuple[str, str]],
+    total_count: int,
+    limit: int = 10,
+) -> dict:
+    """Sélectionne `limit` photos différentes automatiquement chaque heure."""
+    if not source:
+        return {"items": [], "total_count": total_count, "folder_id": folder_id}
+    if len(source) <= limit:
+        picked = list(source)
+    else:
+        hour_slot = int(time.time() // 3600)
+        rng = random.Random(f"{folder_id}:{hour_slot}")
+        picked = rng.sample(source, limit)
+
+    items = []
+    for fid, title in picked:
+        clean_title = re.sub(r"\.[A-Za-z0-9]{2,5}$", "", title).replace("_", " ").strip() or "Photo ANEM Rabat"
+        items.append(
+            {
+                "id": fid,
+                "title": clean_title,
+                "thumb": f"https://drive.google.com/thumbnail?id={fid}&sz=w480",
+                "full": f"https://drive.google.com/thumbnail?id={fid}&sz=w1600",
+                "drive_url": f"https://drive.google.com/file/d/{fid}/view",
+            }
+        )
+    return {"items": items, "total_count": total_count, "folder_id": folder_id}
+
+
 def _get_drive_preview_items(folder_id: str, limit: int = 10, allow_fetch: bool = True) -> dict | None:
-    """Retourne jusqu'à `limit` photos variées d'un dossier Google Drive public (cache 30 min)."""
+    """Retourne `limit` photos variées d'un dossier Google Drive public (renouvelées chaque heure)."""
     if not folder_id:
         return None
     now = time.monotonic()
     with _DRIVE_PREVIEW_LOCK:
         cached = _DRIVE_PREVIEW_CACHE.get(folder_id)
         if cached and (now - cached[0]) < _DRIVE_PREVIEW_TTL:
-            return cached[1]
+            return _build_hourly_drive_payload(folder_id, cached[1], cached[2], limit=limit)
     if not allow_fetch:
         return None
 
@@ -1363,51 +1395,27 @@ def _get_drive_preview_items(folder_id: str, limit: int = 10, allow_fetch: bool 
     )
     total_count = len(raw_entries)
     photos = []
+    seen_ids = set()
     for fid, raw_title in raw_entries:
+        if fid in seen_ids:
+            continue
         title = html_lib.unescape(raw_title).strip()
         low = title.lower()
         if any(low.endswith(ext) for ext in _DRIVE_IMG_EXTS):
+            seen_ids.add(fid)
             photos.append((fid, title))
 
     # Si le dossier contient uniquement des fichiers sans extension image standard, garder les entrées brutes
     source = photos if photos else raw_entries
-    picked = []
     if source:
-        if len(source) <= limit:
-            picked = source
-        else:
-            step = len(source) / float(limit)
-            seen = set()
-            for i in range(limit):
-                idx = min(len(source) - 1, int(i * step))
-                fid, title = source[idx]
-                if fid not in seen:
-                    seen.add(fid)
-                    picked.append((fid, title))
-
-    items = []
-    for fid, title in picked:
-        clean_title = re.sub(r"\.[A-Za-z0-9]{2,5}$", "", title).replace("_", " ").strip() or "Photo ANEM Rabat"
-        items.append(
-            {
-                "id": fid,
-                "title": clean_title,
-                "thumb": f"https://drive.google.com/thumbnail?id={fid}&sz=w480",
-                "full": f"https://drive.google.com/thumbnail?id={fid}&sz=w1600",
-                "drive_url": f"https://drive.google.com/file/d/{fid}/view",
-            }
-        )
-
-    payload = {"items": items, "total_count": total_count, "folder_id": folder_id}
-    if items:
         with _DRIVE_PREVIEW_LOCK:
-            _DRIVE_PREVIEW_CACHE[folder_id] = (now, payload)
-    return payload
+            _DRIVE_PREVIEW_CACHE[folder_id] = (now, source, total_count)
+    return _build_hourly_drive_payload(folder_id, source, total_count, limit=limit)
 
 
 @router.get("/api/galerie/drive-preview")
 async def api_galerie_drive_preview():
-    """Charge en arrière-plan 10 aperçus photo du dossier Google Drive public (cache 30 min)."""
+    """Charge en arrière-plan 10 aperçus photo du dossier Google Drive public (renouvelés chaque heure)."""
     with db_session() as conn:
         settings = get_settings_map(conn)
     folder_id = _extract_drive_folder_id(settings.get("social_drive_album") or "")
@@ -1416,7 +1424,7 @@ async def api_galerie_drive_preview():
     data = await asyncio.to_thread(_get_drive_preview_items, folder_id, 10, True)
     return JSONResponse(
         data or {"items": [], "total_count": 0, "folder_id": folder_id},
-        headers={"Cache-Control": "public, max-age=900"},
+        headers={"Cache-Control": "public, max-age=300"},
     )
 
 
