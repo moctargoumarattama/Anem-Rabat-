@@ -228,24 +228,11 @@
 </section>
 {% endif %}
 
-<!-- Signatures AG -->
-<section class="fin-card">
-  <div class="fin-signatures" style="margin-top:0;">
-    <div class="fin-sig-box">
-      <strong>Le Président</strong>
-      <span>Nom &amp; signature</span>
-    </div>
-    <div class="fin-sig-box">
-      <strong>La Trésorière</strong>
-      <span>Nom &amp; signature</span>
-    </div>
-    <div class="fin-sig-box">
-      <strong>Le Commissaire aux comptes</strong>
-      <span>Nom &amp; visa</span>
-    </div>
-  </div>
-  <p class="fin-print-only" style="margin:1rem 0 0;font-size:.74rem;color:#64748B;">
-    Bilan ANEM Rabat {{ active_year.label }} · Édité le {{ report.generated_at[:10] }} · Empreinte : {{ report.year_head_hash[:16] }}
+<!-- Pied de bilan -->
+<section class="fin-card" style="text-align:center;">
+  <strong style="color:var(--brand-green-dark);font-size:.95rem;">ANEM Rabat — SG</strong>
+  <p class="fin-print-only" style="margin:.6rem 0 0;font-size:.74rem;color:#64748B;">
+    Bilan {{ active_year.label }} · Édité le {{ report.generated_at[:10] }}
   </p>
 </section>
 {% endif %}
