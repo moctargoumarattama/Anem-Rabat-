@@ -199,15 +199,72 @@
     {% endif %}
 
     {% if settings.social_drive_album %}
-    <div class="callout-strip">
-      <div>
-        <strong>Besoin des albums complets ?</strong>
-        <p>Retrouvez toutes les photos en haute qualité sur l'album partagé Google Drive.</p>
+    <section class="drive-showcase" aria-label="Albums complets Google Drive">
+      <div class="drive-showcase-top">
+        <div class="drive-showcase-brand">
+          <span class="drive-logo-box" aria-hidden="true">
+            <svg viewBox="0 0 87.3 78" width="28" height="25">
+              <path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/>
+              <path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z" fill="#00ac47"/>
+              <path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/>
+              <path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/>
+              <path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/>
+              <path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/>
+            </svg>
+          </span>
+          <div>
+            <span class="drive-pill">+1 000 photos &amp; vidéos</span>
+            <h2>Albums complets sur Google Drive</h2>
+            <p>Retrouvez tous les souvenirs en qualité originale, classés par événement.</p>
+          </div>
+        </div>
+
+        <div class="drive-showcase-actions">
+          {% if drive_folder_id %}
+          <button
+            type="button"
+            class="btn btn-outline btn-sm"
+            data-drive-toggle
+            aria-expanded="false"
+            aria-controls="drive-preview-shell"
+          >
+            Voir l'aperçu ici
+          </button>
+          {% endif %}
+          <a href="{{ settings.social_drive_album }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">
+            Ouvrir Google Drive &nearr;
+          </a>
+        </div>
       </div>
-      <a href="{{ settings.social_drive_album }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">
-        Ouvrir Google Drive
-      </a>
-    </div>
+
+      {% if drive_folder_id %}
+      <div id="drive-preview-shell" class="drive-preview-shell" hidden>
+        <div class="drive-preview-bar">
+          <div class="drive-mode-group" role="group" aria-label="Affichage du dossier Drive">
+            <button type="button" class="drive-mode-btn is-active" data-drive-mode="grid">Grille</button>
+            <button type="button" class="drive-mode-btn" data-drive-mode="list">Liste</button>
+          </div>
+          <a href="{{ settings.social_drive_album }}" target="_blank" rel="noopener noreferrer" class="inline-link" style="font-size:.82rem;">
+            Ouvrir en plein écran &nearr;
+          </a>
+        </div>
+        <div class="drive-frame-wrap">
+          <div class="drive-loader" data-drive-loader>
+            <span class="drive-spinner" aria-hidden="true"></span>
+            <span>Chargement de l'aperçu Google Drive…</span>
+          </div>
+          <iframe
+            class="drive-iframe"
+            data-drive-iframe
+            data-drive-id="{{ drive_folder_id }}"
+            title="Aperçu du dossier Google Drive ANEM Rabat"
+            loading="lazy"
+            referrerpolicy="no-referrer"
+          ></iframe>
+        </div>
+      </div>
+      {% endif %}
+    </section>
     {% endif %}
   </div>
 </section>

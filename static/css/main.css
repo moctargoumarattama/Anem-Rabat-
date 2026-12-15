@@ -6903,3 +6903,171 @@ html.is-offline .admin-body .toast-region {
     text-align: center;
   }
 }
+
+/* Encadré Google Drive + Aperçu intégré à la demande (/galerie) */
+.drive-showcase {
+  margin-top: 2rem;
+  background: linear-gradient(135deg, #FFFFFF 0%, #F2F9F5 100%);
+  border: 1.5px solid #CFE3D8;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 8px 26px rgba(15, 76, 58, 0.06);
+}
+
+.drive-showcase-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.25rem;
+  padding: 1.25rem 1.4rem;
+}
+
+.drive-showcase-brand {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.drive-logo-box {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid #DCE9E2;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(15, 76, 58, 0.08);
+}
+
+.drive-pill {
+  display: inline-block;
+  padding: 0.16rem 0.58rem;
+  border-radius: 999px;
+  background: #E4F4EC;
+  color: #0F4C3A;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  margin-bottom: 0.3rem;
+}
+
+.drive-showcase-brand h2 {
+  margin: 0;
+  font-size: 1.08rem;
+  color: var(--brand-green-dark);
+}
+
+.drive-showcase-brand p {
+  margin: 0.22rem 0 0;
+  font-size: 0.88rem;
+  color: var(--ink-muted);
+}
+
+.drive-showcase-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+}
+
+.drive-preview-shell {
+  border-top: 1px solid #D7E7DE;
+  background: #fff;
+}
+
+.drive-preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.65rem 1.2rem;
+  background: #F7FBF9;
+  border-bottom: 1px solid #E3EEE8;
+}
+
+.drive-mode-group {
+  display: inline-flex;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  background: #E6F0EB;
+  border-radius: 10px;
+}
+
+.drive-mode-btn {
+  border: 0;
+  background: transparent;
+  padding: 0.32rem 0.78rem;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.drive-mode-btn.is-active {
+  background: #fff;
+  color: var(--brand-green-dark);
+  box-shadow: 0 2px 5px rgba(15, 42, 34, 0.08);
+}
+
+.drive-frame-wrap {
+  position: relative;
+  width: 100%;
+  height: clamp(380px, 62vh, 580px);
+  background: #FAFDFB;
+}
+
+.drive-loader {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  background: rgba(250, 253, 251, 0.92);
+  color: var(--ink-muted);
+  font-size: 0.88rem;
+  font-weight: 600;
+  z-index: 2;
+}
+
+.drive-loader[hidden] {
+  display: none;
+}
+
+.drive-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid #D4E6DC;
+  border-top-color: var(--brand-green);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.drive-iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+@media (max-width: 560px) {
+  .drive-showcase-top {
+    padding: 1rem;
+  }
+
+  .drive-showcase-actions {
+    width: 100%;
+  }
+
+  .drive-showcase-actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

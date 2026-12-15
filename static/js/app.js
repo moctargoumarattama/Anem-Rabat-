@@ -3974,6 +3974,45 @@
     }
   }
 
+  // Aperçu Google Drive à la demande sur /galerie (0 ms de chargement tant qu'on n'a pas cliqué)
+  document.addEventListener('click', (e) => {
+    const toggleBtn = e.target.closest('[data-drive-toggle]');
+    if (toggleBtn) {
+      const shell = document.getElementById('drive-preview-shell');
+      if (!shell) return;
+      const opening = shell.hidden;
+      shell.hidden = !opening;
+      toggleBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+      toggleBtn.textContent = opening ? "Masquer l'aperçu" : "Voir l'aperçu ici";
+      if (opening) {
+        const frame = shell.querySelector('[data-drive-iframe]');
+        const loader = shell.querySelector('[data-drive-loader]');
+        if (frame && !frame.getAttribute('src') && frame.dataset.driveId) {
+          if (loader) loader.hidden = false;
+          frame.addEventListener('load', () => { if (loader) loader.hidden = true; }, { once: true });
+          frame.src = `https://drive.google.com/embeddedfolderview?id=${encodeURIComponent(frame.dataset.driveId)}#grid`;
+        }
+        shell.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      return;
+    }
+
+    const modeBtn = e.target.closest('[data-drive-mode]');
+    if (modeBtn) {
+      const shell = modeBtn.closest('#drive-preview-shell');
+      const frame = shell?.querySelector('[data-drive-iframe]');
+      const loader = shell?.querySelector('[data-drive-loader]');
+      const mode = modeBtn.dataset.driveMode === 'list' ? 'list' : 'grid';
+      if (!frame || !frame.dataset.driveId) return;
+      shell.querySelectorAll('[data-drive-mode]').forEach((b) => {
+        b.classList.toggle('is-active', b === modeBtn);
+      });
+      if (loader) loader.hidden = false;
+      frame.addEventListener('load', () => { if (loader) loader.hidden = true; }, { once: true });
+      frame.src = `https://drive.google.com/embeddedfolderview?id=${encodeURIComponent(frame.dataset.driveId)}#${mode}`;
+    }
+  });
+
   window.ANEM = window.ANEM || {};
   window.ANEM.initPage = initPage;
   window.ANEM.navigateTo = navigateTo;

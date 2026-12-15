@@ -1348,6 +1348,9 @@ def gallery_page(
         )
 
     has_filters = bool(parsed_year is not None or parsed_album is not None or clean_type != "all")
+    drive_raw = (settings.get("social_drive_album") or "").strip()
+    drive_match = re.search(r"(?:/folders/|[?&]id=)([A-Za-z0-9_-]{10,})", drive_raw)
+    drive_folder_id = drive_match.group(1) if drive_match else ""
 
     return render_page(
         request,
@@ -1362,6 +1365,7 @@ def gallery_page(
             "selected_type": clean_type,
             "media_counts": media_counts,
             "has_filters": has_filters,
+            "drive_folder_id": drive_folder_id,
             "pagination": pagination,
             "page_url": lambda p: _page_url(
                 "/galerie",
