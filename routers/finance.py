@@ -35,6 +35,7 @@ from finance import (
     export_bilan_csv,
     export_bilan_xlsx,
     format_dh,
+    get_cached_integrity,
     get_dues_receipt_details,
     get_finance_user_by_id,
     get_finance_user_by_username,
@@ -42,6 +43,7 @@ from finance import (
     get_last_integrity_check,
     get_suggested_opening_balance,
     get_year_budgets_map,
+    invalidate_integrity_cache,
     list_audit_log_paginated,
     list_finance_categories,
     list_finance_years,
@@ -136,6 +138,21 @@ def _require_writer(request: Request, conn) -> dict[str, Any]:
     return actor
 
 
+def _admin_nav_counts(conn) -> dict[str, int]:
+    """Compteurs de la barre Admin (évite Membres 0 quand l'Admin consulte /tresorerie)."""
+    row = conn.execute(
+        """
+        SELECT
+            (SELECT COUNT(*) FROM housing_listings WHERE status = 'pending') AS pending_housing,
+            (SELECT COUNT(*) FROM travel_ads WHERE status = 'pending') AS pending_colis,
+            (SELECT COUNT(*) FROM community_services WHERE status = 'pending') AS pending_services,
+            (SELECT COUNT(*) FROM feedback WHERE is_read = 0) AS unread_feedback,
+            (SELECT COUNT(*) FROM members) AS members_total
+        """
+    ).fetchone()
+    return {k: int(row[k] or 0) for k in row.keys()}
+
+
 def _render_finance(
     request: Request,
     template_name: str,
@@ -149,8 +166,12 @@ def _render_finance(
     ctx["finance_actor"] = actor
     ctx["finance_role_label"] = ROLE_LABELS.get(actor["role"], actor["role"])
     ctx["can_write"] = actor["role"] == "tresoriere"
-    ctx["is_site_admin"] = bool(request.session.get("admin_user"))
+    is_site_admin = bool(request.session.get("admin_user"))
+    ctx["is_site_admin"] = is_site_admin
     ctx["is_finance_page"] = True
+    if is_site_admin and "counts" not in ctx:
+        with db_session() as conn:
+            ctx["counts"] = _admin_nav_counts(conn)
     return render_page(
         request,
         template_name,
@@ -1441,7 +1462,7 @@ def finance_integrity_page(
         if redir:
             return redir
         years, active_year = _select_year(conn, year_id)
-        integrity = verify_finance_integrity(conn, actor=None, record_audit=False)
+        integrity = get_cached_integrity(conn)
         last_check = get_last_integrity_check(conn)
         audit_rows, pagination = list_audit_log_paginated(
             conn,
@@ -1487,6 +1508,7 @@ def finance_integrity_verify(request: Request, csrf_token: str = Form(...)):
         if actor is None:
             raise HTTPException(status_code=403, detail="Connexion requise.")
         _check_csrf(request, csrf_token)
+        invalidate_integrity_cache()
         res = verify_finance_integrity(
             conn,
             actor=actor,

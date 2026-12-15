@@ -864,11 +864,13 @@
     const entry = pageCache.get(key);
     if (!entry) return null;
     const age = Date.now() - entry.ts;
-    if (age > CACHE_STALE_MS) {
+    const maxFresh = isAdminScope ? 6_000 : CACHE_FRESH_MS;
+    const maxStale = isAdminScope ? 10_000 : CACHE_STALE_MS;
+    if (age > maxStale) {
       pageCache.delete(key);
       return null;
     }
-    return { html: entry.html, stale: age > CACHE_FRESH_MS };
+    return { html: entry.html, stale: age > maxFresh };
   };
 
   function prefetchUrl(rawHref, { force = false } = {}) {
@@ -1044,12 +1046,12 @@
       }
     }
 
-    if (!bypassCache && !isAdminScope) {
+    if (!bypassCache) {
       const cached = getCacheEntry(targetUrl);
       if (cached) {
         applyHtmlSwap(cached.html, targetUrl, { pushHistory, scrollTop, preserveInputId, useTransition });
         // Stale-While-Revalidate : rafraîchit le cache en arrière-plan sans bloquer l'utilisateur
-        if (cached.stale) prefetchUrl(targetUrl.href, { force: true });
+        if (cached.stale && !isAdminScope) prefetchUrl(targetUrl.href, { force: true });
         return;
       }
     }
@@ -1160,11 +1162,10 @@
   }
 
   if (spaEnabled) {
-    // Prefetch dès le survol (PC), le focus clavier ou le toucher (mobile)
+    // Prefetch dès le survol (PC), le focus clavier ou le toucher (mobile) — Public & Admin (6s en mémoire)
     const handlePrefetchHint = (e) => {
-      if (isAdminScope) return;
       const link = e.target && e.target.closest ? e.target.closest('a[href]') : null;
-      if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
+      if (!link || link.target === '_blank' || link.hasAttribute('download') || link.hasAttribute('data-no-spa')) return;
       prefetchUrl(link.href);
     };
     document.addEventListener('pointerenter', handlePrefetchHint, true);

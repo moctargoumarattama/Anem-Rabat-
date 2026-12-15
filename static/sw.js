@@ -1,9 +1,9 @@
 /* Service Worker PWA — ANEM Rabat (Zéro écran blanc, gestion réseau 4G/hors-ligne, SWR rapide) */
-const CACHE_NAME = 'anem-rabat-pwa-v60';
+const CACHE_NAME = 'anem-rabat-pwa-v61';
 const CORE_ASSETS = [
   '/offline',
   '/static/css/main.css?v=51',
-  '/static/js/app.js?v=49',
+  '/static/js/app.js?v=51',
   '/static/js/checklist.js?v=12',
   '/static/uploads/brand/logo-anem.webp',
   '/static/uploads/brand/icon-192.png?v=2',
@@ -165,11 +165,11 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => null);
 
-      // Si déjà en cache : attend au max 650 ms le réseau frais, sinon sert instantanément le cache
+      // Si déjà en cache : attend au max 180 ms le réseau frais, sinon sert instantanément le cache + rafraîchit en fond
       if (exactCached) {
         const fastNetwork = await Promise.race([
           networkPromise,
-          new Promise((resolve) => setTimeout(() => resolve(null), 650)),
+          new Promise((resolve) => setTimeout(() => resolve(null), 180)),
         ]);
         if (fastNetwork) return fastNetwork;
         event.waitUntil(networkPromise);

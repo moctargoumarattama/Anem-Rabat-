@@ -77,10 +77,28 @@
   });
 
   // Protection anti double-clic & retour visuel immédiat sur les formulaires Trésorerie
+  const topBar = document.getElementById('anem-top-progress');
+  const showTopProgress = () => {
+    if (!topBar) return;
+    topBar.classList.remove('is-done');
+    topBar.classList.add('is-loading');
+  };
+
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('a[href]');
+    if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    if (link.target === '_blank' || link.hasAttribute('download')) return;
+    const href = link.getAttribute('href') || '';
+    if (href.startsWith('/tresorerie') && !href.includes('/export.') && !href.includes('/justificatifs/')) {
+      showTopProgress();
+    }
+  });
+
   document.addEventListener('submit', (e) => {
     const form = e.target;
     if (!(form instanceof HTMLFormElement)) return;
     if ((form.method || 'GET').toUpperCase() !== 'POST') return;
+    showTopProgress();
     const btn = form.querySelector('button[type="submit"]');
     if (btn && !btn.disabled) {
       btn.disabled = true;
@@ -91,6 +109,34 @@
       }
     }
   });
+
+  // Réinitialise les boutons et la barre si retour arrière via cache navigateur (bfcache)
+  window.addEventListener('pageshow', () => {
+    if (topBar) topBar.classList.remove('is-loading', 'is-done');
+    document.querySelectorAll('button[type="submit"][aria-busy="true"]').forEach((btn) => {
+      btn.disabled = false;
+      btn.removeAttribute('aria-busy');
+      if (btn.dataset.origText) btn.textContent = btn.dataset.origText;
+    });
+  });
 })();
+</script>
+<script type="speculationrules">
+{
+  "prefetch": [
+    {
+      "source": "document",
+      "where": {
+        "and": [
+          { "href_matches": "/tresorerie*" },
+          { "not": { "href_matches": "*logout*" } },
+          { "not": { "href_matches": "*export*" } },
+          { "not": { "href_matches": "*justificatifs*" } }
+        ]
+      },
+      "eagerness": "moderate"
+    }
+  ]
+}
 </script>
 {% endblock %}

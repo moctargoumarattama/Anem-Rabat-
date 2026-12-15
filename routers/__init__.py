@@ -10,6 +10,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from config import (
+    HTTPS_ONLY,
     SITE_URL,
     TEMPLATES_DIR,
     build_whatsapp_url,
@@ -21,6 +22,7 @@ from finance import cents_to_input, format_dh
 from models import get_settings_map
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+templates.env.auto_reload = not HTTPS_ONLY
 templates.env.globals["wa_url"] = build_whatsapp_url
 templates.env.globals["wa_display"] = format_whatsapp_display
 templates.env.globals["now_year"] = lambda: datetime.now().year

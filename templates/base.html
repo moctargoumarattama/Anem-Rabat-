@@ -67,8 +67,12 @@
       if (!el) return;
       var first = true;
       try { first = !sessionStorage.getItem('anem_preloader_seen'); } catch (e) {}
+      if (!first) {
+        el.remove();
+        return;
+      }
       var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      var ms = reduced ? 120 : (first ? 2500 : 380);
+      var ms = reduced ? 120 : 2500;
       el.style.setProperty('--preloader-duration', ms + 'ms');
       try { sessionStorage.setItem('anem_preloader_seen', '1'); } catch (e) {}
       el.dataset.duration = String(ms);
@@ -536,7 +540,7 @@
   {% include "_ui_overlays.html" %}
 
   <script src="/static/js/checklist.js?v=12" defer></script>
-  <script src="/static/js/app.js?v=50" defer></script>
+  <script src="/static/js/app.js?v=51" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -9,6 +9,8 @@ import json
 import os
 import re
 import sqlite3
+import threading
+import time
 import uuid
 import zipfile
 from datetime import date, datetime, timezone
@@ -1968,6 +1970,105 @@ def expected_dues_for_status(year_row: dict[str, Any], profile_status: str) -> i
     return int(year_row.get("default_dues_etudiant_cents") or 0)
 
 
+def compute_dues_summary_only(conn: sqlite3.Connection, year_row: dict[str, Any]) -> dict[str, Any]:
+    """Calcule rapidement la synthèse cotisations sans charger tous les champs texte des membres."""
+    year_id = int(year_row["id"])
+    members = conn.execute("SELECT id, profile_status FROM members").fetchall()
+    events = conn.execute(
+        """
+        SELECT id, member_id, event_type, amount_cents, reversal_of_event_id
+        FROM finance_dues_events
+        WHERE year_id = ?
+        ORDER BY id ASC
+        """,
+        (year_id,),
+    ).fetchall()
+
+    events_by_member: dict[int, list[sqlite3.Row]] = {}
+    for ev in events:
+        events_by_member.setdefault(int(ev["member_id"]), []).append(ev)
+
+    summary = {
+        "total_members": 0,
+        "paid_count": 0,
+        "partial_count": 0,
+        "exempt_count": 0,
+        "unpaid_count": 0,
+        "total_collected_cents": 0,
+        "total_expected_cents": 0,
+        "recovery_rate_pct": 0.0,
+        "by_profile": {
+            st: {
+                "profile": st,
+                "total": 0,
+                "paid": 0,
+                "partial": 0,
+                "exempt": 0,
+                "unpaid": 0,
+                "collected_cents": 0,
+                "expected_cents": 0,
+            }
+            for st in MEMBER_PROFILE_STATUSES
+        },
+    }
+
+    for m in members:
+        prof = (m["profile_status"] or "").strip()
+        if prof not in MEMBER_PROFILE_STATUSES:
+            prof = "Étudiant"
+        expected_cents = expected_dues_for_status(year_row, prof)
+        m_events = events_by_member.get(int(m["id"]), [])
+        reversed_ids = {
+            int(e["reversal_of_event_id"])
+            for e in m_events
+            if e["event_type"] == "reversal" and e["reversal_of_event_id"] is not None
+        }
+        has_exemption = False
+        paid_total = 0
+        rev_total = 0
+        for e in m_events:
+            et = e["event_type"]
+            if et == "payment":
+                paid_total += int(e["amount_cents"])
+            elif et == "reversal":
+                rev_total += int(e["amount_cents"])
+            elif et == "exemption" and int(e["id"]) not in reversed_ids:
+                has_exemption = True
+
+        net_paid = max(0, paid_total - rev_total)
+        summary["total_members"] += 1
+        summary["total_collected_cents"] += net_paid
+        pstat = summary["by_profile"][prof]
+        pstat["total"] += 1
+        pstat["collected_cents"] += net_paid
+        if has_exemption:
+            summary["exempt_count"] += 1
+            pstat["exempt"] += 1
+        else:
+            summary["total_expected_cents"] += expected_cents
+            pstat["expected_cents"] += expected_cents
+            if (expected_cents > 0 and net_paid >= expected_cents) or (expected_cents == 0 and net_paid > 0):
+                summary["paid_count"] += 1
+                pstat["paid"] += 1
+            elif net_paid > 0:
+                summary["partial_count"] += 1
+                pstat["partial"] += 1
+            else:
+                summary["unpaid_count"] += 1
+                pstat["unpaid"] += 1
+
+    if summary["total_expected_cents"] > 0:
+        summary["recovery_rate_pct"] = round(
+            min(100.0, (summary["total_collected_cents"] * 100.0) / summary["total_expected_cents"]), 1
+        )
+    else:
+        non_exempt = summary["total_members"] - summary["exempt_count"]
+        summary["recovery_rate_pct"] = (
+            round((summary["paid_count"] * 100.0) / non_exempt, 1) if non_exempt > 0 else 0.0
+        )
+    return summary
+
+
 def compute_dues_overview(
     conn: sqlite3.Connection,
     year_row: dict[str, Any],
@@ -2662,6 +2763,50 @@ def verify_finance_integrity(
     return result
 
 
+_INTEGRITY_CACHE_LOCK = threading.Lock()
+_INTEGRITY_CACHE_KEY: tuple[str, int, int, int] | None = None
+_INTEGRITY_CACHE_VAL: dict[str, Any] | None = None
+_INTEGRITY_CACHE_TS: float = 0.0
+_INTEGRITY_CACHE_TTL_S: float = 60.0
+
+
+def invalidate_integrity_cache() -> None:
+    global _INTEGRITY_CACHE_KEY, _INTEGRITY_CACHE_VAL, _INTEGRITY_CACHE_TS
+    with _INTEGRITY_CACHE_LOCK:
+        _INTEGRITY_CACHE_KEY = None
+        _INTEGRITY_CACHE_VAL = None
+        _INTEGRITY_CACHE_TS = 0.0
+
+
+def get_cached_integrity(conn: sqlite3.Connection) -> dict[str, Any]:
+    """Évite de relire tous les reçus sur disque à chaque ouverture/pagination de /tresorerie/integrite."""
+    global _INTEGRITY_CACHE_KEY, _INTEGRITY_CACHE_VAL, _INTEGRITY_CACHE_TS
+    sig = conn.execute(
+        """
+        SELECT
+            COALESCE((SELECT MAX(id) FROM finance_ledger), 0) AS l_max,
+            COALESCE((SELECT MAX(id) FROM finance_dues_events), 0) AS d_max,
+            COALESCE((SELECT MAX(id) FROM finance_audit_log), 0) AS a_max
+        """
+    ).fetchone()
+    key = (str(config.DATABASE_PATH), int(sig["l_max"]), int(sig["d_max"]), int(sig["a_max"]))
+    now = time.monotonic()
+    with _INTEGRITY_CACHE_LOCK:
+        if (
+            _INTEGRITY_CACHE_VAL is not None
+            and _INTEGRITY_CACHE_KEY == key
+            and (now - _INTEGRITY_CACHE_TS) < _INTEGRITY_CACHE_TTL_S
+        ):
+            return _INTEGRITY_CACHE_VAL
+
+    res = verify_finance_integrity(conn, actor=None, record_audit=False)
+    with _INTEGRITY_CACHE_LOCK:
+        _INTEGRITY_CACHE_KEY = key
+        _INTEGRITY_CACHE_VAL = res
+        _INTEGRITY_CACHE_TS = time.monotonic()
+    return res
+
+
 def get_last_integrity_check(conn: sqlite3.Connection) -> dict[str, Any] | None:
     row = conn.execute(
         """
@@ -2901,8 +3046,14 @@ def build_annual_report(
             "SELECT entry_uid, entry_hash FROM finance_ledger ORDER BY id DESC LIMIT 1"
         ).fetchone()
 
-    # Cotisations (synthèse anonyme + annexe nominative si demandée)
-    dues = compute_dues_overview(conn, year_row, per_page=10_000 if include_details else 1)
+    # Cotisations (synthèse légère sur Caisse, annexe complète uniquement sur Bilan)
+    if include_details:
+        dues = compute_dues_overview(conn, year_row, per_page=10_000)
+        dues_summary = dues["summary"]
+        dues_members = dues["all_rows"]
+    else:
+        dues_summary = compute_dues_summary_only(conn, year_row)
+        dues_members = []
 
     return {
         "year": year_row,
@@ -2918,8 +3069,8 @@ def build_annual_report(
         "has_any_budget": (planned_income_total > 0 or planned_expense_total > 0),
         "payment_breakdown": payment_breakdown,
         "reversals": [dict(r) for r in rev_rows],
-        "dues_summary": dues["summary"],
-        "dues_members": dues["all_rows"] if include_details else [],
+        "dues_summary": dues_summary,
+        "dues_members": dues_members,
         "year_head_uid": year_head["entry_uid"] if year_head else "—",
         "year_head_hash": year_head["entry_hash"] if year_head else "GENESIS",
         "global_head_hash": global_head["entry_hash"] if global_head else "GENESIS",
