@@ -1176,14 +1176,232 @@ dialog.fin-dialog::backdrop {
 }
 
 /* Reçu de cotisation & Bilan imprimable */
+/* Reçu officiel de cotisation ANEM Rabat */
+.fin-receipt-toolbar {
+  max-width: 580px;
+  margin: 0 auto 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+}
+
 .fin-receipt-sheet {
-  max-width: 680px;
+  max-width: 580px;
   margin: 0 auto;
   background: #fff;
-  border: 1.5px solid #CBE0D6;
+  border: 1px solid #D3E4DC;
   border-radius: 18px;
-  padding: 1.6rem 1.8rem;
-  box-shadow: 0 8px 28px rgba(15, 42, 34, 0.08);
+  overflow: hidden;
+  box-shadow: 0 12px 34px rgba(15, 42, 34, 0.1);
+}
+
+.fin-receipt-ribbon {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  height: 5px;
+}
+
+.fin-receipt-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 1.15rem 1.45rem;
+  background: linear-gradient(135deg, #0F4C3A 0%, #14634C 100%);
+  color: #fff;
+}
+
+.fin-receipt-org {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.fin-receipt-org img {
+  border-radius: 50%;
+  background: #fff;
+  padding: 2px;
+  flex-shrink: 0;
+}
+
+.fin-receipt-org strong {
+  display: block;
+  font-size: 1.05rem;
+  letter-spacing: 0.03em;
+  line-height: 1.15;
+}
+
+.fin-receipt-org span {
+  display: block;
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.fin-receipt-ref {
+  text-align: right;
+}
+
+.fin-receipt-ref span {
+  display: block;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.78);
+  font-weight: 700;
+}
+
+.fin-receipt-ref strong {
+  display: inline-block;
+  margin-top: 0.2rem;
+  padding: 0.18rem 0.55rem;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.16);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.92rem;
+  letter-spacing: 0.03em;
+}
+
+.fin-receipt-cancelled {
+  background: #FEF2F2;
+  color: #991B1B;
+  border-bottom: 1px solid #FECACA;
+  padding: 0.65rem 1.45rem;
+  font-size: 0.86rem;
+}
+
+.fin-receipt-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 1.15rem 1.45rem;
+  background: #F4FAF7;
+  border-bottom: 1px solid #DCEBE3;
+}
+
+.fin-receipt-hero-label {
+  display: block;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.fin-receipt-hero-amount {
+  font-size: clamp(1.55rem, 4.5vw, 1.95rem);
+  font-weight: 800;
+  color: var(--brand-green-dark);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  margin-top: 0.1rem;
+}
+
+.fin-receipt-stamp {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.38rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.fin-receipt-stamp--ok {
+  background: #DCFCE7;
+  color: #166534;
+  border: 1.5px solid #86EFAC;
+}
+
+.fin-receipt-stamp--warn {
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1.5px solid #FCD34D;
+}
+
+.fin-receipt-stamp--err {
+  background: #FEE2E2;
+  color: #991B1B;
+  border: 1.5px solid #FCA5A5;
+}
+
+.fin-receipt-rows {
+  margin: 0;
+  padding: 0.5rem 1.45rem;
+}
+
+.fin-receipt-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.68rem 0;
+  border-bottom: 1px dashed #E2ECE7;
+}
+
+.fin-receipt-row:last-child {
+  border-bottom: 0;
+}
+
+.fin-receipt-row dt {
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.fin-receipt-row dd {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink);
+  text-align: right;
+  word-break: break-word;
+}
+
+.fin-receipt-foot {
+  padding: 0.95rem 1.45rem 1.15rem;
+  background: #FAFDFB;
+  border-top: 1px solid #E2ECE7;
+}
+
+.fin-receipt-foot-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
+.fin-receipt-foot-meta > strong {
+  color: var(--brand-green-dark);
+}
+
+.fin-receipt-thanks {
+  margin: 0.6rem 0 0;
+  padding-top: 0.55rem;
+  border-top: 1px solid #ECF3EF;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+@media (max-width: 480px) {
+  .fin-receipt-top,
+  .fin-receipt-hero,
+  .fin-receipt-rows,
+  .fin-receipt-foot {
+    padding-inline: 1rem;
+  }
+
+  .fin-receipt-ref {
+    text-align: left;
+  }
 }
 
 .fin-receipt-header {
@@ -1195,35 +1413,6 @@ dialog.fin-dialog::backdrop {
   padding-bottom: 1rem;
   border-bottom: 2px solid var(--brand-green);
   margin-bottom: 1.2rem;
-}
-
-.fin-receipt-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 0.85rem;
-  margin-bottom: 1.2rem;
-}
-
-.fin-receipt-box {
-  background: #F6FAF8;
-  border: 1px solid #DFECE5;
-  border-radius: 12px;
-  padding: 0.75rem 0.95rem;
-}
-
-.fin-receipt-box dt {
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  font-weight: 700;
-  color: var(--ink-muted);
-  margin-bottom: 0.2rem;
-}
-
-.fin-receipt-box dd {
-  margin: 0;
-  font-size: 0.98rem;
-  font-weight: 700;
-  color: var(--ink);
 }
 
 .fin-signatures {
@@ -1345,6 +1534,11 @@ dialog.fin-dialog::backdrop {
     margin-bottom: 0.55rem !important;
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+
+  .fin-receipt-sheet {
+    padding: 0 !important;
+    max-width: 100% !important;
   }
 
   .fin-card-head {
