@@ -2212,6 +2212,7 @@
   // =========================================================================
   function initPage(root = document) {
     ensureVisibleImagesLoad(root);
+    initDrivePreviewGrid(root);
 
     // 5a. Fallback light-dismiss pour <dialog closedby="any"> sur Safari
     root.querySelectorAll('dialog[closedby="any"]').forEach(bindDialogLightDismiss);
@@ -3771,7 +3772,10 @@
     if (mvPrev) mvPrev.addEventListener('click', () => renderMediaSlide(mvIndex - 1));
     if (mvNext) mvNext.addEventListener('click', () => renderMediaSlide(mvIndex + 1));
     if (mvZoomBtn) mvZoomBtn.addEventListener('click', toggleZoom);
-    if (mvImg) mvImg.addEventListener('click', toggleZoom);
+    if (mvImg) {
+      mvImg.referrerPolicy = 'no-referrer';
+      mvImg.addEventListener('click', toggleZoom);
+    }
     if (mvRotateBtn) {
       mvRotateBtn.addEventListener('click', () => {
         if (!mvVideo || mvVideo.hidden) return;
@@ -3974,44 +3978,60 @@
     }
   }
 
-  // Aperçu Google Drive à la demande sur /galerie (0 ms de chargement tant qu'on n'a pas cliqué)
-  document.addEventListener('click', (e) => {
-    const toggleBtn = e.target.closest('[data-drive-toggle]');
-    if (toggleBtn) {
-      const shell = document.getElementById('drive-preview-shell');
-      if (!shell) return;
-      const opening = shell.hidden;
-      shell.hidden = !opening;
-      toggleBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
-      toggleBtn.textContent = opening ? "Masquer l'aperçu" : "Voir l'aperçu ici";
-      if (opening) {
-        const frame = shell.querySelector('[data-drive-iframe]');
-        const loader = shell.querySelector('[data-drive-loader]');
-        if (frame && !frame.getAttribute('src') && frame.dataset.driveId) {
-          if (loader) loader.hidden = false;
-          frame.addEventListener('load', () => { if (loader) loader.hidden = true; }, { once: true });
-          frame.src = `https://drive.google.com/embeddedfolderview?id=${encodeURIComponent(frame.dataset.driveId)}#grid`;
-        }
-        shell.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
-      return;
-    }
+  // Grille native de 10 aperçus Google Drive sur /galerie (chargée automatiquement sans bloquer la page)
+  function initDrivePreviewGrid(root = document) {
+    const grid = (root || document).querySelector('[data-drive-grid]');
+    if (!grid || grid.dataset.driveLoaded === '1' || grid.dataset.driveLoading === '1') return;
+    grid.dataset.driveLoading = '1';
 
-    const modeBtn = e.target.closest('[data-drive-mode]');
-    if (modeBtn) {
-      const shell = modeBtn.closest('#drive-preview-shell');
-      const frame = shell?.querySelector('[data-drive-iframe]');
-      const loader = shell?.querySelector('[data-drive-loader]');
-      const mode = modeBtn.dataset.driveMode === 'list' ? 'list' : 'grid';
-      if (!frame || !frame.dataset.driveId) return;
-      shell.querySelectorAll('[data-drive-mode]').forEach((b) => {
-        b.classList.toggle('is-active', b === modeBtn);
+    fetch('/api/galerie/drive-preview', { headers: { Accept: 'application/json' } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const items = data && Array.isArray(data.items) ? data.items : [];
+        if (!items.length) {
+          const body = grid.closest('.drive-preview-body');
+          if (body) body.hidden = true;
+          return;
+        }
+        const frag = document.createDocumentFragment();
+        items.forEach((item, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'drive-photo-tile';
+          btn.dataset.lightboxSrc = item.full;
+          btn.dataset.lightboxType = 'image';
+          btn.dataset.lightboxCaption = `${item.title || 'Souvenir ANEM Rabat'} — Album Google Drive ANEM Rabat`;
+          btn.dataset.lightboxGroup = 'drive-preview';
+          btn.setAttribute('aria-label', `Agrandir la photo ${idx + 1} : ${item.title || 'Souvenir ANEM Rabat'}`);
+
+          const img = document.createElement('img');
+          img.src = item.thumb;
+          img.alt = item.title || 'Souvenir ANEM Rabat';
+          img.loading = 'lazy';
+          img.decoding = 'async';
+          img.referrerPolicy = 'no-referrer';
+
+          const badge = document.createElement('span');
+          badge.className = 'drive-photo-zoom';
+          badge.setAttribute('aria-hidden', 'true');
+          badge.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
+
+          btn.appendChild(img);
+          btn.appendChild(badge);
+          frag.appendChild(btn);
+        });
+        grid.innerHTML = '';
+        grid.appendChild(frag);
+        grid.dataset.driveLoaded = '1';
+      })
+      .catch(() => {
+        const body = grid.closest('.drive-preview-body');
+        if (body) body.hidden = true;
+      })
+      .finally(() => {
+        delete grid.dataset.driveLoading;
       });
-      if (loader) loader.hidden = false;
-      frame.addEventListener('load', () => { if (loader) loader.hidden = true; }, { once: true });
-      frame.src = `https://drive.google.com/embeddedfolderview?id=${encodeURIComponent(frame.dataset.driveId)}#${mode}`;
-    }
-  });
+  }
 
   window.ANEM = window.ANEM || {};
   window.ANEM.initPage = initPage;

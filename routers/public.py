@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import asyncio
 from datetime import date
+import html as html_lib
 import re
 import secrets
+import threading
+import time
 from typing import List
 from urllib.parse import quote, urlencode
+import urllib.request
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
@@ -1319,6 +1323,103 @@ def event_ics(event_id: int):
     )
 
 
+_DRIVE_PREVIEW_CACHE: dict[str, tuple[float, dict]] = {}
+_DRIVE_PREVIEW_LOCK = threading.Lock()
+_DRIVE_PREVIEW_TTL = 1800.0  # 30 minutes
+_DRIVE_IMG_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".bmp")
+
+
+def _extract_drive_folder_id(url: str) -> str:
+    m = re.search(r"(?:/folders/|[?&]id=)([A-Za-z0-9_-]{10,})", (url or "").strip())
+    return m.group(1) if m else ""
+
+
+def _get_drive_preview_items(folder_id: str, limit: int = 10, allow_fetch: bool = True) -> dict | None:
+    """Retourne jusqu'à `limit` photos variées d'un dossier Google Drive public (cache 30 min)."""
+    if not folder_id:
+        return None
+    now = time.monotonic()
+    with _DRIVE_PREVIEW_LOCK:
+        cached = _DRIVE_PREVIEW_CACHE.get(folder_id)
+        if cached and (now - cached[0]) < _DRIVE_PREVIEW_TTL:
+            return cached[1]
+    if not allow_fetch:
+        return None
+
+    try:
+        req = urllib.request.Request(
+            f"https://drive.google.com/embeddedfolderview?id={folder_id}#grid",
+            headers={"User-Agent": "Mozilla/5.0 (compatible; ANEMRabat/1.0)"},
+        )
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            raw_html = resp.read().decode("utf-8", "ignore")
+    except Exception:
+        return {"items": [], "total_count": 0, "folder_id": folder_id}
+
+    raw_entries = re.findall(
+        r'id="entry-([A-Za-z0-9_-]{15,})".*?class="flip-entry-title">([^<]+)<',
+        raw_html,
+        flags=re.DOTALL,
+    )
+    total_count = len(raw_entries)
+    photos = []
+    for fid, raw_title in raw_entries:
+        title = html_lib.unescape(raw_title).strip()
+        low = title.lower()
+        if any(low.endswith(ext) for ext in _DRIVE_IMG_EXTS):
+            photos.append((fid, title))
+
+    # Si le dossier contient uniquement des fichiers sans extension image standard, garder les entrées brutes
+    source = photos if photos else raw_entries
+    picked = []
+    if source:
+        if len(source) <= limit:
+            picked = source
+        else:
+            step = len(source) / float(limit)
+            seen = set()
+            for i in range(limit):
+                idx = min(len(source) - 1, int(i * step))
+                fid, title = source[idx]
+                if fid not in seen:
+                    seen.add(fid)
+                    picked.append((fid, title))
+
+    items = []
+    for fid, title in picked:
+        clean_title = re.sub(r"\.[A-Za-z0-9]{2,5}$", "", title).replace("_", " ").strip() or "Photo ANEM Rabat"
+        items.append(
+            {
+                "id": fid,
+                "title": clean_title,
+                "thumb": f"https://drive.google.com/thumbnail?id={fid}&sz=w480",
+                "full": f"https://drive.google.com/thumbnail?id={fid}&sz=w1600",
+                "drive_url": f"https://drive.google.com/file/d/{fid}/view",
+            }
+        )
+
+    payload = {"items": items, "total_count": total_count, "folder_id": folder_id}
+    if items:
+        with _DRIVE_PREVIEW_LOCK:
+            _DRIVE_PREVIEW_CACHE[folder_id] = (now, payload)
+    return payload
+
+
+@router.get("/api/galerie/drive-preview")
+async def api_galerie_drive_preview():
+    """Charge en arrière-plan 10 aperçus photo du dossier Google Drive public (cache 30 min)."""
+    with db_session() as conn:
+        settings = get_settings_map(conn)
+    folder_id = _extract_drive_folder_id(settings.get("social_drive_album") or "")
+    if not folder_id:
+        return JSONResponse({"items": [], "total_count": 0, "folder_id": ""})
+    data = await asyncio.to_thread(_get_drive_preview_items, folder_id, 10, True)
+    return JSONResponse(
+        data or {"items": [], "total_count": 0, "folder_id": folder_id},
+        headers={"Cache-Control": "public, max-age=900"},
+    )
+
+
 @router.get("/galerie")
 def gallery_page(
     request: Request,
@@ -1348,9 +1449,8 @@ def gallery_page(
         )
 
     has_filters = bool(parsed_year is not None or parsed_album is not None or clean_type != "all")
-    drive_raw = (settings.get("social_drive_album") or "").strip()
-    drive_match = re.search(r"(?:/folders/|[?&]id=)([A-Za-z0-9_-]{10,})", drive_raw)
-    drive_folder_id = drive_match.group(1) if drive_match else ""
+    drive_folder_id = _extract_drive_folder_id(settings.get("social_drive_album") or "")
+    drive_preview = _get_drive_preview_items(drive_folder_id, limit=10, allow_fetch=False)
 
     return render_page(
         request,
@@ -1366,6 +1466,7 @@ def gallery_page(
             "media_counts": media_counts,
             "has_filters": has_filters,
             "drive_folder_id": drive_folder_id,
+            "drive_preview": drive_preview,
             "pagination": pagination,
             "page_url": lambda p: _page_url(
                 "/galerie",

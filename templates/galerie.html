@@ -215,22 +215,11 @@
           <div>
             <span class="drive-pill">+1 000 photos &amp; vidéos</span>
             <h2>Albums complets sur Google Drive</h2>
-            <p>Retrouvez tous les souvenirs en qualité originale, classés par événement.</p>
+            <p>Un aperçu de 10 souvenirs — ouvrez l'album complet en qualité originale sur Drive.</p>
           </div>
         </div>
 
         <div class="drive-showcase-actions">
-          {% if drive_folder_id %}
-          <button
-            type="button"
-            class="btn btn-outline btn-sm"
-            data-drive-toggle
-            aria-expanded="false"
-            aria-controls="drive-preview-shell"
-          >
-            Voir l'aperçu ici
-          </button>
-          {% endif %}
           <a href="{{ settings.social_drive_album }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">
             Ouvrir Google Drive &nearr;
           </a>
@@ -238,29 +227,46 @@
       </div>
 
       {% if drive_folder_id %}
-      <div id="drive-preview-shell" class="drive-preview-shell" hidden>
-        <div class="drive-preview-bar">
-          <div class="drive-mode-group" role="group" aria-label="Affichage du dossier Drive">
-            <button type="button" class="drive-mode-btn is-active" data-drive-mode="grid">Grille</button>
-            <button type="button" class="drive-mode-btn" data-drive-mode="list">Liste</button>
-          </div>
-          <a href="{{ settings.social_drive_album }}" target="_blank" rel="noopener noreferrer" class="inline-link" style="font-size:.82rem;">
-            Ouvrir en plein écran &nearr;
-          </a>
+      <div class="drive-preview-body">
+        <div
+          class="drive-photo-grid"
+          data-drive-grid
+          data-drive-loaded="{{ '1' if drive_preview and drive_preview['items'] else '0' }}"
+          aria-label="Aperçu de 10 photos Google Drive"
+        >
+          {% if drive_preview and drive_preview['items'] %}
+            {% for item in drive_preview['items'] %}
+            <button
+              type="button"
+              class="drive-photo-tile"
+              data-lightbox-src="{{ item.full }}"
+              data-lightbox-type="image"
+              data-lightbox-caption="{{ item.title }} — Album Google Drive ANEM Rabat"
+              data-lightbox-group="drive-preview"
+              aria-label="Agrandir la photo {{ loop.index }} : {{ item.title }}"
+            >
+              <img
+                src="{{ item.thumb }}"
+                alt="{{ item.title }}"
+                loading="lazy"
+                decoding="async"
+                referrerpolicy="no-referrer"
+              >
+              <span class="drive-photo-zoom" aria-hidden="true">{{ ico.expand() }}</span>
+            </button>
+            {% endfor %}
+          {% else %}
+            {% for _ in range(10) %}
+            <div class="drive-photo-tile drive-photo-tile--skeleton" aria-hidden="true"></div>
+            {% endfor %}
+          {% endif %}
         </div>
-        <div class="drive-frame-wrap">
-          <div class="drive-loader" data-drive-loader>
-            <span class="drive-spinner" aria-hidden="true"></span>
-            <span>Chargement de l'aperçu Google Drive…</span>
-          </div>
-          <iframe
-            class="drive-iframe"
-            data-drive-iframe
-            data-drive-id="{{ drive_folder_id }}"
-            title="Aperçu du dossier Google Drive ANEM Rabat"
-            loading="lazy"
-            referrerpolicy="no-referrer"
-          ></iframe>
+
+        <div class="drive-showcase-foot">
+          <span class="drive-foot-hint">Touchez une photo pour l'agrandir</span>
+          <a href="{{ settings.social_drive_album }}" target="_blank" rel="noopener noreferrer" class="inline-link">
+            Voir tout l'album sur Google Drive &nearr;
+          </a>
         </div>
       </div>
       {% endif %}
