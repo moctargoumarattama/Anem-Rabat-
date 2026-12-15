@@ -215,7 +215,12 @@
         {% for m in report.dues_members %}
         <tr>
           <td data-label="ID"><span class="fin-id-badge">{{ m.member_code }}</span></td>
-          <td data-label="Membre"><strong>{{ m.full_name }}</strong> <span class="muted">({{ m.profile_status }})</span></td>
+          <td data-label="Membre">
+            <div class="fin-cell-val">
+              <div><strong>{{ m.full_name }}</strong> <span class="muted">({{ m.profile_status }})</span></div>
+              {% if m.whatsapp %}<a href="{{ wa_url(m.whatsapp, 'Salam ' ~ m.full_name ~ ', ') }}" target="_blank" rel="noopener noreferrer" class="fin-wa-link fin-no-print" style="font-size:.78rem;">{{ m.whatsapp_display }}</a>{% endif %}
+            </div>
+          </td>
           <td data-label="État">{{ 'Dispensé' if m.dues_status == 'Exonéré' else m.dues_status }}</td>
           <td data-label="Payé" class="fin-num">{{ format_dh(m.paid_cents) }}</td>
           <td data-label="Reste" class="fin-num">{{ format_dh(m.remaining_cents) }}</td>

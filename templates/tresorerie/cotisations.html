@@ -116,7 +116,7 @@
                 <strong>{{ m.full_name }}</strong>
               </div>
               <div style="font-size:.78rem;color:var(--ink-muted);">
-                {{ m.profile_status }}{% if m.school %} · {{ m.school }}{% endif %}{% if m.whatsapp_display %} · {{ m.whatsapp_display }}{% endif %}
+                {{ m.profile_status }}{% if m.school %} · {{ m.school }}{% endif %}{% if m.whatsapp %} · <a href="{{ wa_url(m.whatsapp, 'Salam ' ~ m.full_name ~ ', ') }}" target="_blank" rel="noopener noreferrer" class="fin-wa-link" title="Contacter sur WhatsApp">{{ m.whatsapp_display }}</a>{% endif %}
               </div>
             </div>
           </td>

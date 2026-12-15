@@ -162,7 +162,11 @@
               <strong>Inscrits ({{ regs|length }}) :</strong>
               <ul>
                 {% for r in regs %}
-                <li><code style="font-size:.82rem;color:#0F4C3A;background:#E8F4EE;padding:.1rem .4rem;border-radius:6px;font-weight:700;">{{ r.member_code }}</code> {{ r.full_name }} — {{ r.school }} ({{ r.field_of_study }}) — {{ r.whatsapp_display }}</li>
+                <li>
+                  <code style="font-size:.82rem;color:#0F4C3A;background:#E8F4EE;padding:.1rem .4rem;border-radius:6px;font-weight:700;">{{ r.member_code }}</code>
+                  {{ r.full_name }}{% if r.school %} — {{ r.school }}{% endif %}{% if r.field_of_study %} ({{ r.field_of_study }}){% endif %}
+                  {% if r.whatsapp %} — <a href="{{ wa_url(r.whatsapp) }}" target="_blank" rel="noopener noreferrer" class="inline-link">{{ r.whatsapp_display }}</a>{% endif %}
+                </li>
                 {% endfor %}
               </ul>
             </div>

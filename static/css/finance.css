@@ -823,6 +823,18 @@
   white-space: nowrap;
 }
 
+.fin-wa-link {
+  color: #15803D;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.fin-wa-link:hover {
+  text-decoration: underline;
+  color: #0F5E2B;
+}
+
 /* Barres visuelles Prévu vs Réel (CSS pur, zéro librairie) */
 .fin-grid-2 {
   display: grid;

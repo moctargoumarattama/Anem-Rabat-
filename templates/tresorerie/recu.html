@@ -37,6 +37,9 @@
       <div style="font-size:.8rem;color:var(--ink-muted);margin-top:.2rem;">
         <span class="fin-id-badge" style="margin-right:.25rem;">{{ receipt.member_code }}</span>
         {{ receipt.member_status_snapshot }}{% if receipt.school %} · {{ receipt.school }}{% endif %}
+        {% if receipt.whatsapp_url and receipt.whatsapp_display %}
+        · <a href="{{ receipt.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="fin-wa-link fin-no-print">{{ receipt.whatsapp_display }}</a>
+        {% endif %}
       </div>
     </div>
     <div class="fin-receipt-box">

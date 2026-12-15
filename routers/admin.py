@@ -637,7 +637,7 @@ def admin_events(
                 f"""
                 SELECT er.event_id,
                        COALESCE(NULLIF(TRIM(m.member_code), ''), 'ANEM-' || printf('%04d', m.id)) AS member_code,
-                       m.full_name, m.school, m.field_of_study, m.whatsapp_display
+                       m.full_name, m.school, m.field_of_study, m.whatsapp, m.whatsapp_display
                 FROM event_registrations er
                 JOIN members m ON m.id = er.member_id
                 WHERE er.event_id IN ({placeholders})

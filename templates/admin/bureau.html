@@ -134,7 +134,7 @@
           <div>
             <strong>{{ m.full_name }}</strong> — <span class="muted-small">{{ m.role }}</span>
             <p class="muted-small">
-              {% if m.whatsapp_display %}WhatsApp : {{ m.whatsapp_display }}{% else %}<em>Aucun numéro WhatsApp renseigné</em>{% endif %}
+              {% if m.whatsapp_display %}WhatsApp : <a href="{{ wa_url(m.whatsapp) }}" target="_blank" rel="noopener noreferrer" class="inline-link">{{ m.whatsapp_display }}</a>{% else %}<em>Aucun numéro WhatsApp renseigné</em>{% endif %}
             </p>
           </div>
         </div>
