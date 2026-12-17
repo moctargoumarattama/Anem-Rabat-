@@ -1,8 +1,8 @@
 /* Service Worker PWA — ANEM Rabat (Zéro écran blanc, gestion réseau 4G/hors-ligne, SWR rapide) */
-const CACHE_NAME = 'anem-rabat-pwa-v66';
+const CACHE_NAME = 'anem-rabat-pwa-v67';
 const CORE_ASSETS = [
   '/offline',
-  '/static/css/main.css?v=56',
+  '/static/css/main.css?v=57',
   '/static/js/app.js?v=55',
   '/static/js/checklist.js?v=12',
   '/static/uploads/brand/logo-anem.webp',
