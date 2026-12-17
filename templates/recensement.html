@@ -87,18 +87,30 @@
           <span class="field-error-msg" id="rec-wa-err" role="alert" aria-live="polite"></span>
         </div>
         <div class="field">
-          <label for="rec-email">Email <span class="muted-small">(optionnel)</span></label>
-          <input type="email" id="rec-email" name="email" autocomplete="email" maxlength="120" placeholder="exemple@gmail.com">
+          <label for="rec-email">Email <span aria-hidden="true">*</span></label>
+          <input type="email" id="rec-email" name="email" required autocomplete="email" maxlength="120" placeholder="exemple@gmail.com">
         </div>
       </div>
 
       <fieldset class="cs-fieldset">
-        <legend>Votre statut <span class="muted-small">(optionnel)</span></legend>
+        <legend>Votre statut <span aria-hidden="true">*</span></legend>
         <div class="cs-pills cs-pills--4">
           {% for st in statuses %}
           <label class="cs-pill cs-pill--compact">
-            <input type="radio" name="profile_status" value="{{ st }}" {% if loop.first %}checked{% endif %}>
+            <input type="radio" name="profile_status" value="{{ st }}" required>
             <span><strong>{{ st }}</strong></span>
+          </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+
+      <fieldset class="cs-fieldset">
+        <legend>Type de logement <span aria-hidden="true">*</span></legend>
+        <div class="cs-pills cs-pills--3">
+          {% for ht in housing_types %}
+          <label class="cs-pill cs-pill--compact">
+            <input type="radio" name="housing_type" value="{{ ht }}" required>
+            <span><strong>{{ ht }}</strong></span>
           </label>
           {% endfor %}
         </div>
@@ -122,13 +134,13 @@
         </div>
 
         <div class="field">
-          <label for="rec-school"><span data-rec-school-label>École / Faculté</span> <span class="muted-small">(optionnel)</span></label>
+          <label for="rec-school"><span data-rec-school-label>École / Faculté</span> <span data-rec-school-req class="muted-small">(optionnel)</span></label>
           <input type="text" id="rec-school" name="school" maxlength="120" placeholder="Ex : FSR, ENSIAS, Sup MTI…">
         </div>
       </div>
 
       <div class="field">
-        <label for="rec-field"><span data-rec-field-label>Filière</span> <span class="muted-small">(optionnel)</span></label>
+        <label for="rec-field"><span data-rec-field-label>Filière</span> <span data-rec-field-req class="muted-small">(optionnel)</span></label>
         <input type="text" id="rec-field" name="field_of_study" maxlength="120" placeholder="Ex : Informatique, Médecine, Droit, Gestion…">
       </div>
 

@@ -4260,8 +4260,18 @@ progress::-moz-progress-bar { background: var(--brand-green); border-radius: 999
   color: #2B493E;
 }
 
+.cs-pills--3 {
+  grid-template-columns: 1fr;
+}
+
 .cs-pills--4 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 520px) {
+  .cs-pills--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 @media (min-width: 600px) {

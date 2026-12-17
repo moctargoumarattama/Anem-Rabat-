@@ -30,6 +30,7 @@ from media import delete_upload_file, save_uploaded_image, save_uploaded_video
 from models import (
     AD_TOKEN_MAX_FAILS,
     AD_TOKEN_WINDOW_MINUTES,
+    MEMBER_HOUSING_TYPES,
     MEMBER_PROFILE_STATUSES,
     SERVICE_CATEGORIES,
     TRAVEL_AD_TYPES,
@@ -1612,6 +1613,7 @@ def recensement_page(request: Request, ok: str = Query(default="")):
         "recensement.html",
         {
             "statuses": MEMBER_PROFILE_STATUSES,
+            "housing_types": MEMBER_HOUSING_TYPES,
             "done": done,
             "member_code": member_code,
             "member_name": member_name,
@@ -1631,7 +1633,8 @@ def recensement_submit(
     whatsapp: str = Form(...),
     email: str = Form(""),
     district: str = Form(""),
-    profile_status: str = Form("Étudiant"),
+    profile_status: str = Form(""),
+    housing_type: str = Form(""),
     school: str = Form(""),
     field_of_study: str = Form(""),
     website: str = Form(""),  # Honeypot anti-spam
@@ -1647,8 +1650,31 @@ def recensement_submit(
         return RedirectResponse("/recensement", status_code=303)
 
     clean_email = email.strip()
-    if clean_email and ("@" not in clean_email or "." not in clean_email.split("@")[-1]):
-        flash(request, "L'adresse email semble invalide (ou laissez le champ vide).", "error")
+    email_parts = clean_email.split("@")
+    if (
+        not clean_email
+        or len(email_parts) != 2
+        or not email_parts[0]
+        or "." not in email_parts[1]
+        or len(email_parts[1].split(".")[-1]) < 2
+    ):
+        flash(request, "Veuillez indiquer une adresse email valide.", "error")
+        return RedirectResponse("/recensement", status_code=303)
+
+    clean_status = profile_status.strip()
+    if clean_status not in MEMBER_PROFILE_STATUSES:
+        flash(request, "Veuillez sélectionner votre statut.", "error")
+        return RedirectResponse("/recensement", status_code=303)
+
+    clean_housing = housing_type.strip()
+    if clean_housing not in MEMBER_HOUSING_TYPES:
+        flash(request, "Veuillez sélectionner votre type de logement.", "error")
+        return RedirectResponse("/recensement", status_code=303)
+
+    clean_school = school.strip()
+    clean_field = field_of_study.strip()
+    if clean_status == "Étudiant" and (len(clean_school) < 2 or len(clean_field) < 2):
+        flash(request, "Pour un étudiant, l'école / faculté et la filière sont obligatoires.", "error")
         return RedirectResponse("/recensement", status_code=303)
 
     full_name = f"{fn} {ln}".strip()
@@ -1662,11 +1688,12 @@ def recensement_submit(
                 conn,
                 full_name=full_name,
                 whatsapp=whatsapp,
-                school=school,
-                field_of_study=field_of_study,
+                school=clean_school,
+                field_of_study=clean_field,
                 email=clean_email,
                 district=district,
-                profile_status=profile_status,
+                profile_status=clean_status,
+                housing_type=clean_housing,
             )
             member_code = get_member_code(conn, member_id)
     except ValueError as exc:

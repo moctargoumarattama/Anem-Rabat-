@@ -530,6 +530,12 @@ MEMBER_PROFILE_STATUSES: tuple[str, ...] = (
     "Autre",
 )
 
+MEMBER_HOUSING_TYPES: tuple[str, ...] = (
+    "Appartement",
+    "Cité universitaire",
+    "Campus",
+)
+
 
 def format_member_code(member_id: int) -> str:
     """Formate l'identifiant unique permanent d'un membre (ex: ANEM-0001)."""
@@ -554,6 +560,7 @@ def upsert_member(
     email: str = "",
     district: str = "",
     profile_status: str = "",
+    housing_type: str = "",
 ) -> tuple[int, bool]:
     normalized = normalize_whatsapp(whatsapp)
     if len(normalized) < 8:
@@ -568,9 +575,12 @@ def upsert_member(
     clean_status = profile_status.strip()
     if clean_status and clean_status not in MEMBER_PROFILE_STATUSES:
         clean_status = "Étudiant"
+    clean_housing = housing_type.strip()
+    if clean_housing and clean_housing not in MEMBER_HOUSING_TYPES:
+        clean_housing = ""
 
     existing = conn.execute(
-        "SELECT id, member_code, full_name, school, field_of_study, email, district, profile_status FROM members WHERE whatsapp = ?",
+        "SELECT id, member_code, full_name, school, field_of_study, email, district, profile_status, housing_type FROM members WHERE whatsapp = ?",
         (normalized,),
     ).fetchone()
     if existing:
@@ -585,6 +595,7 @@ def upsert_member(
                 email = ?,
                 district = ?,
                 profile_status = ?,
+                housing_type = ?,
                 whatsapp_display = ?,
                 updated_at = datetime('now')
             WHERE id = ?
@@ -597,6 +608,7 @@ def upsert_member(
                 clean_email or existing["email"],
                 clean_district or existing["district"],
                 clean_status or existing["profile_status"] or "Étudiant",
+                clean_housing or existing["housing_type"] or "",
                 display,
                 existing["id"],
             ),
@@ -607,9 +619,9 @@ def upsert_member(
         """
         INSERT INTO members (
             full_name, school, field_of_study, whatsapp, whatsapp_display,
-            email, district, profile_status
+            email, district, profile_status, housing_type
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             clean_name,
@@ -620,6 +632,7 @@ def upsert_member(
             clean_email,
             clean_district,
             clean_status or "Étudiant",
+            clean_housing,
         ),
     )
     new_id = int(cur.lastrowid)

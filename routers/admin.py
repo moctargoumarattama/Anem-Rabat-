@@ -54,6 +54,7 @@ from posters import generate_qr_png_bytes
 from models import (
     ADMIN_LOGIN_MAX_FAILS,
     ADMIN_LOGIN_WINDOW_MINUTES,
+    MEMBER_HOUSING_TYPES,
     MEMBER_PROFILE_STATUSES,
     SERVICE_CATEGORIES,
     TRAVEL_AD_TYPES,
@@ -334,9 +335,9 @@ def admin_members(
             like = f"%{clean_q}%"
             conds.append(
                 "(m.member_code LIKE ? OR m.full_name LIKE ? OR m.school LIKE ? OR m.field_of_study LIKE ? "
-                "OR m.whatsapp LIKE ? OR m.email LIKE ? OR m.district LIKE ? OR m.profile_status LIKE ?)"
+                "OR m.whatsapp LIKE ? OR m.email LIKE ? OR m.district LIKE ? OR m.profile_status LIKE ? OR m.housing_type LIKE ?)"
             )
-            params.extend([like, like, like, like, like, like, like, like])
+            params.extend([like, like, like, like, like, like, like, like, like])
         where = f"WHERE {' AND '.join(conds)}" if conds else ""
 
         total = conn.execute(f"SELECT COUNT(*) FROM members m {where}", params).fetchone()[0]
@@ -363,6 +364,7 @@ def admin_members(
             "member_stats": member_stats,
             "members": [dict(r) for r in rows],
             "statuses": MEMBER_PROFILE_STATUSES,
+            "housing_types": MEMBER_HOUSING_TYPES,
             "status_filter": clean_status,
             "search_query": clean_q,
             "pagination": pagination,
@@ -395,7 +397,7 @@ def admin_members_export_csv(request: Request):
         rows = conn.execute(
             """
             SELECT COALESCE(NULLIF(TRIM(m.member_code), ''), 'ANEM-' || printf('%04d', m.id)) AS member_code,
-                   m.full_name, m.profile_status, m.district, m.school, m.field_of_study,
+                   m.full_name, m.profile_status, m.housing_type, m.district, m.school, m.field_of_study,
                    m.email, m.whatsapp_display, m.created_at,
                    (SELECT COUNT(*) FROM event_registrations er WHERE er.member_id = m.id) AS events_count
             FROM members m
@@ -410,6 +412,7 @@ def admin_members_export_csv(request: Request):
         "ID Membre",
         "Nom complet",
         "Statut",
+        "Type de logement",
         "Quartier",
         "École / Entreprise",
         "Filière / Métier",
@@ -423,6 +426,7 @@ def admin_members_export_csv(request: Request):
             _safe_csv_cell(r["member_code"]),
             _safe_csv_cell(r["full_name"]),
             _safe_csv_cell(r["profile_status"] or "Étudiant"),
+            _safe_csv_cell(r["housing_type"] or ""),
             _safe_csv_cell(r["district"] or ""),
             _safe_csv_cell(r["school"] or ""),
             _safe_csv_cell(r["field_of_study"] or ""),
@@ -452,6 +456,7 @@ def admin_member_create(
     email: str = Form(""),
     district: str = Form(""),
     profile_status: str = Form("Étudiant"),
+    housing_type: str = Form(""),
     school: str = Form(""),
     field_of_study: str = Form(""),
 ):
@@ -470,6 +475,7 @@ def admin_member_create(
                 email=email,
                 district=district,
                 profile_status=profile_status,
+                housing_type=housing_type,
             )
             member_code = get_member_code(conn, member_id)
         except ValueError as exc:
@@ -494,6 +500,7 @@ def admin_member_update(
     email: str = Form(""),
     district: str = Form(""),
     profile_status: str = Form("Étudiant"),
+    housing_type: str = Form(""),
     school: str = Form(""),
     field_of_study: str = Form(""),
 ):
@@ -508,6 +515,7 @@ def admin_member_update(
     clean_email = email.strip()[:120]
     clean_district = district.strip()[:80]
     clean_status = profile_status.strip() if profile_status.strip() in MEMBER_PROFILE_STATUSES else "Étudiant"
+    clean_housing = housing_type.strip() if housing_type.strip() in MEMBER_HOUSING_TYPES else ""
     wa_norm = normalize_whatsapp(whatsapp)
     if len(clean_name) < 2:
         flash(request, "Veuillez renseigner le nom complet.", "error")
@@ -536,7 +544,7 @@ def admin_member_update(
             """
             UPDATE members
             SET full_name = ?, school = ?, field_of_study = ?,
-                email = ?, district = ?, profile_status = ?,
+                email = ?, district = ?, profile_status = ?, housing_type = ?,
                 whatsapp = ?, whatsapp_display = ?, updated_at = datetime('now')
             WHERE id = ?
             """,
@@ -547,6 +555,7 @@ def admin_member_update(
                 clean_email,
                 clean_district,
                 clean_status,
+                clean_housing,
                 wa_norm,
                 wa_disp,
                 member_id,

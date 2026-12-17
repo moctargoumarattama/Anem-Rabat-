@@ -171,6 +171,7 @@ CREATE TABLE IF NOT EXISTS members (
     email TEXT NOT NULL DEFAULT '',
     district TEXT NOT NULL DEFAULT '',
     profile_status TEXT NOT NULL DEFAULT 'Étudiant',
+    housing_type TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -649,6 +650,8 @@ def init_db() -> None:
             conn.execute("ALTER TABLE members ADD COLUMN district TEXT NOT NULL DEFAULT ''")
         if "profile_status" not in mem_cols:
             conn.execute("ALTER TABLE members ADD COLUMN profile_status TEXT NOT NULL DEFAULT 'Étudiant'")
+        if "housing_type" not in mem_cols:
+            conn.execute("ALTER TABLE members ADD COLUMN housing_type TEXT NOT NULL DEFAULT ''")
         # Attribue un ID permanent ANEM-0001, ANEM-0002... à tout membre existant sans code
         conn.execute(
             """
@@ -678,6 +681,7 @@ def init_db() -> None:
         )
         conn.execute("CREATE INDEX IF NOT EXISTS idx_members_district ON members (district)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_members_status ON members (profile_status)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_members_housing ON members (housing_type)")
 
         # Clé de configuration permettant de basculer publication directe / validation manuelle
         conn.execute(

@@ -2792,6 +2792,7 @@
           };
           setVal('#em-name', btn.dataset.memberName);
           setVal('#em-status', btn.dataset.memberStatus || 'Étudiant');
+          setVal('#em-housing', btn.dataset.memberHousing || '');
           setVal('#em-district', btn.dataset.memberDistrict);
           setVal('#em-email', btn.dataset.memberEmail);
           setVal('#em-school', btn.dataset.memberSchool);
@@ -3378,8 +3379,10 @@
     if (recForm && recForm.dataset.statusBound !== '1') {
       recForm.dataset.statusBound = '1';
       const schoolLabel = recForm.querySelector('[data-rec-school-label]');
+      const schoolReq = recForm.querySelector('[data-rec-school-req]');
       const schoolInput = recForm.querySelector('#rec-school');
       const fieldLabel = recForm.querySelector('[data-rec-field-label]');
+      const fieldReq = recForm.querySelector('[data-rec-field-req]');
       const fieldInput = recForm.querySelector('#rec-field');
       const labelsByStatus = {
         'Étudiant': {
@@ -3387,39 +3390,72 @@
           schoolPh: 'Ex : FSR, ENSIAS, Sup MTI…',
           field: 'Filière',
           fieldPh: 'Ex : Informatique, Médecine, Droit, Gestion…',
+          required: true,
         },
         'Stagiaire': {
           school: "Structure d'accueil / École",
           schoolPh: 'Ex : ONCF, OCP, Cabinet, ENSIAS…',
           field: 'Domaine de stage',
           fieldPh: 'Ex : Développement web, Finance, Génie civil…',
+          required: false,
         },
         'Travailleur': {
           school: 'Entreprise / Organisation',
           schoolPh: 'Ex : Bank of Africa, Cabinet, Indépendant…',
           field: 'Métier / Domaine',
           fieldPh: 'Ex : Ingénieur, Comptable, Commerce, Santé…',
+          required: false,
         },
         'Autre': {
           school: 'Établissement / Organisation',
           schoolPh: 'Ex : Association, Entreprise…',
           field: 'Activité / Domaine',
           fieldPh: 'Ex : Entrepreneuriat, Recherche…',
+          required: false,
         },
       };
-      const syncStatusLabels = (status) => {
-        const cfg = labelsByStatus[status] || labelsByStatus['Étudiant'];
+      const syncStatusFields = (status) => {
+        const cfg = labelsByStatus[status] || {
+          school: 'École / Faculté',
+          schoolPh: 'Ex : FSR, ENSIAS, Sup MTI…',
+          field: 'Filière',
+          fieldPh: 'Ex : Informatique, Médecine, Droit, Gestion…',
+          required: false,
+        };
+        const isReq = Boolean(cfg.required);
         if (schoolLabel) schoolLabel.textContent = cfg.school;
-        if (schoolInput) schoolInput.placeholder = cfg.schoolPh;
+        if (schoolInput) {
+          schoolInput.placeholder = cfg.schoolPh;
+          schoolInput.required = isReq;
+          if (isReq) schoolInput.setAttribute('minlength', '2');
+          else schoolInput.removeAttribute('minlength');
+        }
+        if (schoolReq) {
+          schoolReq.textContent = isReq ? '*' : '(optionnel)';
+          schoolReq.classList.toggle('muted-small', !isReq);
+          schoolReq.setAttribute('aria-hidden', isReq ? 'true' : 'false');
+        }
         if (fieldLabel) fieldLabel.textContent = cfg.field;
-        if (fieldInput) fieldInput.placeholder = cfg.fieldPh;
+        if (fieldInput) {
+          fieldInput.placeholder = cfg.fieldPh;
+          fieldInput.required = isReq;
+          if (isReq) fieldInput.setAttribute('minlength', '2');
+          else fieldInput.removeAttribute('minlength');
+        }
+        if (fieldReq) {
+          fieldReq.textContent = isReq ? '*' : '(optionnel)';
+          fieldReq.classList.toggle('muted-small', !isReq);
+          fieldReq.setAttribute('aria-hidden', isReq ? 'true' : 'false');
+        }
       };
+      let checkedStatus = '';
       recForm.querySelectorAll('input[name="profile_status"]').forEach((radio) => {
         radio.addEventListener('change', () => {
-          if (radio.checked) syncStatusLabels(radio.value);
+          if (radio.checked) syncStatusFields(radio.value);
         });
-        if (radio.checked) syncStatusLabels(radio.value);
+        if (radio.checked) checkedStatus = radio.value;
       });
+      syncStatusFields(checkedStatus);
     }
   }
 

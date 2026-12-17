@@ -28,11 +28,22 @@
         </div>
       </div>
       <div class="form-row-3">
-        <div class="field"><label for="m-email">Email (optionnel)</label><input type="email" id="m-email" name="email" placeholder="exemple@gmail.com"></div>
+        <div class="field"><label for="m-email">Email</label><input type="email" id="m-email" name="email" placeholder="exemple@gmail.com"></div>
+        <div class="field">
+          <label for="m-housing">Type de logement</label>
+          <select id="m-housing" name="housing_type">
+            <option value="">— Non précisé —</option>
+            {% for ht in housing_types %}
+            <option value="{{ ht }}">{{ ht }}</option>
+            {% endfor %}
+          </select>
+        </div>
         <div class="field"><label for="m-district">Quartier (optionnel)</label><input type="text" id="m-district" name="district" placeholder="Agdal, Al Irfane, Salé…"></div>
-        <div class="field"><label for="m-school">École / Entreprise (optionnel)</label><input type="text" id="m-school" name="school" placeholder="FSR, ENSIAS, Sup MTI…"></div>
       </div>
-      <div class="field"><label for="m-field">Filière / Métier (optionnel)</label><input type="text" id="m-field" name="field_of_study" placeholder="Informatique, Médecine, Comptable…"></div>
+      <div class="form-row-2">
+        <div class="field"><label for="m-school">École / Entreprise</label><input type="text" id="m-school" name="school" placeholder="FSR, ENSIAS, Sup MTI…"></div>
+        <div class="field"><label for="m-field">Filière / Métier</label><input type="text" id="m-field" name="field_of_study" placeholder="Informatique, Médecine, Comptable…"></div>
+      </div>
       <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
     </form>
   </div>
@@ -78,7 +89,7 @@
         <tr>
           <th>ID</th>
           <th>Nom &amp; Statut</th>
-          <th>Quartier</th>
+          <th>Quartier &amp; Logement</th>
           <th>École / Filière ou Métier</th>
           <th>Contact</th>
           <th>Action</th>
@@ -94,7 +105,12 @@
             <div>{{ m.full_name }}</div>
             <span class="chip chip--xs" style="margin-top:0.2rem;">{{ m.profile_status or 'Étudiant' }}</span>
           </th>
-          <td data-label="Quartier">{{ m.district or '—' }}</td>
+          <td data-label="Logement">
+            {% if m.housing_type %}<span class="chip chip--xs">{{ m.housing_type }}</span>{% endif %}
+            {% if m.housing_type and m.district %}<br>{% endif %}
+            {% if m.district %}<span class="muted-small">{{ m.district }}</span>{% endif %}
+            {% if not m.housing_type and not m.district %}—{% endif %}
+          </td>
           <td data-label="École / Filière">
             {% if m.school %}<strong>{{ m.school }}</strong>{% endif %}
             {% if m.school and m.field_of_study %}<br>{% endif %}
@@ -114,6 +130,7 @@
                 data-member-code="{{ m.member_code }}"
                 data-member-name="{{ m.full_name }}"
                 data-member-status="{{ m.profile_status or 'Étudiant' }}"
+                data-member-housing="{{ m.housing_type or '' }}"
                 data-member-district="{{ m.district or '' }}"
                 data-member-email="{{ m.email or '' }}"
                 data-member-school="{{ m.school or '' }}"
@@ -229,17 +246,28 @@
       </div>
       <div class="form-row-2">
         <div class="field">
+          <label for="em-housing">Type de logement</label>
+          <select id="em-housing" name="housing_type">
+            <option value="">— Non précisé —</option>
+            {% for ht in housing_types %}
+            <option value="{{ ht }}">{{ ht }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
           <label for="em-district">Quartier</label>
           <input type="text" id="em-district" name="district">
         </div>
+      </div>
+      <div class="form-row-2">
         <div class="field">
           <label for="em-school">École / Entreprise</label>
           <input type="text" id="em-school" name="school">
         </div>
-      </div>
-      <div class="field">
-        <label for="em-field">Filière / Métier</label>
-        <input type="text" id="em-field" name="field_of_study">
+        <div class="field">
+          <label for="em-field">Filière / Métier</label>
+          <input type="text" id="em-field" name="field_of_study">
+        </div>
       </div>
       <button type="submit" class="btn btn-primary btn-block">Enregistrer</button>
     </form>
