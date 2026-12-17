@@ -136,101 +136,17 @@
   </div>
 </section>
 
-<!-- 3. À la une : onglets Événements & Logements (carrousel horizontal auto-défilant sur mobile) -->
-<section class="section section--tinted section--tight">
+<!-- 3. Logements récents (carrousel horizontal auto-défilant sur mobile, grille sur PC) -->
+<section class="section section--tinted section--tight" aria-labelledby="home-housing-heading">
   <div class="container">
     <div class="section-head section-head--row">
-      <div class="tab-bar tab-bar--surface" role="tablist" aria-label="Actualités de l'association">
-        <button
-          type="button"
-          role="tab"
-          class="tab-btn-surface is-active"
-          id="home-tab-events"
-          aria-selected="true"
-          aria-controls="home-panel-events"
-          data-more-target="home-tab-more-link"
-          data-more-href="/evenements"
-          data-more-label="Tout l'agenda"
-        >
-          Prochains événements ({{ stats.upcoming_events }})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          class="tab-btn-surface"
-          id="home-tab-housing"
-          aria-selected="false"
-          aria-controls="home-panel-housing"
-          data-more-target="home-tab-more-link"
-          data-more-href="/logement"
-          data-more-label="Tous les logements"
-        >
-          Logements récents ({{ stats.housing_active }})
-        </button>
-      </div>
-      <a href="/evenements" id="home-tab-more-link" class="section-more-link">
-        <span>Tout l'agenda</span> {{ ico.arrow_right() }}
+      <h2 id="home-housing-heading" style="margin:0;">Logements récents ({{ stats.housing_active }})</h2>
+      <a href="/logement" class="section-more-link">
+        <span>Tous les logements</span> {{ ico.arrow_right() }}
       </a>
     </div>
 
-    <div id="home-panel-events" role="tabpanel" aria-labelledby="home-tab-events">
-      {% if upcoming_events %}
-      {% set home_ev_count = upcoming_events | length %}
-      <div
-        class="events-grid home-carousel-track {% if home_ev_count == 1 %}events-grid--1{% elif home_ev_count == 2 %}events-grid--2{% else %}events-grid--3{% endif %}"
-        data-mobile-carousel="4500"
-        role="region"
-        aria-label="Prochains événements ANEM Rabat"
-        tabindex="0"
-      >
-        {% for ev in upcoming_events %}
-        <article class="event-card {% if home_ev_count == 1 %}event-card--horizontal{% endif %}">
-          {% if ev.image_path %}
-          <button
-            type="button"
-            class="event-thumb media-expand-wrap"
-            data-lightbox-src="{{ ev.image_path }}"
-            data-lightbox-caption="{{ ev.title }} — {{ ev.date_fr }}"
-            data-lightbox-group="home-events"
-            aria-label="Agrandir la photo : {{ ev.title }}"
-          >
-            <img src="{{ ev.image_path }}" alt="{{ ev.title }}" width="640" height="360" loading="eager" decoding="async">
-            {% if ev.countdown_label %}
-            <span class="countdown-pill">{{ ev.countdown_label }}</span>
-            {% endif %}
-            <span class="expand-pill">{{ ico.expand() }} Agrandir</span>
-          </button>
-          {% endif %}
-          <div class="event-body">
-            <div class="event-badges">
-              {% if not ev.image_path and ev.countdown_label %}
-              <span class="countdown-badge-inline">{{ ev.countdown_label }}</span>
-              {% endif %}
-              <span class="date-badge">{{ ev.date_fr }}</span>
-            </div>
-            <h3><a href="/evenements#event-{{ ev.id }}" class="event-title-link">{{ ev.title }}</a></h3>
-            <p class="meta-line"><strong>Heure :</strong> {{ ev.start_time }} – {{ ev.end_time }}</p>
-            <p class="meta-line"><strong>Lieu :</strong> {{ ev.location }}</p>
-            <div class="card-actions">
-              <a href="/evenements#event-{{ ev.id }}" class="btn btn-primary btn-sm">S'inscrire</a>
-              <a href="/evenements/{{ ev.id }}/calendar.ics" class="btn btn-outline btn-sm">{{ ico.calendar() }} Agenda</a>
-            </div>
-          </div>
-        </article>
-        {% endfor %}
-      </div>
-      {% if home_ev_count > 1 %}
-      <div class="carousel-dots" data-carousel-dots aria-label="Navigation des événements"></div>
-      {% endif %}
-      {% else %}
-      <div class="empty-box">
-        <p>Aucun événement prévu pour les prochains jours.</p>
-        <a href="/evenements?tab=archives" class="btn btn-outline btn-sm">Voir les archives</a>
-      </div>
-      {% endif %}
-    </div>
-
-    <div id="home-panel-housing" role="tabpanel" aria-labelledby="home-tab-housing" hidden>
+    <div id="home-panel-housing">
       {% if housing_preview %}
       {% set home_h_count = housing_preview | length %}
       <div

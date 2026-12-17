@@ -243,7 +243,7 @@ def sitemap_xml(request: Request):
 def home(request: Request):
     with db_session() as conn:
         settings = get_settings_map(conn)
-        upcoming_events, _, upcoming_total, _ = list_events_paginated(conn, tab="upcoming", page=1, per_page=3)
+        upcoming_events, _, upcoming_total, _ = list_events_paginated(conn, tab="upcoming", page=1, per_page=1)
         housing_preview, housing_pag = list_active_housing_paginated(conn, page=1, per_page=4)
         active_mandate = get_active_mandate_summary(conn)
         photo_rows = conn.execute(
