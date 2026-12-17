@@ -37,7 +37,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"></noscript>
-  <link rel="stylesheet" href="/static/css/main.css?v=54">
+  <link rel="stylesheet" href="/static/css/main.css?v=55">
   <noscript><style>#anem-preloader{display:none!important}</style></noscript>
   {% block head_extra %}{% endblock %}
 </head>
@@ -140,6 +140,7 @@
             <li><a href="/services" {% if active_nav == 'services' %}aria-current="page"{% endif %}>Services</a></li>
             <li><a href="/evenements" {% if active_nav == 'evenements' %}aria-current="page"{% endif %}>Événements</a></li>
             <li><a href="/galerie" {% if active_nav == 'galerie' %}aria-current="page"{% endif %}>Galerie</a></li>
+            <li><a href="/recensement" {% if active_nav == 'recensement' %}aria-current="page"{% endif %}>Recensement</a></li>
             <li><a href="/bureau" {% if active_nav == 'bureau' %}aria-current="page"{% endif %}>Bureau</a></li>
             <li><a href="/contact" {% if active_nav == 'contact' %}aria-current="page"{% endif %}>Contact</a></li>
           </ul>
@@ -203,7 +204,6 @@
         </div>
 
         <div class="footer-actions">
-          <a href="/recensement" class="footer-nav-link">{{ ico.users() }}<span>Recensement</span></a>
           <a href="/contact" class="footer-nav-link">{{ ico.mail() }}<span>Contact</span></a>
           <a href="/contact#boite-idees" class="footer-nav-link">{{ ico.lightbulb() }}<span>Boîte à idées</span></a>
           <div class="footer-socials">
@@ -508,6 +508,7 @@
           <div class="nav-drawer-group">
             <p class="nav-drawer-group-title">Association</p>
             <ul class="nav-drawer-links">
+              <li><a href="/recensement" {% if active_nav == 'recensement' %}aria-current="page"{% endif %}><span class="drawer-ico">{{ ico.users() }}</span><span>Recensement ANEM Rabat</span></a></li>
               <li><a href="/evenements" {% if active_nav == 'evenements' %}aria-current="page"{% endif %}><span class="drawer-ico">{{ ico.calendar() }}</span><span>Événements</span></a></li>
               <li><a href="/galerie" {% if active_nav == 'galerie' %}aria-current="page"{% endif %}><span class="drawer-ico">{{ ico.camera() }}</span><span>Galerie Photos &amp; Vidéos</span></a></li>
               <li><a href="/bureau" {% if active_nav == 'bureau' %}aria-current="page"{% endif %}><span class="drawer-ico">{{ ico.users() }}</span><span>Bureau Exécutif</span></a></li>

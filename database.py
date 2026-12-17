@@ -682,6 +682,13 @@ def init_db() -> None:
         conn.execute("CREATE INDEX IF NOT EXISTS idx_members_district ON members (district)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_members_status ON members (profile_status)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_members_housing ON members (housing_type)")
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_members_email_lower
+            ON members (LOWER(email))
+            WHERE email != ''
+            """
+        )
 
         # Clé de configuration permettant de basculer publication directe / validation manuelle
         conn.execute(

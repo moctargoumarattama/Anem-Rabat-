@@ -47,7 +47,7 @@
         <a href="/" class="btn btn-outline btn-sm">{{ ico.home() }} Retour à l'accueil</a>
       </div>
       <p class="muted-small" style="margin-top:1rem;">
-        <a href="/recensement" class="inline-link">Inscrire une autre personne ou modifier mes infos</a>
+        <a href="/recensement" class="inline-link">Inscrire une autre personne</a>
       </p>
     </div>
     {% else %}
@@ -118,8 +118,8 @@
 
       <div class="form-row-2">
         <div class="field">
-          <label for="rec-district">Quartier <span class="muted-small">(optionnel)</span></label>
-          <input type="text" id="rec-district" name="district" list="rabat-districts" maxlength="80" placeholder="Ex : Agdal, Madinat Al Irfane, Salé…">
+          <label for="rec-district">Quartier <span aria-hidden="true">*</span></label>
+          <input type="text" id="rec-district" name="district" list="rabat-districts" required minlength="2" maxlength="80" placeholder="Ex : Agdal, Madinat Al Irfane, Salé…">
           <datalist id="rabat-districts">
             <option value="Agdal">
             <option value="Madinat Al Irfane">
@@ -146,7 +146,7 @@
 
       <button type="submit" class="btn btn-primary btn-block">Enregistrer mon inscription</button>
       <p class="form-privacy-note">
-        Confidentiel — réservé au Bureau Exécutif ANEM Rabat. Déjà inscrit(e) ? Vos infos seront simplement mises à jour.
+        Confidentiel — réservé au Bureau Exécutif ANEM Rabat. Une seule inscription par personne (WhatsApp et email uniques).
       </p>
     </form>
     {% endif %}

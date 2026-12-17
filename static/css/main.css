@@ -1072,8 +1072,8 @@ dialog.nav-drawer[open]::backdrop {
     gap: 0.1rem;
   }
   .nav-list a {
-    padding: 0.48rem 0.54rem;
-    font-size: 0.86rem;
+    padding: 0.48rem 0.44rem;
+    font-size: 0.84rem;
     border-left: 0;
     border-bottom: 3px solid transparent;
     border-radius: var(--radius-sm) var(--radius-sm) 0 0;

@@ -643,6 +643,111 @@ def upsert_member(
     return new_id, True
 
 
+def register_recensement_member(
+    conn: sqlite3.Connection,
+    *,
+    full_name: str,
+    whatsapp: str,
+    email: str,
+    district: str,
+    profile_status: str,
+    housing_type: str,
+    school: str = "",
+    field_of_study: str = "",
+) -> tuple[int, str, bool]:
+    """
+    Inscrit une personne au recensement en empêchant les doublons réels (même WhatsApp
+    normalisé ou même email), sans jamais bloquer deux homonymes (même nom/prénom).
+    Autorise une seule complétion si la personne existait uniquement via un événement.
+    Retourne (member_id, member_code, was_completed_from_event).
+    """
+    normalized = normalize_whatsapp(whatsapp)
+    if len(normalized) < 8:
+        raise ValueError("Veuillez saisir un numéro WhatsApp valide (ex: +212 6XX XXX XXX ou +227 XX XX XX XX).")
+
+    clean_email = email.strip()[:120]
+    email_low = clean_email.lower()
+
+    existing_wa = conn.execute(
+        """
+        SELECT id, member_code, email, district, housing_type
+        FROM members
+        WHERE whatsapp = ?
+        """,
+        (normalized,),
+    ).fetchone()
+
+    if existing_wa:
+        existing_code = (existing_wa["member_code"] or "").strip() or format_member_code(int(existing_wa["id"]))
+        already_completed = bool(
+            (existing_wa["email"] or "").strip()
+            and (existing_wa["district"] or "").strip()
+            and (existing_wa["housing_type"] or "").strip()
+        )
+        if already_completed:
+            raise ValueError(
+                f"Ce numéro WhatsApp est déjà recensé (ID : {existing_code}). "
+                "Inutile de remplir le formulaire deux fois — contactez le Bureau si vous devez corriger une info."
+            )
+        # Vérifie que l'email saisi n'appartient pas déjà à un autre membre recensé
+        conflict_email = conn.execute(
+            """
+            SELECT id, member_code
+            FROM members
+            WHERE LOWER(TRIM(email)) = ? AND id != ?
+            LIMIT 1
+            """,
+            (email_low, existing_wa["id"]),
+        ).fetchone()
+        if conflict_email:
+            c_code = (conflict_email["member_code"] or "").strip() or format_member_code(int(conflict_email["id"]))
+            raise ValueError(
+                f"Cette adresse email est déjà enregistrée au recensement (ID : {c_code}). "
+                "Chaque membre doit utiliser sa propre adresse email."
+            )
+        member_id, _ = upsert_member(
+            conn,
+            full_name=full_name,
+            whatsapp=whatsapp,
+            school=school,
+            field_of_study=field_of_study,
+            email=clean_email,
+            district=district,
+            profile_status=profile_status,
+            housing_type=housing_type,
+        )
+        return member_id, get_member_code(conn, member_id), True
+
+    existing_email = conn.execute(
+        """
+        SELECT id, member_code
+        FROM members
+        WHERE LOWER(TRIM(email)) = ?
+        LIMIT 1
+        """,
+        (email_low,),
+    ).fetchone()
+    if existing_email:
+        existing_code = (existing_email["member_code"] or "").strip() or format_member_code(int(existing_email["id"]))
+        raise ValueError(
+            f"Cette adresse email est déjà recensée (ID : {existing_code}). "
+            "Inutile de remplir le formulaire deux fois — contactez le Bureau si vous devez corriger une info."
+        )
+
+    member_id, _ = upsert_member(
+        conn,
+        full_name=full_name,
+        whatsapp=whatsapp,
+        school=school,
+        field_of_study=field_of_study,
+        email=clean_email,
+        district=district,
+        profile_status=profile_status,
+        housing_type=housing_type,
+    )
+    return member_id, get_member_code(conn, member_id), False
+
+
 def register_member_to_event(
     conn: sqlite3.Connection,
     *,

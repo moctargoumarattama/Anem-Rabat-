@@ -62,6 +62,7 @@ from models import (
     list_mandates_with_members,
     record_security_failure,
     register_member_to_event,
+    register_recensement_member,
     serialize_housing_for_viewer,
     upsert_member,
 )
@@ -1671,6 +1672,11 @@ def recensement_submit(
         flash(request, "Veuillez sélectionner votre type de logement.", "error")
         return RedirectResponse("/recensement", status_code=303)
 
+    clean_district = district.strip()
+    if len(clean_district) < 2:
+        flash(request, "Veuillez indiquer votre quartier à Rabat, Salé ou Témara.", "error")
+        return RedirectResponse("/recensement", status_code=303)
+
     clean_school = school.strip()
     clean_field = field_of_study.strip()
     if clean_status == "Étudiant" and (len(clean_school) < 2 or len(clean_field) < 2):
@@ -1684,28 +1690,27 @@ def recensement_submit(
             if not check_and_record_submission(conn, client_ip, "recensement", max_per_hour=5):
                 flash(request, "Trop d'inscriptions envoyées récemment depuis cet appareil. Réessayez plus tard.", "warning")
                 return RedirectResponse("/recensement", status_code=303)
-            member_id, is_new = upsert_member(
+            _, member_code, completed_existing = register_recensement_member(
                 conn,
                 full_name=full_name,
                 whatsapp=whatsapp,
                 school=clean_school,
                 field_of_study=clean_field,
                 email=clean_email,
-                district=district,
+                district=clean_district,
                 profile_status=clean_status,
                 housing_type=clean_housing,
             )
-            member_code = get_member_code(conn, member_id)
     except ValueError as exc:
         flash(request, str(exc), "error")
         return RedirectResponse("/recensement", status_code=303)
 
     request.session["last_member_code"] = member_code
     request.session["last_member_name"] = fn
-    if is_new:
-        flash(request, f"Merci {fn} ! Vous êtes bien recensé(e) — votre ID ANEM : {member_code}.", "success")
+    if completed_existing:
+        flash(request, f"Merci {fn} ! Votre fiche de recensement a été complétée (ID : {member_code}).", "success")
     else:
-        flash(request, f"Merci {fn} ! Vos informations ont été mises à jour (ID : {member_code}).", "success")
+        flash(request, f"Merci {fn} ! Vous êtes bien recensé(e) — votre ID ANEM : {member_code}.", "success")
     return RedirectResponse("/recensement?ok=1", status_code=303)
 
 
