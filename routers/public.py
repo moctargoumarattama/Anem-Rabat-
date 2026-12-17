@@ -257,6 +257,7 @@ def home(request: Request):
             """
         ).fetchall()
         community_photos = [dict(r) for r in photo_rows]
+        members_count = int(conn.execute("SELECT COUNT(*) FROM members").fetchone()[0])
 
     return render_page(
         request,
@@ -271,6 +272,7 @@ def home(request: Request):
             "stats": {
                 "upcoming_events": upcoming_total,
                 "housing_active": housing_pag["total"],
+                "members_count": members_count,
             },
         },
         active_nav="accueil",

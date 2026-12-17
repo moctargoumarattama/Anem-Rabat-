@@ -6,32 +6,81 @@
 {% endblock %}
 
 {% block content %}
-<!-- 1. Hero épuré : message clair + 2 actions essentielles + lien WhatsApp discret -->
+<!-- 1. Hero équilibré en 2 colonnes sur PC : message & actions à gauche + carte « En ce moment » à droite -->
 <section class="hero hero--compact hero--photo hero--clean">
   <div class="container">
-    <div class="hero-clean-inner">
-      <span class="badge-pill">ANEM Rabat • {{ settings.org_motto or 'Responsabilité • Entraide • Réussite' }}</span>
-      <h1>La communauté étudiante nigérienne à Rabat</h1>
-      <p class="hero-lead">
-        Carte de séjour, logement, colis, activités et contacts du bureau à Rabat.
-      </p>
-      <div class="hero-actions">
-        <a href="/recensement" class="btn btn-hero">{{ ico.users() }} Me recenser</a>
-        <a href="/carte-sejour" class="btn btn-hero-light">{{ ico.check_doc() }} Carte de séjour</a>
-        <a href="/guide" class="btn btn-hero-light">Guide nouvel arrivant</a>
+    <div class="hero-split">
+      <div class="hero-clean-inner">
+        <span class="badge-pill">ANEM Rabat • {{ settings.org_motto or 'Responsabilité • Entraide • Réussite' }}</span>
+        <h1>La communauté étudiante nigérienne à Rabat</h1>
+        <p class="hero-lead">
+          Carte de séjour, logement, colis, activités et contacts du bureau à Rabat.
+        </p>
+        <div class="hero-actions">
+          <a href="/recensement" class="btn btn-hero">{{ ico.users() }} Me recenser</a>
+          <a href="/carte-sejour" class="btn btn-hero-light">{{ ico.check_doc() }} Carte de séjour</a>
+        </div>
+        {% if settings.whatsapp_sg %}
+        <div class="hero-wa-bar">
+          <a
+            href="{{ wa_url(settings.whatsapp_sg, 'Bonjour ANEM Rabat, je suis étudiant(e) à Rabat et je souhaite des renseignements.') }}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="hero-wa-inline"
+          >
+            {{ ico.wa() }} <span>Écrire au bureau sur WhatsApp</span>
+          </a>
+        </div>
+        {% endif %}
       </div>
-      {% if settings.whatsapp_sg %}
-      <div class="hero-wa-bar">
-        <a
-          href="{{ wa_url(settings.whatsapp_sg, 'Bonjour ANEM Rabat, je suis étudiant(e) à Rabat et je souhaite des renseignements.') }}"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="hero-wa-inline"
-        >
-          {{ ico.wa() }} <span>Écrire au bureau sur WhatsApp</span>
+
+      <aside class="hero-spotlight" aria-label="En ce moment à Rabat">
+        {% set next_ev = upcoming_events[0] if upcoming_events else None %}
+        <div class="hero-spotlight-head">
+          <span class="hero-spotlight-kicker">En ce moment à Rabat</span>
+          {% if next_ev and next_ev.countdown_label %}
+          <span class="hero-spotlight-jj">{{ next_ev.countdown_label }}</span>
+          {% endif %}
+        </div>
+
+        {% if next_ev %}
+        <a href="/evenements" class="hero-spotlight-event">
+          <div class="hero-spotlight-event-meta">{{ next_ev.date_fr }}{% if next_ev.location %} · {{ next_ev.location }}{% endif %}</div>
+          <strong class="hero-spotlight-event-title">{{ next_ev.title }}</strong>
+          <span class="hero-spotlight-more">Voir l'agenda &rarr;</span>
         </a>
-      </div>
-      {% endif %}
+        {% else %}
+        <a href="/evenements" class="hero-spotlight-event">
+          <div class="hero-spotlight-event-meta">Agenda associatif</div>
+          <strong class="hero-spotlight-event-title">Découvrez les prochaines activités ANEM Rabat</strong>
+          <span class="hero-spotlight-more">Voir l'agenda &rarr;</span>
+        </a>
+        {% endif %}
+
+        <a href="/guide" class="hero-spotlight-guide">
+          <span class="hero-spotlight-guide-ico" aria-hidden="true">{{ ico.compass() }}</span>
+          <span class="hero-spotlight-guide-copy">
+            <strong>Guide nouvel arrivant</strong>
+            <small>SIM, tram, banque, Ambassade, urgences</small>
+          </span>
+          <span class="hero-spotlight-arrow" aria-hidden="true">&rarr;</span>
+        </a>
+
+        <div class="hero-spotlight-stats">
+          <a href="/logement" class="hero-stat-pill">
+            <strong>{{ stats.housing_active }}</strong>
+            <span>Logement{% if stats.housing_active > 1 %}s{% endif %}</span>
+          </a>
+          <a href="/evenements" class="hero-stat-pill">
+            <strong>{{ stats.upcoming_events }}</strong>
+            <span>Événement{% if stats.upcoming_events > 1 %}s{% endif %}</span>
+          </a>
+          <a href="/recensement" class="hero-stat-pill">
+            <strong>{{ stats.members_count }}</strong>
+            <span>Recensé{% if stats.members_count > 1 %}s{% endif %}</span>
+          </a>
+        </div>
+      </aside>
     </div>
   </div>
 </section>

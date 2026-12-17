@@ -4069,6 +4069,37 @@
       });
   }
 
+  // Menus déroulants PC (clic, clavier Échap et fermeture au clic extérieur)
+  const closeNavDropdowns = (except = null) => {
+    document.querySelectorAll('.nav-dropdown.is-open').forEach((dd) => {
+      if (dd === except) return;
+      dd.classList.remove('is-open');
+      dd.querySelector('.nav-dropdown-trigger')?.setAttribute('aria-expanded', 'false');
+    });
+  };
+
+  document.addEventListener('click', (e) => {
+    const trigger = e.target.closest('.nav-dropdown-trigger');
+    if (trigger) {
+      const dd = trigger.closest('.nav-dropdown');
+      if (!dd) return;
+      const willOpen = !dd.classList.contains('is-open');
+      closeNavDropdowns(dd);
+      dd.classList.toggle('is-open', willOpen);
+      trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      return;
+    }
+    if (!e.target.closest('.nav-dropdown')) {
+      closeNavDropdowns();
+    } else if (e.target.closest('.nav-dropdown-menu a')) {
+      closeNavDropdowns();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeNavDropdowns();
+  });
+
   window.ANEM = window.ANEM || {};
   window.ANEM.initPage = initPage;
   window.ANEM.navigateTo = navigateTo;
