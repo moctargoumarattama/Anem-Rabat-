@@ -9101,3 +9101,216 @@ html.is-offline .admin-body .toast-region {
   flex: 0 1 auto;
   padding-inline: 1.15rem;
 }
+
+/* =========================================================================
+   Page /evenements — Agenda culturel éditorial
+   ========================================================================= */
+.ev-hero-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.ev-hero-tools .l-tips-btn .ico {
+  width: 14px;
+  height: 14px;
+}
+
+.ev-feat-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: 1.35rem;
+}
+
+@media (min-width: 860px) {
+  .ev-feat-card {
+    grid-template-columns: minmax(320px, 1.02fr) minmax(0, 1.18fr);
+    align-items: stretch;
+  }
+  .ev-feat-card--text {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ev-feat-media-wrap {
+  padding: 0.65rem;
+  display: flex;
+}
+
+.ev-feat-media-btn {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 230px;
+  aspect-ratio: 16 / 10;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #E7F0EB;
+  cursor: zoom-in;
+}
+
+.ev-feat-media-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.32s ease;
+}
+
+.ev-feat-card:hover .ev-feat-media-btn img {
+  transform: scale(1.035);
+}
+
+.ev-jj-badge {
+  position: absolute;
+  top: 0.65rem;
+  left: 0.65rem;
+  padding: 0.24rem 0.68rem;
+  border-radius: 999px;
+  background: var(--brand-orange);
+  color: #FFFFFF;
+  font-size: 0.75rem;
+  font-weight: 800;
+  box-shadow: 0 4px 12px rgba(217, 101, 24, 0.35);
+}
+
+.ev-feat-body {
+  padding: clamp(1.1rem, 2.5vw, 1.6rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.72rem;
+}
+
+.ev-meta-top {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.ev-kicker-tag {
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--brand-orange);
+}
+
+.ev-feat-title {
+  margin: 0;
+  font-size: clamp(1.25rem, 2.2vw, 1.58rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: #0D2D23;
+}
+
+.ev-feat-desc {
+  margin: 0.35rem 0 0;
+  font-size: 0.92rem;
+  line-height: 1.52;
+  color: #4A645B;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ev-info-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 13px;
+  background: #F4F9F6;
+  border: 1px solid #DFEAE4;
+}
+
+.ev-info-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.86rem;
+  color: #1F4538;
+}
+
+.ev-info-ico {
+  color: var(--brand-green);
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+}
+
+.ev-info-ico .ico {
+  width: 15px;
+  height: 15px;
+}
+
+.ev-feat-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.2rem;
+}
+
+.ev-reg-btn {
+  padding: 0.62rem 1.35rem;
+  font-size: 0.88rem;
+}
+
+.ev-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.ev-card-date {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--brand-green);
+}
+
+.ev-card-quiet {
+  gap: 0.65rem;
+}
+
+.ev-quiet-loc {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ev-quiet-time {
+  flex-shrink: 0;
+  font-weight: 700;
+  color: #2A4F42;
+}
+
+.ev-card-cta {
+  background: var(--brand-green);
+}
+
+.ev-card-cta:hover {
+  background: var(--brand-green-dark);
+}
+
+.ev-card--archive {
+  opacity: 0.94;
+}
+
+.ev-card--archive .l-media-btn img {
+  filter: saturate(0.85);
+}
+
+@media (max-width: 600px) {
+  .ev-feat-actions .ev-reg-btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+}

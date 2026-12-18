@@ -2,84 +2,115 @@
 {% import "_icons.html" as ico %}
 
 {% block content %}
-<section class="page-hero page-hero--compact">
+<section class="l-hero">
   <div class="container">
-    <span class="badge-pill">Vie de l'association</span>
-    <h1>Agenda &amp; Événements</h1>
-    <p class="page-lead">
-      Inscrivez-vous aux prochaines activités et ajoutez-les à votre agenda.
-    </p>
+    <div class="l-hero-row">
+      <div class="l-hero-copy">
+        <div class="l-hero-kicker-row">
+          <span class="l-kicker">Vie de l'association</span>
+          <span class="l-count-pill">{{ upcoming_total }} à venir</span>
+        </div>
+        <h1>Agenda &amp; Événements</h1>
+        <p class="l-hero-lead">
+          Inscrivez-vous aux prochaines activités de l'ANEM Rabat et ajoutez-les à votre agenda.
+        </p>
+      </div>
 
-    <div class="tab-bar" role="navigation" aria-label="Filtrer les événements">
-      <a href="/evenements?tab=upcoming" class="tab-btn {% if active_tab == 'upcoming' %}is-active{% endif %}">
-        À venir ({{ upcoming_total }})
-      </a>
-      <a href="/evenements?tab=archives" class="tab-btn {% if active_tab == 'archives' %}is-active{% endif %}">
-        Archives ({{ archives_total }})
-      </a>
+      <div class="ev-hero-tools">
+        <div class="l-sort-group ev-tab-switch" role="navigation" aria-label="Filtrer les événements">
+          <a href="/evenements?tab=upcoming" class="l-sort-btn {% if active_tab == 'upcoming' %}is-active{% endif %}">
+            À venir ({{ upcoming_total }})
+          </a>
+          <a href="/evenements?tab=archives" class="l-sort-btn {% if active_tab == 'archives' %}is-active{% endif %}">
+            Archives ({{ archives_total }})
+          </a>
+        </div>
+        <a href="/contact#boite-idees" class="l-tips-btn">
+          {{ ico.plus() }} <span>Proposer une activité</span>
+        </a>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="section section--tight">
+<section class="section section--tight l-listing-section">
   <div class="container">
     {% if events %}
       {% set show_featured = (active_tab == 'upcoming' and pagination.page == 1) %}
       {% if show_featured %}
         {% set feat = events[0] %}
-        <!-- Prochain rendez-vous mis en avant (« À la une ») -->
-        <article class="event-card event-featured" id="event-{{ feat.id }}">
+        <!-- Prochain rendez-vous mis en avant (« À la une ») en 2 colonnes éditoriales -->
+        <article class="l-card ev-feat-card {% if not feat.image_path %}ev-feat-card--text{% endif %}" id="event-{{ feat.id }}">
           {% if feat.image_path %}
-          <button
-            type="button"
-            class="event-thumb event-featured-media media-expand-wrap"
-            data-lightbox-src="{{ feat.image_path }}"
-            data-lightbox-caption="{{ feat.title }} — {{ feat.date_fr }}"
-            data-lightbox-group="events"
-            aria-label="Agrandir l'affiche : {{ feat.title }}"
-          >
-            <img src="{{ feat.image_path }}" alt="{{ feat.title }}" width="800" height="500" loading="eager" fetchpriority="high" decoding="async">
-            {% if feat.countdown_label %}
-            <span class="countdown-pill">{{ feat.countdown_label }}</span>
-            {% endif %}
-            <span class="expand-pill">{{ ico.expand() }} Agrandir</span>
-          </button>
-          {% endif %}
-          <div class="event-body event-featured-body">
-            <div class="event-badges">
-              <span class="feature-tag" style="margin-bottom:0;">Prochain rendez-vous</span>
-              {% if not feat.image_path and feat.countdown_label %}
-              <span class="countdown-badge-inline">{{ feat.countdown_label }}</span>
+          <div class="ev-feat-media-wrap">
+            <button
+              type="button"
+              class="ev-feat-media-btn"
+              data-lightbox-src="{{ feat.image_path }}"
+              data-lightbox-caption="{{ feat.title }} — {{ feat.date_fr }}"
+              data-lightbox-group="events"
+              aria-label="Agrandir l'affiche : {{ feat.title }}"
+            >
+              <img src="{{ feat.image_path }}" alt="{{ feat.title }}" width="800" height="500" loading="eager" fetchpriority="high" decoding="async">
+              {% if feat.countdown_label %}
+              <span class="ev-jj-badge">{{ feat.countdown_label }}</span>
               {% endif %}
-              <span class="date-badge">{{ feat.date_fr }}</span>
+              <span class="l-media-zoom">{{ ico.expand() }}</span>
+            </button>
+          </div>
+          {% endif %}
+
+          <div class="ev-feat-body">
+            <div class="ev-meta-top">
+              <span class="ev-kicker-tag">Prochain rendez-vous</span>
+              {% if not feat.image_path and feat.countdown_label %}
+              <span class="c-jj-pill">{{ feat.countdown_label }}</span>
+              {% endif %}
               <span class="chip chip--ok" data-registered-badge="{{ feat.id }}" hidden>Inscrit ✓</span>
             </div>
+
             <button
               type="button"
               class="event-text-trigger"
               data-open-event="{{ feat.id }}"
               data-can-register="1"
             >
-              <h2 class="event-featured-title">{{ feat.title }}</h2>
-              <p class="card-excerpt event-desc-clear">{{ feat.description }}</p>
+              <h2 class="ev-feat-title">{{ feat.title }}</h2>
+              <p class="ev-feat-desc">{{ feat.description }}</p>
             </button>
-            <p class="meta-line"><strong>Horaire :</strong> {{ feat.start_time }} – {{ feat.end_time }}</p>
-            <p class="meta-line"><strong>Lieu :</strong> {{ feat.location }}</p>
-            <div class="card-actions">
+
+            <div class="ev-info-rows">
+              <div class="ev-info-row">
+                <span class="ev-info-ico" aria-hidden="true">{{ ico.calendar() }}</span>
+                <span><strong>{{ feat.date_fr }}</strong> · {{ feat.start_time }} – {{ feat.end_time }}</span>
+              </div>
+              <div class="ev-info-row">
+                <span class="ev-info-ico" aria-hidden="true">{{ ico.map_pin() }}</span>
+                <span>
+                  {{ feat.location }}
+                  <a href="{{ feat.maps_url }}" target="_blank" rel="noopener noreferrer" class="l-maps-link">Maps &nearr;</a>
+                </span>
+              </div>
+            </div>
+
+            <div class="ev-feat-actions">
               <button
                 type="button"
-                class="btn btn-hero btn-sm"
+                class="btn l-cta-btn ev-reg-btn"
                 data-open-event="{{ feat.id }}"
                 data-can-register="1"
                 data-register-cta="{{ feat.id }}"
               >
                 S'inscrire
               </button>
-              <a href="{{ feat.maps_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
-                {{ ico.map_pin() }} Itinéraire
+              <a href="/evenements/{{ feat.id }}/calendar.ics" class="btn btn-outline btn-sm" data-no-spa>
+                {{ ico.calendar() }} Agenda
               </a>
-              <button type="button" class="btn btn-ghost-dark btn-sm" data-share-event="{{ feat.id }}">
-                {{ ico.share() }} Partager
+              <a href="{{ feat.maps_url }}" target="_blank" rel="noopener noreferrer" class="l-icon-btn" title="Ouvrir l'itinéraire sur Google Maps" aria-label="Itinéraire vers {{ feat.location }}">
+                {{ ico.map_pin() }}
+              </a>
+              <button type="button" class="l-icon-btn" data-share-event="{{ feat.id }}" title="Partager sur WhatsApp" aria-label="Partager {{ feat.title }}">
+                {{ ico.share() }}
               </button>
             </div>
           </div>
@@ -89,76 +120,84 @@
       {% set grid_events = events[1:] if show_featured else events %}
       {% if grid_events %}
       {% set grid_count = grid_events | length %}
-      <div class="events-grid {% if grid_count == 1 %}events-grid--1{% elif grid_count == 2 %}events-grid--2{% elif grid_count == 3 %}events-grid--3{% else %}events-grid--4{% endif %}">
+      <div class="l-grid ev-grid {% if grid_count == 1 %}l-grid--1{% elif grid_count == 2 %}l-grid--2{% else %}l-grid--3{% endif %}">
         {% for ev in grid_events %}
-        <article class="event-card {% if grid_count == 1 %}event-card--horizontal{% endif %} {% if active_tab == 'archives' %}event-card--archive{% endif %}" id="event-{{ ev.id }}">
+        <article class="l-card ev-card {% if ev.image_path %}l-card--media{% else %}l-card--minimal{% endif %} {% if active_tab == 'archives' %}ev-card--archive{% endif %}" id="event-{{ ev.id }}">
           {% if ev.image_path %}
-          <button
-            type="button"
-            class="event-thumb media-expand-wrap"
-            data-lightbox-src="{{ ev.image_path }}"
-            data-lightbox-caption="{{ ev.title }} — {{ ev.date_fr }}"
-            data-lightbox-group="events"
-            aria-label="Agrandir l'image : {{ ev.title }}"
-          >
-            <img src="{{ ev.image_path }}" alt="{{ ev.title }}" width="640" height="360" loading="lazy" decoding="async">
-            {% if active_tab == 'upcoming' and ev.countdown_label %}
-            <span class="countdown-pill">{{ ev.countdown_label }}</span>
-            {% endif %}
-            <span class="expand-pill">{{ ico.expand() }} Agrandir</span>
-          </button>
-          {% endif %}
-          <div class="event-body">
-            <div class="event-badges">
-              {% if active_tab == 'upcoming' %}
-              {% if not ev.image_path and ev.countdown_label %}
-              <span class="countdown-badge-inline">{{ ev.countdown_label }}</span>
+          <div class="l-media-frame">
+            <button
+              type="button"
+              class="l-media-btn"
+              data-lightbox-src="{{ ev.image_path }}"
+              data-lightbox-caption="{{ ev.title }} — {{ ev.date_fr }}"
+              data-lightbox-group="events"
+              aria-label="Agrandir l'affiche : {{ ev.title }}"
+            >
+              <img src="{{ ev.image_path }}" alt="{{ ev.title }}" width="640" height="360" loading="lazy" decoding="async">
+              {% if active_tab == 'upcoming' and ev.countdown_label %}
+              <span class="ev-jj-badge">{{ ev.countdown_label }}</span>
+              {% elif active_tab == 'archives' %}
+              <span class="s-cat-glass">Archive</span>
               {% endif %}
-              <span class="date-badge">{{ ev.date_fr }}</span>
-              <span class="chip chip--ok" data-registered-badge="{{ ev.id }}" hidden>Inscrit ✓</span>
-              {% else %}
-              <span class="chip">Archive</span>
-              <span class="muted-small">{{ ev.date_fr }}</span>
+              <span class="l-media-zoom">{{ ico.expand() }}</span>
+            </button>
+          </div>
+          {% endif %}
+
+          <div class="l-card-body">
+            <div class="ev-card-top">
+              <span class="ev-card-date">{{ ev.date_fr }}</span>
+              {% if active_tab == 'upcoming' %}
+                {% if not ev.image_path and ev.countdown_label %}
+                <span class="c-jj-pill">{{ ev.countdown_label }}</span>
+                {% endif %}
+                <span class="chip chip--ok" data-registered-badge="{{ ev.id }}" hidden>Inscrit ✓</span>
+              {% elif not ev.image_path %}
+                <span class="chip chip--xs">Archive</span>
               {% endif %}
             </div>
+
             <button
               type="button"
               class="event-text-trigger"
               data-open-event="{{ ev.id }}"
               data-can-register="{{ '1' if active_tab == 'upcoming' else '0' }}"
             >
-              <h3>{{ ev.title }}</h3>
-              <p class="card-excerpt event-desc-clear">{{ ev.description }}</p>
+              <h2 class="l-card-title">{{ ev.title }}</h2>
+              <p class="l-excerpt">{{ ev.description }}</p>
             </button>
-            {% if active_tab == 'upcoming' %}
-            <p class="meta-line"><strong>Horaire :</strong> {{ ev.start_time }} – {{ ev.end_time }}</p>
-            {% endif %}
-            <p class="meta-line"><strong>Lieu :</strong> {{ ev.location }}</p>
 
-            <div class="card-actions">
+            <div class="l-card-meta-quiet ev-card-quiet">
+              <span class="ev-quiet-loc">{{ ev.location }}</span>
+              {% if active_tab == 'upcoming' %}
+              <span class="ev-quiet-time">{{ ev.start_time }}</span>
+              {% endif %}
+            </div>
+
+            <div class="l-actions">
               {% if active_tab == 'upcoming' %}
               <button
                 type="button"
-                class="btn btn-primary btn-sm"
+                class="btn l-wa-btn ev-card-cta"
                 data-open-event="{{ ev.id }}"
                 data-can-register="1"
                 data-register-cta="{{ ev.id }}"
               >
-                S'inscrire
+                <span>S'inscrire</span>
               </button>
-              <a href="{{ ev.maps_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
-                {{ ico.map_pin() }} Itinéraire
+              <a href="{{ ev.maps_url }}" target="_blank" rel="noopener noreferrer" class="l-icon-btn" title="Itinéraire Google Maps" aria-label="Itinéraire vers {{ ev.location }}">
+                {{ ico.map_pin() }}
               </a>
-              <button type="button" class="btn btn-ghost-dark btn-sm" data-share-event="{{ ev.id }}">
-                {{ ico.share() }} Partager
+              <button type="button" class="l-icon-btn" data-share-event="{{ ev.id }}" title="Partager sur WhatsApp" aria-label="Partager {{ ev.title }}">
+                {{ ico.share() }}
               </button>
               {% else %}
-              <button type="button" class="btn btn-outline btn-sm" data-open-event="{{ ev.id }}" data-can-register="0">
+              <button type="button" class="btn btn-outline btn-sm" style="flex:1;justify-content:center;" data-open-event="{{ ev.id }}" data-can-register="0">
                 Voir les détails
               </button>
               <a href="/galerie" class="btn btn-ghost-dark btn-sm">Photos</a>
-              <button type="button" class="btn btn-ghost-dark btn-sm" data-share-event="{{ ev.id }}">
-                {{ ico.share() }} Partager
+              <button type="button" class="l-icon-btn" data-share-event="{{ ev.id }}" title="Partager sur WhatsApp" aria-label="Partager {{ ev.title }}">
+                {{ ico.share() }}
               </button>
               {% endif %}
             </div>
@@ -184,12 +223,12 @@
     {% endif %}
 
     {% if events %}
-    <div class="callout-strip">
+    <div class="cs-help-bar" style="margin-top:1.5rem;">
       <div>
-        <strong>Une idée d'activité ou de sortie ?</strong>
-        <p>Proposez-la directement au bureau.</p>
+        <strong>Une idée d'activité, d'atelier ou de sortie ?</strong>
+        <p>Proposez-la directement au Bureau Exécutif ANEM Rabat.</p>
       </div>
-      <a href="/contact#boite-idees" class="btn btn-outline btn-sm">Proposer une activité</a>
+      <a href="/contact#boite-idees" class="btn btn-outline btn-sm">Proposer une activité &rarr;</a>
     </div>
     {% endif %}
   </div>
