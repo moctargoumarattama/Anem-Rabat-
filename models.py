@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from urllib.parse import quote_plus
 import hashlib
 import hmac
 import math
@@ -168,6 +169,14 @@ def _enrich_housing(r: sqlite3.Row) -> dict[str, Any]:
     item["whatsapp_url"] = build_whatsapp_url(item["whatsapp"], msg)
     item["whatsapp_display"] = format_whatsapp_display(item["whatsapp"])
     item["days_remaining"] = max(0, 30 - int(item["age_days"] or 0))
+    item["price_formatted"] = f"{int(item.get('price_dh') or 0):,}".replace(",", " ")
+    district_q = (item.get("district") or "Rabat").strip()
+    maps_q = (
+        district_q
+        if any(c in district_q.lower() for c in ("rabat", "salé", "sale", "témara", "temara"))
+        else f"{district_q}, Rabat, Maroc"
+    )
+    item["maps_url"] = f"https://www.google.com/maps/search/?api=1&query={quote_plus(maps_q)}"
     return item
 
 

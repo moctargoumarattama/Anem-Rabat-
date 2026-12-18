@@ -364,6 +364,7 @@ def logement_page(
             "listings": listings,
             "housing_viewer_data": serialize_housing_for_viewer(listings),
             "q": clean_q,
+            "sort": clean_sort,
             "auto_publish": auto_publish,
             "has_active_filters": has_active_filters,
             "pagination": pagination,
