@@ -10553,3 +10553,466 @@ html.is-offline .admin-body .toast-region {
     padding: 1rem;
   }
 }
+
+/* ==========================================================================
+   PAGE GALERIE (/galerie) — DESIGN ÉDITORIAL EXPOSITION + VITRINE DRIVE
+   ========================================================================== */
+.gal-hero-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.gal-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.26rem;
+  border-radius: 14px;
+  background: #E8F1EC;
+  border: 1px solid #D3E3DB;
+}
+
+.gal-seg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.44rem 0.82rem;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #36574C;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.gal-seg-item small {
+  font-size: 0.72rem;
+  font-weight: 800;
+  opacity: 0.72;
+}
+
+.gal-seg-item:hover {
+  color: #0E2F24;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.gal-seg-item.is-active {
+  background: #FFFFFF;
+  color: var(--brand-green-dark);
+  box-shadow: 0 2px 8px rgba(13, 45, 35, 0.08);
+}
+
+.gal-seg-item.is-active small {
+  color: var(--brand-green);
+  opacity: 1;
+}
+
+.gal-drive-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 40px;
+  padding: 0.44rem 0.88rem;
+  border-radius: 12px;
+  background: #FFFFFF;
+  border: 1px solid #CFE0D7;
+  color: #164434;
+  font-size: 0.83rem;
+  font-weight: 750;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.14s ease;
+}
+
+.gal-drive-jump small {
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  background: #E6F4ED;
+  color: var(--brand-green-dark);
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.gal-drive-jump:hover {
+  border-color: var(--brand-green);
+  background: #EDF7F2;
+  transform: translateY(-1px);
+}
+
+.gal-main-section {
+  background: #F6FAF8;
+  padding-block: clamp(1rem, 2.2vw, 1.5rem) clamp(2rem, 4vw, 3rem);
+}
+
+/* Barre flottante unifiée : Années + Albums */
+.gal-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  flex-wrap: wrap;
+  background: #FFFFFF;
+  border: 1px solid #DCE8E2;
+  border-radius: 16px;
+  padding: 0.65rem 0.85rem;
+  margin-bottom: 1.25rem;
+  box-shadow: 0 4px 14px rgba(13, 45, 35, 0.04);
+}
+
+.gal-year-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.gal-year-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.34rem 0.78rem;
+  border-radius: 999px;
+  background: #F4F8F6;
+  border: 1px solid #DFEAE4;
+  color: #36584D;
+  font-size: 0.81rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.gal-year-btn:hover {
+  background: #E8F4EE;
+  border-color: #B6D5C6;
+  color: var(--brand-green-dark);
+}
+
+.gal-year-btn.is-active {
+  background: var(--brand-green-dark);
+  border-color: var(--brand-green-dark);
+  color: #FFFFFF;
+}
+
+.gal-album-form {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  flex: 0 1 auto;
+}
+
+.gal-album-select {
+  min-height: 36px;
+  max-width: 290px;
+  padding: 0.34rem 2rem 0.34rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid #D1E1D9;
+  background: #F8FBF9;
+  color: #163C2F;
+  font-size: 0.83rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.gal-album-select:focus {
+  outline: none;
+  border-color: var(--brand-green);
+  background: #FFFFFF;
+}
+
+.gal-reset-link {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--brand-orange-dark);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.gal-reset-link:hover {
+  text-decoration: underline;
+}
+
+/* Grille galerie 3 colonnes PC / 2 tablette / 1 mobile */
+.gal-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+@media (min-width: 620px) {
+  .gal-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1000px) {
+  .gal-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.1rem;
+  }
+}
+
+.gal-card {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  background: #FFFFFF;
+  border: 1px solid #DFEAE4;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(13, 45, 35, 0.045);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.gal-card:hover {
+  transform: translateY(-2px);
+  border-color: #BCD6C9;
+  box-shadow: 0 14px 30px rgba(13, 45, 35, 0.09);
+}
+
+.gal-media-frame {
+  padding: 0.5rem 0.5rem 0;
+}
+
+.gal-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #E8F1EC;
+  cursor: zoom-in;
+}
+
+.gal-thumb--video {
+  background: linear-gradient(145deg, #10392B 0%, #09251B 100%);
+  cursor: pointer;
+}
+
+.gal-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  display: block;
+  transition: transform 0.34s ease;
+}
+
+.gal-card:hover .gal-thumb img {
+  transform: scale(1.045);
+}
+
+.gal-video-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(8, 28, 21, 0.16) 0%, rgba(8, 28, 21, 0.45) 100%);
+  pointer-events: none;
+}
+
+.gal-year-pill {
+  position: absolute;
+  top: 0.55rem;
+  left: 0.55rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.18rem 0.56rem;
+  border-radius: 999px;
+  background: rgba(11, 38, 29, 0.7);
+  color: #FFFFFF;
+  font-size: 0.72rem;
+  font-weight: 750;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+
+.gal-year-pill--video {
+  background: rgba(217, 101, 24, 0.9);
+}
+
+.gal-year-pill .ico {
+  width: 12px;
+  height: 12px;
+}
+
+.gal-zoom-dot {
+  position: absolute;
+  right: 0.55rem;
+  bottom: 0.55rem;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--brand-green-dark);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+  opacity: 0;
+  transform: scale(0.9);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  pointer-events: none;
+}
+
+.gal-zoom-dot .ico {
+  width: 14px;
+  height: 14px;
+}
+
+.gal-card:hover .gal-zoom-dot,
+.gal-thumb:focus-visible .gal-zoom-dot {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.gal-play-orb {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 54px;
+  height: 54px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  color: #FFFFFF;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.26);
+  transition: transform 0.2s ease, background-color 0.2s ease;
+  pointer-events: none;
+}
+
+.gal-play-orb svg {
+  width: 24px;
+  height: 24px;
+  margin-left: 2px;
+}
+
+.gal-card:hover .gal-play-orb {
+  transform: translate(-50%, -50%) scale(1.08);
+  background: var(--brand-orange);
+  border-color: var(--brand-orange);
+}
+
+.gal-duration-pill {
+  position: absolute;
+  right: 0.55rem;
+  bottom: 0.55rem;
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(9, 28, 21, 0.8);
+  color: #FFFFFF;
+  font-size: 0.72rem;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.gal-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.78rem 0.9rem 0.85rem;
+  min-width: 0;
+}
+
+.gal-caption-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.gal-caption-title {
+  font-size: 0.91rem;
+  font-weight: 750;
+  color: #0F231C;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.15s ease;
+}
+
+.gal-caption-btn:hover .gal-caption-title {
+  color: var(--brand-green);
+}
+
+.gal-caption-album {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #637D74;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gal-caption-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+  flex-shrink: 0;
+}
+
+.gal-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.gal-icon-btn .ico {
+  width: 15px;
+  height: 15px;
+}
+
+/* Finitions Drive Showcase (préserve 100 % la grille 10 photos horaire) */
+.gal-drive-showcase {
+  border-color: #D5E4DC;
+  box-shadow: 0 6px 22px rgba(13, 45, 35, 0.055);
+}
+
+.gal-drive-showcase .drive-photo-tile img {
+  object-position: center 20%;
+}
+
+@media (max-width: 640px) {
+  .gal-filter-bar {
+    padding: 0.65rem;
+  }
+  .gal-album-form {
+    width: 100%;
+  }
+  .gal-album-select {
+    flex: 1 1 auto;
+    max-width: none;
+  }
+  .gal-seg {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .gal-seg-item {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 0.44rem 0.5rem;
+  }
+  .gal-zoom-dot {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+}
