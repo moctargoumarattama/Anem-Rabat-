@@ -2,168 +2,236 @@
 {% import "_icons.html" as ico %}
 
 {% block content %}
-<section class="page-hero page-hero--compact">
+<!-- 1. En-tête éditorial clair -->
+<section class="l-hero">
   <div class="container">
-    <span class="badge-pill">Écoute &amp; Entraide</span>
-    <h1>Contacts &amp; Boîte à idées</h1>
-    <p class="page-lead">
-      Écrivez au bureau sur WhatsApp ou envoyez une idée.
-    </p>
+    <div class="l-hero-row">
+      <div class="l-hero-copy">
+        <span class="l-kicker">
+          Écoute &amp; Entraide
+          {% if contacts %}
+          <span class="l-count-pill">{{ contacts|length }} responsable{% if contacts|length > 1 %}s{% endif %}</span>
+          {% endif %}
+        </span>
+        <h1>Contacts &amp; Boîte à idées</h1>
+        <p class="l-lead">Écrivez directement à un responsable sur WhatsApp ou transmettez une idée au bureau.</p>
+      </div>
+
+      <div class="g-hero-actions">
+        <a href="/bureau" class="g-hero-ghost">
+          {{ ico.users() }} <span>Tout le bureau</span>
+        </a>
+        <a href="#boite-idees" class="btn l-publish-btn">
+          {{ ico.lightbulb() }} <span>Boîte à idées</span>
+        </a>
+      </div>
+    </div>
   </div>
 </section>
 
-<!-- 2 colonnes sur PC (Contacts à gauche, Boîte à idées à droite) / Empilement simple sur mobile -->
-<section class="section section--tight">
-  <div class="container contact-split">
-    <!-- Colonne gauche (en haut sur mobile) : Contacts WhatsApp avec portraits -->
-    <div class="contact-col">
-      <h2 class="contact-heading">{{ ico.wa() }}<span>Responsables sur WhatsApp</span></h2>
-      <div class="contact-list-compact">
-        {% for c in contacts %}
-        <div class="contact-row">
-          <div class="contact-row-main">
-            {% if c.photo_path %}
-            <button
-              type="button"
-              class="contact-avatar avatar-expand-btn"
-              data-lightbox-src="{{ c.photo_path }}"
-              data-lightbox-caption="{{ c.person_name or c.role }} — {{ c.role }}"
-              data-lightbox-group="contact-portraits"
-              aria-label="Agrandir le portrait de {{ c.person_name or c.role }}"
-            >
-              <img src="{{ c.photo_path }}" alt="" width="48" height="48" decoding="async">
-            </button>
-            {% else %}
-            <span class="contact-avatar contact-avatar--initials" aria-hidden="true">{{ c.initials }}</span>
+<!-- 2. Atelier 2 colonnes sur PC : Responsables + Infos officielles à gauche | Formulaire sticky à droite -->
+<section class="ct-main-section">
+  <div class="container">
+    <div class="ct-layout">
+      <!-- Colonne gauche : Contacts WhatsApp + Email / Réseaux / Ambassade -->
+      <div class="ct-col">
+        <div class="ct-section-head">
+          <h2>{{ ico.wa() }} <span>Responsables sur WhatsApp</span></h2>
+          <span class="ct-section-hint">Réponse directe</span>
+        </div>
+
+        <div class="ct-list">
+          {% for c in contacts %}
+          <article class="ct-row">
+            <div class="ct-row-left">
+              {% if c.photo_path %}
+              <button
+                type="button"
+                class="ct-avatar avatar-expand-btn"
+                data-lightbox-src="{{ c.photo_path }}"
+                data-lightbox-caption="{{ c.person_name or c.role }} — {{ c.role }}"
+                data-lightbox-group="contact-portraits"
+                aria-label="Agrandir le portrait de {{ c.person_name or c.role }}"
+              >
+                <img src="{{ c.photo_path }}" alt="" width="104" height="104" decoding="async">
+              </button>
+              {% else %}
+              <span class="ct-avatar ct-avatar--initials" aria-hidden="true">{{ c.initials }}</span>
+              {% endif %}
+
+              <div class="ct-info">
+                <span class="ct-role">{{ c.role }}</span>
+                {% if c.person_name %}
+                <strong class="ct-name">{{ c.person_name }}</strong>
+                {% endif %}
+                <span class="ct-desc">{{ c.desc }}</span>
+                <span class="ct-num">{{ c.number }}</span>
+              </div>
+            </div>
+
+            <div class="ct-row-actions">
+              <button
+                type="button"
+                class="l-icon-btn ct-copy-btn"
+                data-copy="{{ c.number }}"
+                title="Copier le numéro ({{ c.number }})"
+                aria-label="Copier le numéro de {{ c.role }}"
+              >
+                {{ ico.copy() }}
+              </button>
+              <a href="{{ c.url }}" target="_blank" rel="noopener noreferrer" class="btn l-wa-btn ct-wa-btn">
+                {{ ico.wa() }} <span>Écrire</span>
+              </a>
+            </div>
+          </article>
+          {% endfor %}
+        </div>
+
+        <!-- Email, Réseaux & Ambassade -->
+        <div class="ct-official-card">
+          <div class="ct-official-top">
+            <span class="l-kicker">Email &amp; Réseaux officiels</span>
+
+            {% if settings.email_association %}
+            <div class="ct-email-row">
+              <a href="mailto:{{ settings.email_association }}" class="ct-email-link">
+                {{ ico.mail() }}
+                <span>{{ settings.email_association }}</span>
+              </a>
+              <button
+                type="button"
+                class="l-icon-btn ct-copy-btn"
+                data-copy="{{ settings.email_association }}"
+                title="Copier l'adresse email"
+                aria-label="Copier l'adresse email"
+              >
+                {{ ico.copy() }}
+              </button>
+            </div>
             {% endif %}
 
-            <div class="contact-row-info">
-              <strong>{{ c.role }}</strong>
-              {% if c.person_name %}
-              <span class="contact-person-name">{{ c.person_name }}</span>
+            {% if settings.social_instagram or settings.social_facebook %}
+            <div class="ct-social-row">
+              {% if settings.social_instagram %}
+              <a href="{{ settings.social_instagram }}" target="_blank" rel="noopener noreferrer" class="ct-social-pill ct-social-pill--ig">
+                {{ ico.instagram() }} <span>Instagram</span>
+              </a>
               {% endif %}
-              <span>{{ c.desc }}</span>
-              <small>{{ c.number }}</small>
+              {% if settings.social_facebook %}
+              <a href="{{ settings.social_facebook }}" target="_blank" rel="noopener noreferrer" class="ct-social-pill ct-social-pill--fb">
+                {{ ico.facebook() }} <span>Facebook</span>
+              </a>
+              {% endif %}
+            </div>
+            {% endif %}
+          </div>
+
+          <div class="ct-embassy-box">
+            <div class="ct-embassy-copy">
+              <span class="ct-embassy-kicker">Ambassade du Niger au Maroc</span>
+              <p>{{ settings.ambassade_adresse or 'Rue 17, Sidi Larbi Essayeh, Villa n° 19, Souissi, Rabat' }}</p>
+              {% if settings.ambassade_tel %}
+              <a href="tel:{{ settings.ambassade_tel | replace(' ', '') }}" class="ct-embassy-tel">{{ settings.ambassade_tel }}</a>
+              {% endif %}
+            </div>
+            <div class="ct-embassy-actions">
+              {% if settings.ambassade_tel %}
+              <button
+                type="button"
+                class="g-embassy-btn-ghost ct-embassy-copybtn"
+                data-copy="{{ settings.ambassade_tel }}"
+                title="Copier le téléphone de l'Ambassade"
+                aria-label="Copier le téléphone de l'Ambassade"
+              >
+                {{ ico.copy() }}
+              </button>
+              {% endif %}
+              <a
+                href="{{ settings.ambassade_maps_url or 'https://www.google.com/maps/search/?api=1&query=Ambassade+du+Niger+Sidi+Larbi+Essayeh+Rabat' }}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="g-embassy-btn-main"
+              >
+                {{ ico.map_pin() }} <span>Maps &nearr;</span>
+              </a>
             </div>
           </div>
-
-          <div class="contact-row-actions">
-            <button type="button" class="btn btn-outline btn-xs" data-copy="{{ c.number }}" aria-label="Copier le numéro de {{ c.role }}">
-              {{ ico.copy() }} <span>Copier</span>
-            </button>
-            <a href="{{ c.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-sm">
-              {{ ico.wa() }} Écrire
-            </a>
-          </div>
         </div>
-        {% endfor %}
       </div>
 
-      <!-- Email, Réseaux & Ambassade du Niger -->
-      <div class="contact-card contact-card--soft" style="margin-top:1rem;">
-        <span class="feature-tag">Email &amp; Réseaux</span>
-        {% if settings.email_association %}
-        <div class="contact-email-row">
-          <a href="mailto:{{ settings.email_association }}" class="contact-num contact-email-link inline-link">{{ ico.mail() }}<span>{{ settings.email_association }}</span></a>
-          <button type="button" class="btn btn-outline btn-xs" data-copy="{{ settings.email_association }}" aria-label="Copier l'adresse email">
-            {{ ico.copy() }} <span>Copier</span>
-          </button>
-        </div>
-        {% endif %}
-        <div class="card-actions" style="margin-top:0;">
-          {% if settings.social_instagram %}
-          <a href="{{ settings.social_instagram }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm btn-social--ig">{{ ico.instagram() }}<span>Instagram</span></a>
-          {% endif %}
-          {% if settings.social_facebook %}
-          <a href="{{ settings.social_facebook }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm btn-social--fb">{{ ico.facebook() }}<span>Facebook</span></a>
-          {% endif %}
-        </div>
+      <!-- Colonne droite (sticky sur PC) : Boîte à idées & signalements -->
+      <div class="ct-col ct-col--form" id="boite-idees">
+        <div class="ct-form-card">
+          <div class="ct-form-head">
+            <div>
+              <span class="l-kicker">Message au bureau</span>
+              <h2>Boîte à idées &amp; signalements</h2>
+            </div>
+            <span class="ct-anon-pill">Anonyme possible</span>
+          </div>
 
-        <div class="contact-embassy-sub">
-          <div>
-            <strong>Ambassade du Niger au Maroc</strong>
-            <p class="muted-small">
-              {{ settings.ambassade_adresse or 'Rue 17, Sidi Larbi Essayeh, Villa n° 19, Souissi, Rabat' }}
-              {% if settings.ambassade_tel %} • {{ settings.ambassade_tel }}{% endif %}
+          <form method="POST" action="/contact/feedback" class="ct-form" aria-labelledby="feedback-form-title">
+            <h3 id="feedback-form-title" class="visually-hidden">Envoyer une idée ou un signalement</h3>
+
+            <div class="hp-field" aria-hidden="true">
+              <label for="fb-website">Ne pas remplir</label>
+              <input type="text" id="fb-website" name="website" tabindex="-1" autocomplete="off">
+            </div>
+
+            <fieldset class="ct-fieldset">
+              <legend>Type de message <span aria-hidden="true">*</span></legend>
+              <div class="ct-cat-grid">
+                <label class="ct-cat-card">
+                  <input type="radio" name="category" value="idee" checked>
+                  <span class="ct-cat-inner">
+                    <strong>Idée / Suggestion</strong>
+                    <small>Activité, atelier ou amélioration</small>
+                  </span>
+                </label>
+                <label class="ct-cat-card ct-cat-card--warn">
+                  <input type="radio" name="category" value="signalement">
+                  <span class="ct-cat-inner">
+                    <strong>Besoin d'aide / Problème</strong>
+                    <small>Difficulté nécessitant l'aide du bureau</small>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+
+            <div class="field">
+              <div class="field-label-row">
+                <label for="fb-msg">Votre message <span aria-hidden="true">*</span></label>
+                <span class="field-counter" id="fb-msg-count">0 / 1500</span>
+              </div>
+              <textarea
+                id="fb-msg"
+                name="message"
+                rows="5"
+                required
+                minlength="8"
+                maxlength="1500"
+                placeholder="Partagez votre idée d'activité, d'atelier ou expliquez votre situation pour que le bureau puisse vous aider..."
+              ></textarea>
+            </div>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label for="fb-name">Nom (optionnel)</label>
+                <input type="text" id="fb-name" name="author_name" autocomplete="name" maxlength="80" placeholder="Anonyme si vide">
+              </div>
+              <div class="field">
+                <label for="fb-contact">WhatsApp / email (optionnel)</label>
+                <input type="text" id="fb-contact" name="contact" maxlength="100" placeholder="Pour vous répondre">
+              </div>
+            </div>
+
+            <button type="submit" class="btn l-publish-btn ct-submit-btn">Envoyer au Bureau Exécutif</button>
+            <p class="ct-privacy-note">
+              Message confidentiel lu uniquement par le Bureau Exécutif ANEM Rabat.
             </p>
-          </div>
-          <div class="inline-actions">
-            {% if settings.ambassade_tel %}
-            <button type="button" class="btn btn-outline btn-xs" data-copy="{{ settings.ambassade_tel }}">
-              {{ ico.copy() }} <span>Copier tél.</span>
-            </button>
-            {% endif %}
-            <a href="{{ settings.ambassade_maps_url or 'https://www.google.com/maps/search/?api=1&query=Ambassade+du+Niger+Sidi+Larbi+Essayeh+Rabat' }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-xs">
-              {{ ico.map_pin() }} Localisation
-            </a>
-          </div>
+          </form>
         </div>
       </div>
-    </div>
-
-    <!-- Colonne droite (juste en dessous sur mobile) : Boîte à idées & signalements -->
-    <div class="contact-col" id="boite-idees">
-      <h2 class="contact-heading">{{ ico.lightbulb() }}<span>Boîte à idées &amp; signalements</span></h2>
-      <form method="POST" action="/contact/feedback" class="card-form" aria-labelledby="feedback-form-title">
-        <h3 id="feedback-form-title" class="visually-hidden">Envoyer une idée ou un signalement</h3>
-
-        <div class="hp-field" aria-hidden="true">
-          <label for="fb-website">Ne pas remplir</label>
-          <input type="text" id="fb-website" name="website" tabindex="-1" autocomplete="off">
-        </div>
-
-        <fieldset class="cs-fieldset">
-          <legend>Catégorie <span aria-hidden="true">*</span></legend>
-          <div class="cs-pills">
-            <label class="cs-pill">
-              <input type="radio" name="category" value="idee" checked>
-              <span>
-                <strong>Idée / Suggestion</strong>
-                <small>Activité, atelier ou amélioration</small>
-              </span>
-            </label>
-            <label class="cs-pill cs-pill--warn">
-              <input type="radio" name="category" value="signalement">
-              <span>
-                <strong>Besoin d'aide / Problème</strong>
-                <small>Difficulté nécessitant l'aide du bureau</small>
-              </span>
-            </label>
-          </div>
-        </fieldset>
-
-        <div class="field">
-          <div class="field-label-row">
-            <label for="fb-msg">Votre message <span aria-hidden="true">*</span></label>
-            <span class="field-counter" id="fb-msg-count">0 / 1500</span>
-          </div>
-          <textarea
-            id="fb-msg"
-            name="message"
-            rows="4"
-            required
-            minlength="8"
-            maxlength="1500"
-            placeholder="Partagez votre idée d'activité, d'atelier ou d'amélioration pour la communauté..."
-          ></textarea>
-        </div>
-
-        <div class="form-row-2">
-          <div class="field">
-            <label for="fb-name">Nom (optionnel)</label>
-            <input type="text" id="fb-name" name="author_name" autocomplete="name" maxlength="80" placeholder="Anonyme si vide">
-          </div>
-          <div class="field">
-            <label for="fb-contact">WhatsApp / email (optionnel)</label>
-            <input type="text" id="fb-contact" name="contact" maxlength="100" placeholder="Pour vous répondre">
-          </div>
-        </div>
-
-        <button type="submit" class="btn btn-primary btn-block">Envoyer au Bureau Exécutif</button>
-        <p class="form-privacy-note">
-          Anonyme si vous laissez votre nom vide — message lu uniquement par le Bureau Exécutif.
-        </p>
-      </form>
     </div>
   </div>
 </section>
