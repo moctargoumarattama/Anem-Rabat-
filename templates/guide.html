@@ -2,94 +2,174 @@
 {% import "_icons.html" as ico %}
 
 {% block content %}
-<section class="page-hero page-hero--compact">
+<!-- 1. En-tête éditorial clair -->
+<section class="l-hero">
   <div class="container">
-    <span class="badge-pill">Installation à Rabat</span>
-    <h1>Guide du nouvel arrivant</h1>
-    <p class="page-lead">
-      Urgences, Ambassade, carte SIM, banque, transports et quartiers à Rabat.
-    </p>
+    <div class="l-hero-row">
+      <div class="l-hero-copy">
+        <span class="l-kicker">Installation à Rabat</span>
+        <h1>Guide du nouvel arrivant</h1>
+        <p class="l-lead">
+          Urgences, Ambassade, carte SIM, banque, transports et quartiers à Rabat.
+        </p>
+      </div>
+      <div class="g-hero-actions">
+        <a href="/carte-sejour" class="btn l-publish-btn">
+          {{ ico.check_doc() }} <span>Carte de séjour</span>
+        </a>
+        <a href="/logement" class="g-hero-ghost">
+          {{ ico.home() }} <span>Logements</span>
+        </a>
+      </div>
+    </div>
   </div>
 </section>
 
-<!-- Bandeau compact TOUJOURS VISIBLE : Urgences (19, 15, 177) + Ambassade du Niger -->
-<section class="section section--tight" aria-labelledby="urgences-heading">
+<!-- 2. Essentiels immédiats en 2 colonnes : Urgences (gauche) + Ambassade & Lieux clés (droite) -->
+<section class="g-essentials-section" aria-labelledby="urgences-heading">
   <div class="container">
     <h2 id="urgences-heading" class="visually-hidden">Numéros d'urgence et Ambassade du Niger</h2>
 
-    <div class="urgent-strip">
-      <div class="urgent-numbers">
-        <a class="urgent-pill" href="tel:19"><strong>19</strong><span>Police</span></a>
-        <a class="urgent-pill" href="tel:15"><strong>15</strong><span>Pompiers / Ambulance</span></a>
-        <a class="urgent-pill" href="tel:177"><strong>177</strong><span>Gendarmerie</span></a>
-        <a class="urgent-pill urgent-pill--soft" href="tel:+212537686464"><strong>05 37 68 64 64</strong><span>Antipoison</span></a>
-      </div>
-
-      <div class="embassy-compact">
-        <div>
-          <strong>Ambassade de la République du Niger au Maroc</strong>
-          <p class="muted-small">
-            {{ settings.ambassade_adresse or 'Rue 17, Sidi Larbi Essayeh, Villa n° 19, Souissi, Rabat' }} • {{ settings.ambassade_horaires or 'Lun–Ven : 09h00–15h30' }}
-            {% if settings.ambassade_tel %} • <a href="tel:{{ settings.ambassade_tel | replace(' ', '') }}" class="inline-link">{{ settings.ambassade_tel }}</a>{% endif %}
-          </p>
+    <div class="g-essentials-grid">
+      <!-- Carte gauche : Urgences en 1 clic -->
+      <article class="g-urgent-card">
+        <div class="g-urgent-head">
+          <span class="g-urgent-kicker">Numéros d'urgence</span>
+          <span class="g-urgent-hint">Appel direct</span>
         </div>
-        <div class="inline-actions">
-          {% if settings.ambassade_tel %}
-          <button type="button" class="btn btn-outline btn-sm" data-copy="{{ settings.ambassade_tel }}">
-            {{ ico.copy() }} <span>Copier tél.</span>
-          </button>
-          {% endif %}
-          <a href="{{ settings.ambassade_maps_url or 'https://www.google.com/maps/search/?api=1&query=Ambassade+du+Niger+Sidi+Larbi+Essayeh+Rabat' }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">
-            {{ ico.map_pin() }} Localisation
+
+        <div class="g-urgent-grid">
+          <a class="g-urgent-tile" href="tel:19">
+            <strong>19</strong>
+            <span>Police</span>
+          </a>
+          <a class="g-urgent-tile" href="tel:15">
+            <strong>15</strong>
+            <span>Pompiers / Ambulance</span>
+          </a>
+          <a class="g-urgent-tile" href="tel:177">
+            <strong>177</strong>
+            <span>Gendarmerie</span>
+          </a>
+          <a class="g-urgent-tile g-urgent-tile--soft" href="tel:+212537686464">
+            <strong>05 37 68 64 64</strong>
+            <span>Centre Antipoison</span>
           </a>
         </div>
-      </div>
+      </article>
 
-      <!-- Lieux clés de Rabat en 1 clic -->
-      <div class="places-strip" aria-label="Lieux clés à Rabat">
-        <span class="places-label">Lieux clés :</span>
-        <a href="{{ settings.ambassade_maps_url or 'https://www.google.com/maps/search/?api=1&query=Ambassade+du+Niger+Sidi+Larbi+Essayeh+Rabat' }}" target="_blank" rel="noopener noreferrer" class="place-chip">{{ ico.map_pin() }} Ambassade du Niger</a>
-        <a href="https://www.google.com/maps/search/?api=1&query=AMCI+Rabat+Maroc" target="_blank" rel="noopener noreferrer" class="place-chip">{{ ico.map_pin() }} AMCI</a>
-        <a href="https://www.google.com/maps/search/?api=1&query=Cite+Universitaire+Internationale+Rabat" target="_blank" rel="noopener noreferrer" class="place-chip">{{ ico.map_pin() }} Cité Internationale</a>
-        <a href="https://www.google.com/maps/search/?api=1&query=Prefecture+de+Police+Rabat" target="_blank" rel="noopener noreferrer" class="place-chip">{{ ico.map_pin() }} Préfecture de Police</a>
-        <a href="https://www.google.com/maps/search/?api=1&query=Gare+Rabat+Agdal" target="_blank" rel="noopener noreferrer" class="place-chip">{{ ico.map_pin() }} Gare Rabat-Agdal</a>
-      </div>
+      <!-- Carte droite : Ambassade du Niger + 5 raccourcis Maps -->
+      <article class="g-embassy-card">
+        <div class="g-embassy-top">
+          <div>
+            <span class="g-embassy-kicker">Ambassade du Niger au Maroc</span>
+            <h3 class="g-embassy-title">Souissi, Rabat</h3>
+          </div>
+          <div class="g-embassy-actions">
+            {% if settings.ambassade_tel %}
+            <button type="button" class="g-embassy-btn-ghost" data-copy="{{ settings.ambassade_tel }}" aria-label="Copier le numéro de l'Ambassade">
+              {{ ico.copy() }} <span>Copier tél.</span>
+            </button>
+            {% endif %}
+            <a
+              href="{{ settings.ambassade_maps_url or 'https://www.google.com/maps/search/?api=1&query=Ambassade+du+Niger+Sidi+Larbi+Essayeh+Rabat' }}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="g-embassy-btn-main"
+            >
+              {{ ico.map_pin() }} <span>Maps &nearr;</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="g-embassy-meta">
+          <p>{{ settings.ambassade_adresse or 'Rue 17, Sidi Larbi Essayeh, Villa n° 19, Souissi, Rabat' }}</p>
+          <p class="g-embassy-hours">
+            <span>{{ settings.ambassade_horaires or 'Lundi au Vendredi : 09h00 – 15h30' }}</span>
+            {% if settings.ambassade_tel %}
+            <span class="g-dot" aria-hidden="true">·</span>
+            <a href="tel:{{ settings.ambassade_tel | replace(' ', '') }}" class="g-embassy-tel">{{ settings.ambassade_tel }}</a>
+            {% endif %}
+          </p>
+        </div>
+
+        <div class="g-places-row" aria-label="Lieux clés à Rabat">
+          <span class="g-places-label">Lieux clés :</span>
+          <a href="{{ settings.ambassade_maps_url or 'https://www.google.com/maps/search/?api=1&query=Ambassade+du+Niger+Sidi+Larbi+Essayeh+Rabat' }}" target="_blank" rel="noopener noreferrer" class="g-place-pill">{{ ico.map_pin() }} Ambassade</a>
+          <a href="https://www.google.com/maps/search/?api=1&query=AMCI+Rabat+Maroc" target="_blank" rel="noopener noreferrer" class="g-place-pill">{{ ico.map_pin() }} AMCI</a>
+          <a href="https://www.google.com/maps/search/?api=1&query=Cite+Universitaire+Internationale+Rabat" target="_blank" rel="noopener noreferrer" class="g-place-pill">{{ ico.map_pin() }} Cité Internationale</a>
+          <a href="https://www.google.com/maps/search/?api=1&query=Prefecture+de+Police+Rabat" target="_blank" rel="noopener noreferrer" class="g-place-pill">{{ ico.map_pin() }} Préfecture de Police</a>
+          <a href="https://www.google.com/maps/search/?api=1&query=Gare+Rabat+Agdal" target="_blank" rel="noopener noreferrer" class="g-place-pill">{{ ico.map_pin() }} Gare Rabat-Agdal</a>
+        </div>
+      </article>
     </div>
   </div>
 </section>
 
-<!-- Onglets thématiques pour le reste (SIM & Banque, Transports, Quartiers) -->
-<section class="section section--tinted section--tight">
+<!-- 3. Onglets thématiques modernes : SIM & Banque · Transports · Quartiers -->
+<section class="g-content-section">
   <div class="container">
-    <div class="tab-bar tab-bar--surface" role="tablist" aria-label="Rubriques du guide">
-      <button type="button" role="tab" class="tab-btn-surface is-active" id="guide-tab-sim" aria-selected="true" aria-controls="guide-panel-sim">
-        Carte SIM &amp; Banque
-      </button>
-      <button type="button" role="tab" class="tab-btn-surface" id="guide-tab-transports" aria-selected="false" aria-controls="guide-panel-transports">
-        Tramway &amp; Transports
-      </button>
-      <button type="button" role="tab" class="tab-btn-surface" id="guide-tab-quartiers" aria-selected="false" aria-controls="guide-panel-quartiers">
-        Quartiers étudiants
-      </button>
+    <div class="g-tabs-wrap">
+      <div class="g-tablist" role="tablist" aria-label="Rubriques du guide">
+        <button type="button" role="tab" class="g-tab is-active" id="guide-tab-sim" aria-selected="true" aria-controls="guide-panel-sim">
+          <span>Carte SIM &amp; Banque</span>
+        </button>
+        <button type="button" role="tab" class="g-tab" id="guide-tab-transports" aria-selected="false" aria-controls="guide-panel-transports">
+          <span>Tramway &amp; Transports</span>
+        </button>
+        <button type="button" role="tab" class="g-tab" id="guide-tab-quartiers" aria-selected="false" aria-controls="guide-panel-quartiers">
+          <span>Quartiers étudiants</span>
+          <span class="g-tab-count">6</span>
+        </button>
+      </div>
     </div>
 
-    <!-- Panneau 1 : SIM & Banque -->
+    <!-- Panneau 1 : Carte SIM & Banque -->
     <div id="guide-panel-sim" role="tabpanel" aria-labelledby="guide-tab-sim" class="tab-panel">
-      <div class="card-grid card-grid--2">
-        <article class="guide-card">
-          <h2>Carte SIM marocaine</h2>
-          <p><strong>Maroc Telecom</strong>, <strong>Orange</strong> et <strong>Inwi</strong> (à l'aéroport ou en agence).</p>
-          <ul class="clean-list">
+      <div class="g-grid g-grid--2">
+        <article class="g-card">
+          <div class="g-card-head">
+            <span class="g-step-badge">01</span>
+            <div>
+              <span class="g-card-kicker">Téléphonie</span>
+              <h2>Carte SIM marocaine</h2>
+            </div>
+          </div>
+
+          <div class="g-chip-row" aria-label="Opérateurs principaux">
+            <span class="g-brand-chip">Maroc Telecom</span>
+            <span class="g-brand-chip">Orange</span>
+            <span class="g-brand-chip">Inwi</span>
+          </div>
+
+          <p class="g-card-intro">Disponible dès votre arrivée à l'aéroport ou en agence en ville.</p>
+
+          <ul class="g-list">
             <li><strong>Pièce requise :</strong> passeport original pour enregistrer la ligne à votre nom.</li>
             <li><strong>Forfaits internet :</strong> recharges à partir de 10 à 50 DH selon votre besoin.</li>
             <li><strong>Conseil :</strong> achetez de préférence en agence officielle pour garder le numéro à votre nom.</li>
           </ul>
         </article>
 
-        <article class="guide-card">
-          <h2>Compte bancaire étudiant</h2>
-          <p>Comptes gratuits ou à petits frais : <strong>CIH (Code 30)</strong>, <strong>Attijariwafa Bank</strong>, <strong>Bank of Africa</strong>, <strong>Al Barid Bank</strong>.</p>
-          <ul class="clean-list">
+        <article class="g-card">
+          <div class="g-card-head">
+            <span class="g-step-badge">02</span>
+            <div>
+              <span class="g-card-kicker">Banque</span>
+              <h2>Compte bancaire étudiant</h2>
+            </div>
+          </div>
+
+          <div class="g-chip-row" aria-label="Banques étudiantes">
+            <span class="g-brand-chip">CIH (Code 30)</span>
+            <span class="g-brand-chip">Attijariwafa Bank</span>
+            <span class="g-brand-chip">Bank of Africa</span>
+            <span class="g-brand-chip">Al Barid Bank</span>
+          </div>
+
+          <p class="g-card-intro">Comptes étudiants gratuits ou à petits frais pour recevoir vos virements.</p>
+
+          <ul class="g-list">
             <li><strong>Pièces habituelles :</strong> passeport, attestation d'inscription, justificatif de domicile (bail ou cité universitaire) et carte de séjour/récépissé dès réception.</li>
             <li><strong>Boursiers AMCI :</strong> suivez les indications de l'agence partenaire AMCI avant d'ouvrir un autre compte.</li>
             <li><strong>Étudiants en privé :</strong> gardez vos reçus de virements bancaires comme justificatif pour la carte de séjour.</li>
@@ -98,101 +178,169 @@
       </div>
     </div>
 
-    <!-- Panneau 2 : Transports -->
+    <!-- Panneau 2 : Tramway & Transports -->
     <div id="guide-panel-transports" role="tabpanel" aria-labelledby="guide-tab-transports" class="tab-panel" hidden>
-      <div class="card-grid card-grid--3">
-        <article class="guide-card">
-          <span class="feature-tag">Tramway</span>
-          <h3>Lignes T1 &amp; T2 (Rabat–Salé)</h3>
-          <ul class="clean-list">
-            <li><strong>Ticket simple :</strong> <strong>7 DH</strong> en station (à valider à bord).</li>
-            <li><strong>Abonnement étudiant :</strong> <strong>160 DH / mois</strong> (réservé aux <strong>moins de 26 ans</strong>).</li>
+      <div class="g-grid g-grid--3">
+        <article class="g-card g-card--accent-green">
+          <div class="g-transport-head">
+            <span class="g-card-kicker">Tramway</span>
+            <h3>Lignes T1 &amp; T2 (Rabat–Salé)</h3>
+          </div>
+
+          <div class="g-fare-row">
+            <div class="g-fare-box">
+              <strong>7 DH</strong>
+              <span>Ticket simple</span>
+            </div>
+            <div class="g-fare-box g-fare-box--hi">
+              <strong>160 DH<small>/mois</small></strong>
+              <span>Étudiant &lt; 26 ans</span>
+            </div>
+          </div>
+
+          <ul class="g-list">
+            <li><strong>Ticket simple :</strong> 7 DH en station (à valider à bord).</li>
+            <li><strong>Abonnement étudiant :</strong> 160 DH / mois, réservé aux <strong>moins de 26 ans</strong>.</li>
             <li><strong>Pièces pour la carte :</strong> attestation d'inscription, photo d'identité et <strong>fiche tramway cachetée par l'école</strong>.</li>
             <li><strong>Axes clés :</strong> Madinat Al Irfane, Agdal, Rabat-Ville, Hassan, Salé Tabriquet.</li>
           </ul>
         </article>
 
-        <article class="guide-card">
-          <span class="feature-tag">Bus &amp; Taxis</span>
-          <h3>Bus ALSA &amp; Petits taxis</h3>
-          <ul class="clean-list">
+        <article class="g-card g-card--accent-orange">
+          <div class="g-transport-head">
+            <span class="g-card-kicker">Bus &amp; Taxis</span>
+            <h3>Bus ALSA &amp; Petits taxis</h3>
+          </div>
+
+          <div class="g-fare-row">
+            <div class="g-fare-box">
+              <strong>6,5 DH</strong>
+              <span>Ticket bus ALSA</span>
+            </div>
+            <div class="g-fare-box">
+              <strong>~7 DH</strong>
+              <span>Min. taxi (compteur)</span>
+            </div>
+          </div>
+
+          <ul class="g-list">
             <li><strong>Bus ALSA :</strong> <strong>6,5 DH</strong> le ticket (Témara, Takaddoum, Kamra, Salé…) avec abonnement étudiant disponible.</li>
-            <li><strong>Petits taxis bleus (Rabat) :</strong> demandez toujours le <strong>compteur</strong> (~7 DH minimum le jour). Taxis jaunes à Salé.</li>
+            <li><strong>Petits taxis bleus (Rabat) :</strong> demandez toujours le <strong>compteur</strong> (~7 DH minimum le jour).</li>
+            <li><strong>À Salé :</strong> les petits taxis sont jaunes.</li>
           </ul>
         </article>
 
-        <article class="guide-card">
-          <span class="feature-tag">Inter-villes</span>
-          <h3>Trains ONCF</h3>
-          <ul class="clean-list">
-            <li><strong>Gares :</strong> Rabat-Agdal (Al Boraq &amp; TNR) et Rabat-Ville (centre).</li>
-            <li><strong>Carte Jeune / Étudiant :</strong> réductions vers Casablanca, Kénitra, Fès, Marrakech et Tanger.</li>
+        <article class="g-card g-card--accent-teal">
+          <div class="g-transport-head">
+            <span class="g-card-kicker">Inter-villes</span>
+            <h3>Trains ONCF</h3>
+          </div>
+
+          <div class="g-fare-row">
+            <div class="g-fare-box g-fare-box--wide">
+              <strong>Rabat-Agdal &amp; Rabat-Ville</strong>
+              <span>Al Boraq (TGV) &amp; trains TNR</span>
+            </div>
+          </div>
+
+          <ul class="g-list">
+            <li><strong>Gares :</strong> Rabat-Agdal (Al Boraq &amp; TNR) et Rabat-Ville (centre-ville).</li>
+            <li><strong>Carte Jeune / Étudiant :</strong> réductions intéressantes vers Casablanca, Kénitra, Fès, Marrakech et Tanger.</li>
           </ul>
         </article>
       </div>
     </div>
 
-    <!-- Panneau 3 : Quartiers -->
+    <!-- Panneau 3 : Quartiers étudiants (6 cartes modernes) -->
     <div id="guide-panel-quartiers" role="tabpanel" aria-labelledby="guide-tab-quartiers" class="tab-panel" hidden>
-      <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="quartiers-caption">
-        <table class="data-table">
-          <caption id="quartiers-caption">Quartiers étudiants (loyer moyen en colocation)</caption>
-          <thead>
-            <tr>
-              <th>Quartier</th>
-              <th>Écoles proches &amp; cadre</th>
-              <th>Transports</th>
-              <th>Budget coloc</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th>Agdal</th>
-              <td data-label="Cadre">FSR, FSJES Agdal, écoles privées, commerces et bibliothèques.</td>
-              <td data-label="Transports">Tram T1, gare Rabat-Agdal</td>
-              <td data-label="Budget">1 200 – 1 800 DH</td>
-            </tr>
-            <tr>
-              <th>Madinat Al Irfane</th>
-              <td data-label="Cadre">ENSIAS, EMI, INPT, Médecine (FMP), INSEA, Cité Internationale.</td>
-              <td data-label="Transports">Terminus Tram T1</td>
-              <td data-label="Budget">1 300 – 1 900 DH</td>
-            </tr>
-            <tr>
-              <th>Hassan / Centre</th>
-              <td data-label="Cadre">Centre-ville, administrations, accès rapide T1 &amp; T2.</td>
-              <td data-label="Transports">Tram T1 &amp; T2, Rabat-Ville</td>
-              <td data-label="Budget">1 000 – 1 600 DH</td>
-            </tr>
-            <tr>
-              <th>Océan / Akkari</th>
-              <td data-label="Cadre">Abordable, proche du centre et de la mer.</td>
-              <td data-label="Transports">Bus ALSA, Tram à 10–15 min</td>
-              <td data-label="Budget">900 – 1 350 DH</td>
-            </tr>
-            <tr>
-              <th>Takaddoum / Kamra</th>
-              <td data-label="Cadre">Petits budgets, bus directs vers les facultés.</td>
-              <td data-label="Transports">Bus ALSA, grands taxis</td>
-              <td data-label="Budget">800 – 1 200 DH</td>
-            </tr>
-            <tr>
-              <th>Salé (Tabriquet, Bettana)</th>
-              <td data-label="Cadre">Grands appartements, loyers moins chers, beaucoup d'étudiants.</td>
-              <td data-label="Transports">Tram T1 &amp; T2 direct Rabat</td>
-              <td data-label="Budget">800 – 1 250 DH</td>
-            </tr>
-          </tbody>
-        </table>
+      <div class="g-districts-grid">
+        <article class="g-district-card">
+          <div class="g-district-top">
+            <h3>Agdal</h3>
+            <span class="g-rent-pill"><strong>1 200 – 1 800 DH</strong><small>/mois</small></span>
+          </div>
+          <p class="g-district-desc">FSR, FSJES Agdal, écoles privées, commerces et bibliothèques.</p>
+          <div class="g-district-transit">Tram T1 · Gare Rabat-Agdal</div>
+          <div class="g-district-links">
+            <a href="https://www.google.com/maps/search/?api=1&query=Agdal+Rabat+Maroc" target="_blank" rel="noopener noreferrer" class="g-dist-map">Maps &nearr;</a>
+            <a href="/logement?q=Agdal" class="g-dist-ads">Logements ici &rarr;</a>
+          </div>
+        </article>
+
+        <article class="g-district-card">
+          <div class="g-district-top">
+            <h3>Madinat Al Irfane</h3>
+            <span class="g-rent-pill"><strong>1 300 – 1 900 DH</strong><small>/mois</small></span>
+          </div>
+          <p class="g-district-desc">ENSIAS, EMI, INPT, Médecine (FMP), INSEA, Cité Internationale.</p>
+          <div class="g-district-transit">Terminus Tram T1</div>
+          <div class="g-district-links">
+            <a href="https://www.google.com/maps/search/?api=1&query=Madinat+Al+Irfane+Rabat+Maroc" target="_blank" rel="noopener noreferrer" class="g-dist-map">Maps &nearr;</a>
+            <a href="/logement?q=Irfane" class="g-dist-ads">Logements ici &rarr;</a>
+          </div>
+        </article>
+
+        <article class="g-district-card">
+          <div class="g-district-top">
+            <h3>Hassan / Centre</h3>
+            <span class="g-rent-pill"><strong>1 000 – 1 600 DH</strong><small>/mois</small></span>
+          </div>
+          <p class="g-district-desc">Centre-ville, administrations, accès rapide T1 &amp; T2.</p>
+          <div class="g-district-transit">Tram T1 &amp; T2 · Gare Rabat-Ville</div>
+          <div class="g-district-links">
+            <a href="https://www.google.com/maps/search/?api=1&query=Quartier+Hassan+Rabat+Maroc" target="_blank" rel="noopener noreferrer" class="g-dist-map">Maps &nearr;</a>
+            <a href="/logement?q=Hassan" class="g-dist-ads">Logements ici &rarr;</a>
+          </div>
+        </article>
+
+        <article class="g-district-card">
+          <div class="g-district-top">
+            <h3>Océan / Akkari</h3>
+            <span class="g-rent-pill"><strong>900 – 1 350 DH</strong><small>/mois</small></span>
+          </div>
+          <p class="g-district-desc">Abordable, proche du centre-ville et de la mer.</p>
+          <div class="g-district-transit">Bus ALSA · Tram à 10–15 min</div>
+          <div class="g-district-links">
+            <a href="https://www.google.com/maps/search/?api=1&query=Quartier+Ocean+Rabat+Maroc" target="_blank" rel="noopener noreferrer" class="g-dist-map">Maps &nearr;</a>
+            <a href="/logement?q=Oc%C3%A9an" class="g-dist-ads">Logements ici &rarr;</a>
+          </div>
+        </article>
+
+        <article class="g-district-card">
+          <div class="g-district-top">
+            <h3>Takaddoum / Kamra</h3>
+            <span class="g-rent-pill"><strong>800 – 1 200 DH</strong><small>/mois</small></span>
+          </div>
+          <p class="g-district-desc">Petits budgets, bus directs vers les facultés.</p>
+          <div class="g-district-transit">Bus ALSA · Grands taxis</div>
+          <div class="g-district-links">
+            <a href="https://www.google.com/maps/search/?api=1&query=Takaddoum+Rabat+Maroc" target="_blank" rel="noopener noreferrer" class="g-dist-map">Maps &nearr;</a>
+            <a href="/logement?q=Takaddoum" class="g-dist-ads">Logements ici &rarr;</a>
+          </div>
+        </article>
+
+        <article class="g-district-card">
+          <div class="g-district-top">
+            <h3>Salé (Tabriquet, Bettana)</h3>
+            <span class="g-rent-pill"><strong>800 – 1 250 DH</strong><small>/mois</small></span>
+          </div>
+          <p class="g-district-desc">Grands appartements, loyers plus doux, beaucoup d'étudiants.</p>
+          <div class="g-district-transit">Tram T1 &amp; T2 direct Rabat</div>
+          <div class="g-district-links">
+            <a href="https://www.google.com/maps/search/?api=1&query=Tabriquet+Sale+Maroc" target="_blank" rel="noopener noreferrer" class="g-dist-map">Maps &nearr;</a>
+            <a href="/logement?q=Sal%C3%A9" class="g-dist-ads">Logements ici &rarr;</a>
+          </div>
+        </article>
       </div>
 
-      <div class="callout-strip">
+      <div class="g-bottom-cta">
         <div>
           <strong>Vous cherchez un logement à Rabat ?</strong>
-          <p>Consultez les colocations et chambres publiées par les étudiants.</p>
+          <p>Parcourez les chambres et colocations publiées par la communauté.</p>
         </div>
-        <div class="card-actions" style="margin-top:0;">
-          <a href="/logement" class="btn btn-primary btn-sm">Voir les logements</a>
+        <div class="g-bottom-cta-actions">
+          <a href="/logement" class="btn l-publish-btn">Voir tous les logements &rarr;</a>
+          <a href="/carte-sejour" class="g-hero-ghost">Dossier carte de séjour</a>
         </div>
       </div>
     </div>

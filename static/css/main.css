@@ -9793,3 +9793,763 @@ html.is-offline .admin-body .toast-region {
     padding: 0.85rem 0.9rem;
   }
 }
+
+/* ==========================================================================
+   PAGE GUIDE (/guide) — DESIGN ÉDITORIAL BENTO + CARTES TARIFS & QUARTIERS
+   ========================================================================== */
+.g-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.g-hero-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 42px;
+  padding: 0.5rem 1rem;
+  border-radius: 12px;
+  background: #FFFFFF;
+  border: 1px solid #CFDCD5;
+  color: #153D2F;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+}
+
+.g-hero-ghost .ico {
+  width: 16px;
+  height: 16px;
+}
+
+.g-hero-ghost:hover {
+  background: #EDF6F1;
+  border-color: #9CC0B0;
+  color: var(--brand-green-dark);
+}
+
+.g-essentials-section {
+  background: #FFFFFF;
+  padding-block: clamp(1rem, 2.2vw, 1.45rem);
+  border-bottom: 1px solid #E8F1EC;
+}
+
+.g-essentials-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.95rem;
+  align-items: stretch;
+}
+
+@media (min-width: 920px) {
+  .g-essentials-grid {
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.35fr);
+    gap: 1.05rem;
+  }
+}
+
+/* Carte Urgences (gauche) */
+.g-urgent-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.78rem;
+  background: #FFFDFC;
+  border: 1px solid #F0D9D4;
+  border-left: 4px solid #C63B28;
+  border-radius: 20px;
+  padding: 1rem 1.05rem;
+  box-shadow: 0 4px 16px rgba(155, 42, 26, 0.05);
+}
+
+.g-urgent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.g-urgent-kicker {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #B43120;
+}
+
+.g-urgent-hint {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #8D5750;
+  background: #FCEEEB;
+  padding: 0.14rem 0.55rem;
+  border-radius: 999px;
+}
+
+.g-urgent-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  flex: 1;
+}
+
+.g-urgent-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.12rem;
+  padding: 0.72rem 0.85rem;
+  border-radius: 14px;
+  background: #FEF3F1;
+  border: 1px solid #F4CFC8;
+  text-decoration: none;
+  transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.g-urgent-tile strong {
+  font-size: 1.24rem;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  color: #9F2616;
+  line-height: 1.15;
+}
+
+.g-urgent-tile span {
+  font-size: 0.77rem;
+  font-weight: 650;
+  color: #5C3A35;
+}
+
+.g-urgent-tile:hover {
+  transform: translateY(-2px);
+  background: #FCE7E3;
+  border-color: #DC8C7E;
+  box-shadow: 0 6px 14px rgba(159, 38, 22, 0.1);
+}
+
+.g-urgent-tile--soft {
+  background: #F5F9F7;
+  border-color: #D7E4DE;
+}
+
+.g-urgent-tile--soft strong {
+  font-size: 0.96rem;
+  color: #164434;
+}
+
+.g-urgent-tile--soft span {
+  color: #4D695F;
+}
+
+.g-urgent-tile--soft:hover {
+  background: #EAF4EF;
+  border-color: #A7CBB9;
+  box-shadow: 0 6px 14px rgba(14, 74, 54, 0.08);
+}
+
+/* Carte Ambassade du Niger (droite) */
+.g-embassy-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.82rem;
+  background: linear-gradient(150deg, #0E4B37 0%, #093426 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  padding: 1.1rem 1.2rem;
+  color: #FFFFFF;
+  box-shadow: 0 10px 28px rgba(9, 46, 34, 0.16);
+}
+
+.g-embassy-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.g-embassy-kicker {
+  display: block;
+  font-size: 0.71rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: #FFB27D;
+}
+
+.g-embassy-title {
+  margin: 0.18rem 0 0;
+  font-size: 1.18rem;
+  font-weight: 800;
+  color: #FFFFFF;
+  line-height: 1.2;
+}
+
+.g-embassy-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.g-embassy-btn-main,
+.g-embassy-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 36px;
+  padding: 0.38rem 0.78rem;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, transform 0.14s ease, border-color 0.15s ease;
+}
+
+.g-embassy-btn-main {
+  background: var(--brand-orange);
+  color: #FFFFFF;
+  border: 1px solid transparent;
+}
+
+.g-embassy-btn-main:hover {
+  background: #C9570D;
+  color: #FFFFFF;
+}
+
+.g-embassy-btn-ghost {
+  background: rgba(255, 255, 255, 0.1);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.g-embassy-btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.g-embassy-btn-main .ico,
+.g-embassy-btn-ghost .ico {
+  width: 14px;
+  height: 14px;
+}
+
+.g-embassy-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.24rem;
+  font-size: 0.86rem;
+  color: #DCF0E7;
+  line-height: 1.45;
+}
+
+.g-embassy-meta p {
+  margin: 0;
+}
+
+.g-embassy-hours {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+  font-size: 0.82rem;
+  color: #B4DACB;
+}
+
+.g-embassy-tel {
+  color: #FFFFFF;
+  font-weight: 750;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.g-places-row {
+  margin-top: auto;
+  padding-top: 0.78rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+}
+
+.g-places-label {
+  font-size: 0.74rem;
+  font-weight: 750;
+  color: #9BCBB9;
+  margin-right: 0.15rem;
+}
+
+.g-place-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #F2FAF6;
+  font-size: 0.76rem;
+  font-weight: 650;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.14s ease;
+}
+
+.g-place-pill .ico {
+  width: 12px;
+  height: 12px;
+  color: #FFB27D;
+}
+
+.g-place-pill:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #FFFFFF;
+  transform: translateY(-1px);
+}
+
+/* Section Onglets + Contenu */
+.g-content-section {
+  background: #F6FAF8;
+  padding-block: clamp(1.3rem, 2.8vw, 2rem) clamp(2rem, 4vw, 3rem);
+}
+
+.g-tabs-wrap {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: 1.25rem;
+}
+
+.g-tablist {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.32rem;
+  border-radius: 16px;
+  background: #E8F1EC;
+  border: 1px solid #D3E3DB;
+}
+
+.g-tab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #36574C;
+  font-size: 0.88rem;
+  font-weight: 700;
+  padding: 0.56rem 1.05rem;
+  border-radius: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.g-tab:hover {
+  color: #0E2F24;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.g-tab.is-active {
+  background: #FFFFFF;
+  color: var(--brand-green-dark);
+  box-shadow: 0 3px 10px rgba(13, 45, 35, 0.08);
+}
+
+.g-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: #E4F2EB;
+  color: var(--brand-green-dark);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.g-tab.is-active .g-tab-count {
+  background: var(--brand-green);
+  color: #FFFFFF;
+}
+
+/* Grilles éditoriales */
+.g-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  align-items: stretch;
+}
+
+@media (min-width: 780px) {
+  .g-grid--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .g-grid--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1080px) {
+  .g-grid--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.g-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  background: #FFFFFF;
+  border: 1px solid #DFEAE4;
+  border-radius: 20px;
+  padding: 1.25rem 1.3rem;
+  box-shadow: 0 4px 16px rgba(13, 45, 35, 0.045);
+}
+
+.g-card--accent-green {
+  border-top: 4px solid var(--brand-green);
+}
+
+.g-card--accent-orange {
+  border-top: 4px solid var(--brand-orange);
+}
+
+.g-card--accent-teal {
+  border-top: 4px solid #0B7285;
+}
+
+.g-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.g-step-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: #E6F4ED;
+  color: var(--brand-green-dark);
+  font-size: 0.9rem;
+  font-weight: 850;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.g-card-kicker {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--brand-green);
+}
+
+.g-card h2,
+.g-card h3 {
+  margin: 0.1rem 0 0;
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: #0E2B21;
+  line-height: 1.25;
+}
+
+.g-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.g-brand-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.24rem 0.65rem;
+  border-radius: 999px;
+  background: #F2F8F5;
+  border: 1px solid #D5E5DD;
+  color: #154032;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.g-card-intro {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #506B62;
+  line-height: 1.48;
+}
+
+.g-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.58rem;
+}
+
+.g-list li {
+  position: relative;
+  padding-left: 1.15rem;
+  font-size: 0.89rem;
+  line-height: 1.5;
+  color: #264238;
+}
+
+.g-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.52em;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--brand-green);
+}
+
+.g-list li strong {
+  color: #0D291F;
+}
+
+/* Badges tarifs en vedette (Transports) */
+.g-fare-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.g-fare-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  padding: 0.65rem 0.78rem;
+  border-radius: 14px;
+  background: #F4F9F6;
+  border: 1px solid #DCEAE3;
+}
+
+.g-fare-box--hi {
+  background: #FFF4EC;
+  border-color: #F4CEB3;
+}
+
+.g-fare-box--wide {
+  grid-column: 1 / -1;
+}
+
+.g-fare-box strong {
+  font-size: 1.12rem;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  color: #0D3C2C;
+  line-height: 1.2;
+}
+
+.g-fare-box--hi strong {
+  color: #BA4807;
+}
+
+.g-fare-box strong small {
+  font-size: 0.72rem;
+  font-weight: 700;
+  margin-left: 0.1rem;
+}
+
+.g-fare-box span {
+  font-size: 0.74rem;
+  font-weight: 650;
+  color: #567268;
+}
+
+/* Grille 6 cartes Quartiers étudiants */
+.g-districts-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.9rem;
+}
+
+@media (min-width: 700px) {
+  .g-districts-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1060px) {
+  .g-districts-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.g-district-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.62rem;
+  background: #FFFFFF;
+  border: 1px solid #DFEAE4;
+  border-radius: 18px;
+  padding: 1.05rem 1.15rem;
+  box-shadow: 0 4px 14px rgba(13, 45, 35, 0.04);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.g-district-card:hover {
+  transform: translateY(-2px);
+  border-color: #B8D5C7;
+  box-shadow: 0 12px 26px rgba(13, 45, 35, 0.08);
+}
+
+.g-district-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.g-district-top h3 {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: #0E2B21;
+  line-height: 1.25;
+}
+
+.g-rent-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.14rem;
+  padding: 0.24rem 0.6rem;
+  border-radius: 999px;
+  background: #E8F5EE;
+  color: #0D573C;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.g-rent-pill strong {
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.g-rent-pill small {
+  font-size: 0.68rem;
+  font-weight: 650;
+  opacity: 0.85;
+}
+
+.g-district-desc {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.48;
+  color: #4A665C;
+}
+
+.g-district-transit {
+  font-size: 0.77rem;
+  font-weight: 700;
+  color: #245746;
+  background: #F4F9F6;
+  border: 1px solid #E1ECE6;
+  border-radius: 10px;
+  padding: 0.34rem 0.65rem;
+  align-self: flex-start;
+}
+
+.g-district-links {
+  margin-top: auto;
+  padding-top: 0.68rem;
+  border-top: 1px solid #EEF4F0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.g-dist-map {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #54756A;
+  text-decoration: none;
+}
+
+.g-dist-map:hover {
+  color: var(--brand-green);
+  text-decoration: underline;
+}
+
+.g-dist-ads {
+  font-size: 0.82rem;
+  font-weight: 750;
+  color: var(--brand-green-dark);
+  text-decoration: none;
+  padding: 0.28rem 0.68rem;
+  border-radius: 999px;
+  background: #EDF7F2;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.g-dist-ads:hover {
+  background: var(--brand-green);
+  color: #FFFFFF;
+}
+
+/* Bandeau bas Quartiers */
+.g-bottom-cta {
+  margin-top: 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  background: #FFFFFF;
+  border: 1px solid #DAE7E0;
+  border-radius: 18px;
+  padding: 1.05rem 1.25rem;
+}
+
+.g-bottom-cta strong {
+  display: block;
+  font-size: 0.98rem;
+  color: #0E2B21;
+}
+
+.g-bottom-cta p {
+  margin: 0.18rem 0 0;
+  font-size: 0.85rem;
+  color: #546F66;
+}
+
+.g-bottom-cta-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 600px) {
+  .g-tablist {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .g-tab {
+    justify-content: center;
+    padding: 0.54rem 0.8rem;
+  }
+  .g-urgent-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .g-embassy-card {
+    padding: 1rem;
+  }
+}
