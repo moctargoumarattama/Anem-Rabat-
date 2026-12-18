@@ -12171,20 +12171,39 @@ html.is-offline .admin-body .toast-region {
 }
 
 .ai-spot-orb {
-  width: 40px;
-  height: 40px;
-  border-radius: 13px;
-  background: linear-gradient(145deg, #0E4E39 0%, #156F51 100%);
-  color: #FFB27D;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1.5px solid #CFE0D7;
+  padding: 2px;
+  overflow: hidden;
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  box-shadow: 0 6px 16px rgba(14, 78, 57, 0.2);
+  box-shadow: 0 5px 14px rgba(14, 78, 57, 0.14);
 }
 
-.ai-spot-orb .ui-icon {
-  width: 20px;
-  height: 20px;
+.ai-spot-orb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 999px;
+  display: block;
+}
+
+.ai-thinking-orb {
+  background: #FFFFFF;
+  border: 1.5px solid #CFE0D7;
+  padding: 2px;
+}
+
+.ai-thinking-orb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 999px;
+  display: block;
 }
 
 .ai-spot-title-wrap {
@@ -12453,9 +12472,9 @@ html.is-offline .admin-body .toast-region {
     padding: 0.85rem 0.95rem 0.75rem;
   }
   .ai-spot-orb {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
   }
   .ai-spot-title {
     font-size: 0.96rem;
