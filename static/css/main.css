@@ -9300,6 +9300,23 @@ html.is-offline .admin-body .toast-region {
   background: var(--brand-green-dark);
 }
 
+.ev-card-cta--next {
+  background: var(--brand-orange);
+}
+
+.ev-card-cta--next:hover {
+  background: #C25610;
+}
+
+.ev-media-compact {
+  aspect-ratio: 16 / 9;
+  max-height: 205px;
+}
+
+.ev-card--next {
+  border-color: #EBC8AE;
+}
+
 .ev-card--archive {
   opacity: 0.94;
 }

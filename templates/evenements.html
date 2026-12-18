@@ -36,104 +36,29 @@
 <section class="section section--tight l-listing-section">
   <div class="container">
     {% if events %}
-      {% set show_featured = (active_tab == 'upcoming' and pagination.page == 1) %}
-      {% if show_featured %}
-        {% set feat = events[0] %}
-        <!-- Prochain rendez-vous mis en avant (« À la une ») en 2 colonnes éditoriales -->
-        <article class="l-card ev-feat-card {% if not feat.image_path %}ev-feat-card--text{% endif %}" id="event-{{ feat.id }}">
-          {% if feat.image_path %}
-          <div class="ev-feat-media-wrap">
-            <button
-              type="button"
-              class="ev-feat-media-btn"
-              data-lightbox-src="{{ feat.image_path }}"
-              data-lightbox-caption="{{ feat.title }} — {{ feat.date_fr }}"
-              data-lightbox-group="events"
-              aria-label="Agrandir l'affiche : {{ feat.title }}"
-            >
-              <img src="{{ feat.image_path }}" alt="{{ feat.title }}" width="800" height="500" loading="eager" fetchpriority="high" decoding="async">
-              {% if feat.countdown_label %}
-              <span class="ev-jj-badge">{{ feat.countdown_label }}</span>
-              {% endif %}
-              <span class="l-media-zoom">{{ ico.expand() }}</span>
-            </button>
-          </div>
-          {% endif %}
-
-          <div class="ev-feat-body">
-            <div class="ev-meta-top">
-              <span class="ev-kicker-tag">Prochain rendez-vous</span>
-              {% if not feat.image_path and feat.countdown_label %}
-              <span class="c-jj-pill">{{ feat.countdown_label }}</span>
-              {% endif %}
-              <span class="chip chip--ok" data-registered-badge="{{ feat.id }}" hidden>Inscrit ✓</span>
-            </div>
-
-            <button
-              type="button"
-              class="event-text-trigger"
-              data-open-event="{{ feat.id }}"
-              data-can-register="1"
-            >
-              <h2 class="ev-feat-title">{{ feat.title }}</h2>
-              <p class="ev-feat-desc">{{ feat.description }}</p>
-            </button>
-
-            <div class="ev-info-rows">
-              <div class="ev-info-row">
-                <span class="ev-info-ico" aria-hidden="true">{{ ico.calendar() }}</span>
-                <span><strong>{{ feat.date_fr }}</strong> · {{ feat.start_time }} – {{ feat.end_time }}</span>
-              </div>
-              <div class="ev-info-row">
-                <span class="ev-info-ico" aria-hidden="true">{{ ico.map_pin() }}</span>
-                <span>
-                  {{ feat.location }}
-                  <a href="{{ feat.maps_url }}" target="_blank" rel="noopener noreferrer" class="l-maps-link">Maps &nearr;</a>
-                </span>
-              </div>
-            </div>
-
-            <div class="ev-feat-actions">
-              <button
-                type="button"
-                class="btn l-cta-btn ev-reg-btn"
-                data-open-event="{{ feat.id }}"
-                data-can-register="1"
-                data-register-cta="{{ feat.id }}"
-              >
-                S'inscrire
-              </button>
-              <a href="/evenements/{{ feat.id }}/calendar.ics" class="btn btn-outline btn-sm" data-no-spa>
-                {{ ico.calendar() }} Agenda
-              </a>
-              <a href="{{ feat.maps_url }}" target="_blank" rel="noopener noreferrer" class="l-icon-btn" title="Ouvrir l'itinéraire sur Google Maps" aria-label="Itinéraire vers {{ feat.location }}">
-                {{ ico.map_pin() }}
-              </a>
-              <button type="button" class="l-icon-btn" data-share-event="{{ feat.id }}" title="Partager sur WhatsApp" aria-label="Partager {{ feat.title }}">
-                {{ ico.share() }}
-              </button>
-            </div>
-          </div>
-        </article>
-      {% endif %}
-
-      {% set grid_events = events[1:] if show_featured else events %}
-      {% if grid_events %}
-      {% set grid_count = grid_events | length %}
-      <div class="l-grid ev-grid {% if grid_count == 1 %}l-grid--1{% elif grid_count == 2 %}l-grid--2{% else %}l-grid--3{% endif %}">
-        {% for ev in grid_events %}
-        <article class="l-card ev-card {% if ev.image_path %}l-card--media{% else %}l-card--minimal{% endif %} {% if active_tab == 'archives' %}ev-card--archive{% endif %}" id="event-{{ ev.id }}">
+      {% set ev_count = events | length %}
+      <div class="l-grid ev-grid {% if ev_count == 1 %}l-grid--1{% elif ev_count == 2 %}l-grid--2{% else %}l-grid--3{% endif %}">
+        {% for ev in events %}
+        {% set is_next = (active_tab == 'upcoming' and pagination.page == 1 and loop.first) %}
+        <article class="l-card ev-card {% if ev.image_path %}l-card--media{% else %}l-card--minimal{% endif %} {% if is_next %}ev-card--next{% endif %} {% if active_tab == 'archives' %}ev-card--archive{% endif %}" id="event-{{ ev.id }}">
           {% if ev.image_path %}
           <div class="l-media-frame">
             <button
               type="button"
-              class="l-media-btn"
+              class="l-media-btn ev-media-compact"
               data-lightbox-src="{{ ev.image_path }}"
               data-lightbox-caption="{{ ev.title }} — {{ ev.date_fr }}"
               data-lightbox-group="events"
               aria-label="Agrandir l'affiche : {{ ev.title }}"
             >
-              <img src="{{ ev.image_path }}" alt="{{ ev.title }}" width="640" height="360" loading="lazy" decoding="async">
+              <img
+                src="{{ ev.image_path }}"
+                alt="{{ ev.title }}"
+                width="640"
+                height="360"
+                {% if loop.index <= 2 %}loading="eager" fetchpriority="high"{% else %}loading="lazy"{% endif %}
+                decoding="async"
+              >
               {% if active_tab == 'upcoming' and ev.countdown_label %}
               <span class="ev-jj-badge">{{ ev.countdown_label }}</span>
               {% elif active_tab == 'archives' %}
@@ -146,8 +71,11 @@
 
           <div class="l-card-body">
             <div class="ev-card-top">
-              <span class="ev-card-date">{{ ev.date_fr }}</span>
+              <span class="ev-card-date">{{ ev.date_fr }}{% if active_tab == 'upcoming' %} · {{ ev.start_time }}{% endif %}</span>
               {% if active_tab == 'upcoming' %}
+                {% if is_next %}
+                <span class="ev-kicker-tag">Prochain</span>
+                {% endif %}
                 {% if not ev.image_path and ev.countdown_label %}
                 <span class="c-jj-pill">{{ ev.countdown_label }}</span>
                 {% endif %}
@@ -169,24 +97,22 @@
 
             <div class="l-card-meta-quiet ev-card-quiet">
               <span class="ev-quiet-loc">{{ ev.location }}</span>
-              {% if active_tab == 'upcoming' %}
-              <span class="ev-quiet-time">{{ ev.start_time }}</span>
-              {% endif %}
+              <a href="{{ ev.maps_url }}" target="_blank" rel="noopener noreferrer" class="l-maps-link">Maps &nearr;</a>
             </div>
 
             <div class="l-actions">
               {% if active_tab == 'upcoming' %}
               <button
                 type="button"
-                class="btn l-wa-btn ev-card-cta"
+                class="btn l-wa-btn {% if is_next %}ev-card-cta--next{% else %}ev-card-cta{% endif %}"
                 data-open-event="{{ ev.id }}"
                 data-can-register="1"
                 data-register-cta="{{ ev.id }}"
               >
                 <span>S'inscrire</span>
               </button>
-              <a href="{{ ev.maps_url }}" target="_blank" rel="noopener noreferrer" class="l-icon-btn" title="Itinéraire Google Maps" aria-label="Itinéraire vers {{ ev.location }}">
-                {{ ico.map_pin() }}
+              <a href="/evenements/{{ ev.id }}/calendar.ics" class="l-icon-btn" data-no-spa title="Ajouter à mon agenda (.ics)" aria-label="Ajouter {{ ev.title }} à mon agenda">
+                {{ ico.calendar() }}
               </a>
               <button type="button" class="l-icon-btn" data-share-event="{{ ev.id }}" title="Partager sur WhatsApp" aria-label="Partager {{ ev.title }}">
                 {{ ico.share() }}
@@ -205,7 +131,6 @@
         </article>
         {% endfor %}
       </div>
-      {% endif %}
 
       {% include "_pagination.html" %}
     {% else %}
