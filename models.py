@@ -9,6 +9,7 @@ import math
 import re
 import secrets
 import sqlite3
+import threading
 import time
 from datetime import date, datetime, timezone
 from typing import Any
@@ -32,16 +33,20 @@ def build_fts5_query(text: str, *, max_tokens: int = 6) -> str:
 def fts5_is_enabled() -> bool:
     return bool(getattr(_db, "FTS5_ENABLED", False))
 
+_SETTINGS_LOCK = threading.Lock()
 _SETTINGS_CACHE: dict[str, str] | None = None
 _SETTINGS_CACHE_TS: float = 0.0
 _SETTINGS_TTL_S: float = 60.0
+_SUBMISSION_PRUNE_LOCK = threading.Lock()
+_SUBMISSION_LAST_PRUNE_TS: float = 0.0
 
 
 def invalidate_settings_cache() -> None:
     """Invalide le cache mémoire des paramètres (appelé à chaque sauvegarde admin)."""
     global _SETTINGS_CACHE, _SETTINGS_CACHE_TS
-    _SETTINGS_CACHE = None
-    _SETTINGS_CACHE_TS = 0.0
+    with _SETTINGS_LOCK:
+        _SETTINGS_CACHE = None
+        _SETTINGS_CACHE_TS = 0.0
 
 
 def build_pagination(page: int, per_page: int, total: int) -> dict[str, Any]:
@@ -80,12 +85,14 @@ def build_pagination(page: int, per_page: int, total: int) -> dict[str, Any]:
 def get_settings_map(conn: sqlite3.Connection) -> dict[str, str]:
     global _SETTINGS_CACHE, _SETTINGS_CACHE_TS
     now = time.monotonic()
-    if _SETTINGS_CACHE is not None and (now - _SETTINGS_CACHE_TS) < _SETTINGS_TTL_S:
-        return dict(_SETTINGS_CACHE)
+    with _SETTINGS_LOCK:
+        if _SETTINGS_CACHE is not None and (now - _SETTINGS_CACHE_TS) < _SETTINGS_TTL_S:
+            return dict(_SETTINGS_CACHE)
     rows = conn.execute("SELECT key, value FROM settings WHERE category != 'security'").fetchall()
     data = {row["key"]: row["value"] for row in rows}
-    _SETTINGS_CACHE = data
-    _SETTINGS_CACHE_TS = now
+    with _SETTINGS_LOCK:
+        _SETTINGS_CACHE = data
+        _SETTINGS_CACHE_TS = now
     return dict(data)
 
 
@@ -624,26 +631,36 @@ def upsert_member(
         )
         return int(existing["id"]), False
 
-    cur = conn.execute(
-        """
-        INSERT INTO members (
-            full_name, school, field_of_study, whatsapp, whatsapp_display,
-            email, district, profile_status, housing_type
+    try:
+        cur = conn.execute(
+            """
+            INSERT INTO members (
+                full_name, school, field_of_study, whatsapp, whatsapp_display,
+                email, district, profile_status, housing_type
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                clean_name,
+                clean_school,
+                clean_field,
+                normalized,
+                display,
+                clean_email,
+                clean_district,
+                clean_status or "Étudiant",
+                clean_housing,
+            ),
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        (
-            clean_name,
-            clean_school,
-            clean_field,
-            normalized,
-            display,
-            clean_email,
-            clean_district,
-            clean_status or "Étudiant",
-            clean_housing,
-        ),
-    )
+    except sqlite3.IntegrityError:
+        # Concurrence simultanée sur le même numéro WhatsApp : on récupère la fiche déjà créée
+        raced = conn.execute(
+            "SELECT id, member_code FROM members WHERE whatsapp = ?",
+            (normalized,),
+        ).fetchone()
+        if raced:
+            return int(raced["id"]), False
+        raise
     new_id = int(cur.lastrowid)
     conn.execute(
         "UPDATE members SET member_code = ? WHERE id = ? AND COALESCE(TRIM(member_code), '') = ''",
@@ -698,12 +715,12 @@ def register_recensement_member(
                 f"Ce numéro WhatsApp est déjà recensé (ID : {existing_code}). "
                 "Inutile de remplir le formulaire deux fois — contactez le Bureau si vous devez corriger une info."
             )
-        # Vérifie que l'email saisi n'appartient pas déjà à un autre membre recensé
+        # Vérifie que l'email saisi n'appartient pas déjà à un autre membre recensé (utilise idx_members_email_lower)
         conflict_email = conn.execute(
             """
             SELECT id, member_code
             FROM members
-            WHERE LOWER(TRIM(email)) = ? AND id != ?
+            WHERE LOWER(email) = ? AND email != '' AND id != ?
             LIMIT 1
             """,
             (email_low, existing_wa["id"]),
@@ -731,7 +748,7 @@ def register_recensement_member(
         """
         SELECT id, member_code
         FROM members
-        WHERE LOWER(TRIM(email)) = ?
+        WHERE LOWER(email) = ? AND email != ''
         LIMIT 1
         """,
         (email_low,),
@@ -743,7 +760,7 @@ def register_recensement_member(
             "Inutile de remplir le formulaire deux fois — contactez le Bureau si vous devez corriger une info."
         )
 
-    member_id, _ = upsert_member(
+    member_id, created_new = upsert_member(
         conn,
         full_name=full_name,
         whatsapp=whatsapp,
@@ -754,7 +771,13 @@ def register_recensement_member(
         profile_status=profile_status,
         housing_type=housing_type,
     )
-    return member_id, get_member_code(conn, member_id), False
+    code = get_member_code(conn, member_id)
+    if not created_new:
+        raise ValueError(
+            f"Ce numéro WhatsApp est déjà recensé (ID : {code}). "
+            "Inutile de remplir le formulaire deux fois — contactez le Bureau si vous devez corriger une info."
+        )
+    return member_id, code, False
 
 
 def register_member_to_event(
@@ -774,18 +797,12 @@ def register_member_to_event(
         whatsapp=whatsapp,
     )
     member_code = get_member_code(conn, member_id)
-    existing_reg = conn.execute(
-        "SELECT id FROM event_registrations WHERE event_id = ? AND member_id = ?",
-        (event_id, member_id),
-    ).fetchone()
-    if existing_reg:
-        return True, is_new, member_code
-
-    conn.execute(
-        "INSERT INTO event_registrations (event_id, member_id) VALUES (?, ?)",
+    cur = conn.execute(
+        "INSERT OR IGNORE INTO event_registrations (event_id, member_id) VALUES (?, ?)",
         (event_id, member_id),
     )
-    return False, is_new, member_code
+    already_registered = cur.rowcount == 0
+    return already_registered, is_new, member_code
 
 
 def get_member_stats(conn: sqlite3.Connection) -> dict[str, Any]:
@@ -1064,8 +1081,16 @@ def check_and_record_submission(
     module: str,
     max_per_hour: int = RATE_LIMIT_MAX_PER_HOUR,
 ) -> bool:
-    """Nettoie les logs > 24h et limite à 3 publications/heure par IP et par module (100 % indexé)."""
-    conn.execute("DELETE FROM submission_logs WHERE created_at < datetime('now', '-24 hours')")
+    """Limite les publications/heure par IP et par module (nettoyage périodique toutes les 5 min)."""
+    global _SUBMISSION_LAST_PRUNE_TS
+    now = time.monotonic()
+    should_prune = False
+    with _SUBMISSION_PRUNE_LOCK:
+        if now - _SUBMISSION_LAST_PRUNE_TS >= 300.0:
+            _SUBMISSION_LAST_PRUNE_TS = now
+            should_prune = True
+    if should_prune:
+        conn.execute("DELETE FROM submission_logs WHERE created_at < datetime('now', '-24 hours')")
     recent_count = conn.execute(
         """
         SELECT COUNT(*)

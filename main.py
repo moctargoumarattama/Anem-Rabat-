@@ -86,16 +86,20 @@ def _extract_scope_ip(scope: Scope) -> str:
     client = scope.get("client")
     direct_host = client[0] if client and client[0] else ""
     if direct_host in ("127.0.0.1", "::1"):
+        cf_ip = ""
+        real_ip = ""
+        forwarded = ""
         for raw_name, raw_val in scope.get("headers") or ():
             lname = raw_name.lower()
-            if lname == b"x-real-ip":
-                val = raw_val.decode("latin-1", "ignore").strip()
-                if val:
-                    return val[:64]
-            elif lname == b"x-forwarded-for":
-                first = raw_val.decode("latin-1", "ignore").split(",", 1)[0].strip()
-                if first:
-                    return first[:64]
+            if lname == b"cf-connecting-ip" and not cf_ip:
+                cf_ip = raw_val.decode("latin-1", "ignore").strip()
+            elif lname == b"x-real-ip" and not real_ip:
+                real_ip = raw_val.decode("latin-1", "ignore").strip()
+            elif lname == b"x-forwarded-for" and not forwarded:
+                forwarded = raw_val.decode("latin-1", "ignore").split(",", 1)[0].strip()
+        picked = cf_ip or real_ip or forwarded
+        if picked:
+            return picked[:64]
     return direct_host[:64] if direct_host else "unknown"
 
 
@@ -104,7 +108,7 @@ def _check_sliding_limit(ip: str, bucket: str, limit: int, window_s: float, now:
     global _RL_LAST_PRUNE
     key = (ip, bucket)
     with _RL_LOCK:
-        if now - _RL_LAST_PRUNE > 120.0 and len(_RL_BUCKETS) > 1000:
+        if (now - _RL_LAST_PRUNE > 120.0 and len(_RL_BUCKETS) > 1000) or len(_RL_BUCKETS) > 5000:
             stale = [k for k, dq in _RL_BUCKETS.items() if not dq or (now - dq[-1]) > 360.0]
             for k in stale:
                 _RL_BUCKETS.pop(k, None)
@@ -144,15 +148,16 @@ class RateLimitMiddleware:
         ip = _extract_scope_ip(scope)
         now = time.monotonic()
 
-        rules: list[tuple[str, int, float]] = [("global_req", 100, 60.0)]
+        # Plafonds calibrés pour absorber un Wi-Fi partagé (Cité U / amphi) tout en bloquant le flood
+        rules: list[tuple[str, int, float]] = [("global_req", 240, 60.0)]
         if method in ("POST", "PUT", "DELETE", "PATCH"):
-            rules.append(("global_post", 25, 60.0))
+            rules.append(("global_post", 60, 60.0))
         if path == "/admin/login" and method == "POST":
             rules.append(("login_post", 10, 300.0))
         elif path == "/tresorerie/login" and method == "POST":
             rules.append(("finance_login_post", 10, 300.0))
         elif path == "/api/recherche":
-            rules.append(("search_api", 20, 60.0))
+            rules.append(("search_api", 45, 60.0))
 
         retry_after = 0
         for bucket, limit, window_s in rules:

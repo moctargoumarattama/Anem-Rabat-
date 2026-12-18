@@ -76,9 +76,12 @@ def parse_page(raw: str | int | None) -> int:
 
 
 def get_client_ip(request: Request) -> str:
-    """Récupère la vraie IP cliente (fait confiance aux en-têtes proxy uniquement si local)."""
+    """Récupère la vraie IP cliente (priorité CF-Connecting-IP derrière Cloudflare Tunnel/proxy local)."""
     direct_host = request.client.host if request.client and request.client.host else ""
     if direct_host in ("127.0.0.1", "::1"):
+        cf_ip = (request.headers.get("cf-connecting-ip") or "").strip()
+        if cf_ip:
+            return cf_ip[:64]
         real_ip = (request.headers.get("x-real-ip") or "").strip()
         if real_ip:
             return real_ip[:64]

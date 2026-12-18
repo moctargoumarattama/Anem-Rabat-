@@ -521,9 +521,19 @@ def search_site_with_ai(
         return out
 
     client = get_genai_client() if allow_ai else None
-    can_use_ai = client is not None and check_and_record_submission(
-        conn, client_ip, "ai_search", max_per_hour=AI_RATE_LIMIT_PER_HOUR
-    )
+    can_use_ai = False
+    if client is not None:
+        try:
+            can_use_ai = check_and_record_submission(
+                conn, client_ip, "ai_search", max_per_hour=AI_RATE_LIMIT_PER_HOUR
+            )
+            # Libère immédiatement le verrou d'écriture SQLite avant l'appel réseau externe Gemini
+            if conn.in_transaction:
+                conn.commit()
+        except sqlite3.OperationalError:
+            if conn.in_transaction:
+                conn.rollback()
+            can_use_ai = False
 
     result: dict[str, Any] | None = None
     if can_use_ai:

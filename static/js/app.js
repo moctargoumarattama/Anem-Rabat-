@@ -805,6 +805,7 @@
     new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open('POST', url, true);
+      xhr.timeout = 120_000;
       xhr.withCredentials = true;
       xhr.setRequestHeader('X-Requested-With', 'ANEM-SPA');
       xhr.upload.addEventListener('progress', (ev) => {
@@ -824,6 +825,7 @@
         });
       });
       xhr.addEventListener('error', () => reject(new Error('network')));
+      xhr.addEventListener('timeout', () => reject(new Error('timeout')));
       xhr.addEventListener('abort', () => reject(new Error('abort')));
       xhr.send(formData);
     });
@@ -1289,6 +1291,15 @@
         if (status === 413) {
           uploadUi.close();
           showToast('Ce fichier est trop lourd. Choisissez un fichier plus léger puis réessayez.', 'error', { forceImmediate: true });
+          return;
+        }
+        if (status === 429) {
+          uploadUi.close();
+          showToast(
+            'Trop de demandes rapides. Patientez quelques secondes puis réessayez — vos informations restent saisies.',
+            'warning',
+            { title: 'Patientez', forceImmediate: true },
+          );
           return;
         }
         if (status >= 400) {

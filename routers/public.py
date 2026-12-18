@@ -413,8 +413,13 @@ async def submit_housing(
         flash(request, "Veuillez indiquer un loyer mensuel valide en dirhams.", "error")
         return RedirectResponse("/logement", status_code=303)
 
-    if len(title.strip()) < 4 or len(description.strip()) < 10 or len(contact_name.strip()) < 2 or len(whatsapp.strip()) < 8:
-        flash(request, "Veuillez renseigner un titre, une description claire, votre nom et votre numéro WhatsApp.", "error")
+    if (
+        len(title.strip()) < 4
+        or len(description.strip()) < 10
+        or len(contact_name.strip()) < 2
+        or len(normalize_whatsapp(whatsapp)) < 8
+    ):
+        flash(request, "Veuillez renseigner un titre, une description claire, votre nom et un numéro WhatsApp valide.", "error")
         return RedirectResponse("/logement", status_code=303)
 
     client_ip = get_client_ip(request)
@@ -625,9 +630,9 @@ def submit_colis_ad(
         or len(departure_city.strip()) < 2
         or len(arrival_city.strip()) < 2
         or len(description.strip()) < 10
-        or len(whatsapp.strip()) < 8
+        or len(normalize_whatsapp(whatsapp)) < 8
     ):
-        flash(request, "Veuillez remplir tous les champs obligatoires (trajet, date, description et WhatsApp).", "error")
+        flash(request, "Veuillez remplir tous les champs obligatoires (trajet, date, description et WhatsApp valide).", "error")
         return RedirectResponse("/colis", status_code=303)
 
     if parsed_date < date.today():
@@ -776,9 +781,9 @@ async def submit_service(
         len(business_name.strip()) < 2
         or len(district.strip()) < 2
         or len(description.strip()) < 10
-        or len(whatsapp.strip()) < 8
+        or len(normalize_whatsapp(whatsapp)) < 8
     ):
-        flash(request, "Veuillez indiquer le nom de votre service, le quartier, une description claire et votre WhatsApp.", "error")
+        flash(request, "Veuillez indiquer le nom de votre service, le quartier, une description claire et un WhatsApp valide.", "error")
         return RedirectResponse("/services", status_code=303)
 
     client_ip = get_client_ip(request)
@@ -1291,9 +1296,18 @@ def register_event(
         flash(request, "Inscription enregistrée.", "success")
         return RedirectResponse("/evenements", status_code=303)
 
+    if (
+        len(full_name.strip()) < 2
+        or len(school.strip()) < 2
+        or len(field_of_study.strip()) < 2
+        or len(normalize_whatsapp(whatsapp)) < 8
+    ):
+        flash(request, "Veuillez renseigner votre nom, école/faculté, filière et un numéro WhatsApp valide.", "error")
+        return RedirectResponse("/evenements", status_code=303)
+
     client_ip = get_client_ip(request)
     with db_session() as conn:
-        if not check_and_record_submission(conn, client_ip, "event_register", max_per_hour=10):
+        if not check_and_record_submission(conn, client_ip, "event_register", max_per_hour=40):
             flash(request, "Trop d'inscriptions envoyées depuis cet appareil. Réessayez un peu plus tard.", "warning")
             return RedirectResponse("/evenements", status_code=303)
         ev = get_event_by_id(conn, event_id)
@@ -1344,6 +1358,7 @@ def event_ics(event_id: int):
 
 _DRIVE_PREVIEW_CACHE: dict[str, tuple[float, list[tuple[str, str]], int]] = {}
 _DRIVE_PREVIEW_LOCK = threading.Lock()
+_DRIVE_FETCH_LOCK = threading.Lock()
 _DRIVE_PREVIEW_TTL = 3600.0  # Rafraîchissement de la liste Drive toutes les heures
 _DRIVE_IMG_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".bmp")
 
@@ -1385,50 +1400,67 @@ def _build_hourly_drive_payload(
 
 
 def _get_drive_preview_items(folder_id: str, limit: int = 10, allow_fetch: bool = True) -> dict | None:
-    """Retourne `limit` photos variées d'un dossier Google Drive public (renouvelées chaque heure)."""
+    """Retourne `limit` photos variées d'un dossier Google Drive public (single-flight + rotation horaire)."""
     if not folder_id:
         return None
     now = time.monotonic()
+    stale_fallback: tuple[list[tuple[str, str]], int] | None = None
     with _DRIVE_PREVIEW_LOCK:
         cached = _DRIVE_PREVIEW_CACHE.get(folder_id)
-        if cached and (now - cached[0]) < _DRIVE_PREVIEW_TTL:
-            return _build_hourly_drive_payload(folder_id, cached[1], cached[2], limit=limit)
+        if cached:
+            if (now - cached[0]) < _DRIVE_PREVIEW_TTL:
+                return _build_hourly_drive_payload(folder_id, cached[1], cached[2], limit=limit)
+            stale_fallback = (cached[1], cached[2])
     if not allow_fetch:
+        if stale_fallback:
+            return _build_hourly_drive_payload(folder_id, stale_fallback[0], stale_fallback[1], limit=limit)
         return None
 
-    try:
-        req = urllib.request.Request(
-            f"https://drive.google.com/embeddedfolderview?id={folder_id}#grid",
-            headers={"User-Agent": "Mozilla/5.0 (compatible; ANEMRabat/1.0)"},
-        )
-        with urllib.request.urlopen(req, timeout=6) as resp:
-            raw_html = resp.read().decode("utf-8", "ignore")
-    except Exception:
-        return {"items": [], "total_count": 0, "folder_id": folder_id}
-
-    raw_entries = re.findall(
-        r'id="entry-([A-Za-z0-9_-]{15,})".*?class="flip-entry-title">([^<]+)<',
-        raw_html,
-        flags=re.DOTALL,
-    )
-    total_count = len(raw_entries)
-    photos = []
-    seen_ids = set()
-    for fid, raw_title in raw_entries:
-        if fid in seen_ids:
-            continue
-        title = html_lib.unescape(raw_title).strip()
-        low = title.lower()
-        if any(low.endswith(ext) for ext in _DRIVE_IMG_EXTS):
-            seen_ids.add(fid)
-            photos.append((fid, title))
-
-    # Si le dossier contient uniquement des fichiers sans extension image standard, garder les entrées brutes
-    source = photos if photos else raw_entries
-    if source:
+    # Un seul fetch externe Google Drive à la fois pour éviter tout thundering herd sous fort trafic
+    with _DRIVE_FETCH_LOCK:
+        now = time.monotonic()
         with _DRIVE_PREVIEW_LOCK:
-            _DRIVE_PREVIEW_CACHE[folder_id] = (now, source, total_count)
-    return _build_hourly_drive_payload(folder_id, source, total_count, limit=limit)
+            cached = _DRIVE_PREVIEW_CACHE.get(folder_id)
+            if cached and (now - cached[0]) < _DRIVE_PREVIEW_TTL:
+                return _build_hourly_drive_payload(folder_id, cached[1], cached[2], limit=limit)
+
+        try:
+            req = urllib.request.Request(
+                f"https://drive.google.com/embeddedfolderview?id={folder_id}#grid",
+                headers={"User-Agent": "Mozilla/5.0 (compatible; ANEMRabat/1.0)"},
+            )
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                raw_html = resp.read().decode("utf-8", "ignore")
+        except Exception:
+            if stale_fallback:
+                return _build_hourly_drive_payload(folder_id, stale_fallback[0], stale_fallback[1], limit=limit)
+            return {"items": [], "total_count": 0, "folder_id": folder_id}
+
+        raw_entries = re.findall(
+            r'id="entry-([A-Za-z0-9_-]{15,})".*?class="flip-entry-title">([^<]+)<',
+            raw_html,
+            flags=re.DOTALL,
+        )
+        total_count = len(raw_entries)
+        photos = []
+        seen_ids = set()
+        for fid, raw_title in raw_entries:
+            if fid in seen_ids:
+                continue
+            title = html_lib.unescape(raw_title).strip()
+            low = title.lower()
+            if any(low.endswith(ext) for ext in _DRIVE_IMG_EXTS):
+                seen_ids.add(fid)
+                photos.append((fid, title))
+
+        # Si le dossier contient uniquement des fichiers sans extension image standard, garder les entrées brutes
+        source = photos if photos else raw_entries
+        if source:
+            with _DRIVE_PREVIEW_LOCK:
+                _DRIVE_PREVIEW_CACHE[folder_id] = (now, source, total_count)
+        elif stale_fallback:
+            return _build_hourly_drive_payload(folder_id, stale_fallback[0], stale_fallback[1], limit=limit)
+        return _build_hourly_drive_payload(folder_id, source, total_count, limit=limit)
 
 
 @router.get("/api/galerie/drive-preview")
@@ -1700,11 +1732,15 @@ def recensement_submit(
         flash(request, "Pour un étudiant, l'école / faculté et la filière sont obligatoires.", "error")
         return RedirectResponse("/recensement", status_code=303)
 
+    if len(normalize_whatsapp(whatsapp)) < 8:
+        flash(request, "Veuillez saisir un numéro WhatsApp valide (ex: +212 6XX XXX XXX ou +227 XX XX XX XX).", "error")
+        return RedirectResponse("/recensement", status_code=303)
+
     full_name = f"{fn} {ln}".strip()
     client_ip = get_client_ip(request)
     try:
         with db_session() as conn:
-            if not check_and_record_submission(conn, client_ip, "recensement", max_per_hour=5):
+            if not check_and_record_submission(conn, client_ip, "recensement", max_per_hour=30):
                 flash(request, "Trop d'inscriptions envoyées récemment depuis cet appareil. Réessayez plus tard.", "warning")
                 return RedirectResponse("/recensement", status_code=303)
             member_id, member_code, completed_existing = register_recensement_member(

@@ -513,14 +513,15 @@ def _open_configured_connection() -> sqlite3.Connection:
     """Crée une connexion SQLite configurée une seule fois par thread worker."""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(DATABASE_PATH), timeout=10.0, check_same_thread=False)
+    conn = sqlite3.connect(str(DATABASE_PATH), timeout=15.0, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA synchronous=NORMAL;")
     conn.execute("PRAGMA foreign_keys=ON;")
-    conn.execute("PRAGMA busy_timeout=5000;")
-    conn.execute("PRAGMA cache_size=-8000;")
+    conn.execute("PRAGMA busy_timeout=15000;")
+    conn.execute("PRAGMA cache_size=-16000;")
     conn.execute("PRAGMA temp_store=MEMORY;")
     conn.execute("PRAGMA mmap_size=67108864;")
+    conn.execute("PRAGMA wal_autocheckpoint=1000;")
     return conn
 
 
@@ -731,6 +732,13 @@ def init_db() -> None:
             """
             CREATE INDEX IF NOT EXISTS idx_wa_outbox_status_retry
             ON whatsapp_outbox (status, next_retry_at, id)
+            """
+        )
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_wa_outbox_member_id
+            ON whatsapp_outbox (member_id, id DESC)
+            WHERE member_id IS NOT NULL
             """
         )
 
