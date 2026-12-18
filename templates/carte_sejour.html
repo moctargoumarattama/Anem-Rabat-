@@ -2,24 +2,44 @@
 {% import "_icons.html" as ico %}
 
 {% block content %}
-<section class="page-hero page-hero--compact">
+<section class="l-hero">
   <div class="container">
-    <span class="badge-pill">Aide-mémoire personnel</span>
-    <h1>Pièces à préparer — Carte de Séjour</h1>
-    <p class="page-lead">
-      Cochez vos documents pour voir ce qui est prêt et ce qu'il vous manque avant votre rendez-vous.
-    </p>
-    <div class="hero-disclaimer safety-alert" role="note">
-      <span class="safety-alert-ico" aria-hidden="true">{{ ico.shield_alert() }}</span>
-      <div class="safety-alert-body">
-        <span class="safety-alert-tag"><span class="safety-pulse-dot" aria-hidden="true"></span>Important</span>
-        <p>Aucun document ne se dépose sur ce site. Cette liste vous aide uniquement à préparer votre dossier papier à déposer en personne à la Préfecture de Police.</p>
+    <div class="l-hero-row">
+      <div class="l-hero-copy">
+        <div class="l-hero-kicker-row">
+          <span class="l-kicker">Dossier papier · Préfecture de Police</span>
+          <span class="l-count-pill">Sauvegardé sur cet appareil</span>
+        </div>
+        <h1>Carte de Séjour — Pièces à préparer</h1>
+        <p class="l-hero-lead">
+          Cochez chaque pièce au fur et à mesure pour savoir exactement ce qui est prêt avant votre rendez-vous.
+        </p>
       </div>
+
+      <div class="cs-hero-tools">
+        <button type="button" class="l-tips-btn" data-open-dialog="cs-steps-modal">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>
+          <span>Ordre des 4 étapes</span>
+        </button>
+        <a href="https://www.google.com/maps/search/?api=1&query=Prefecture+de+Police+Rabat" target="_blank" rel="noopener noreferrer" class="l-chip">
+          {{ ico.map_pin() }} Préfecture
+        </a>
+        <a href="{{ settings.ambassade_maps_url or 'https://www.google.com/maps/search/?api=1&query=Ambassade+du+Niger+Sidi+Larbi+Essayeh+Rabat' }}" target="_blank" rel="noopener noreferrer" class="l-chip">
+          {{ ico.map_pin() }} Ambassade
+        </a>
+      </div>
+    </div>
+
+    <div class="l-subbar" style="margin-top:.8rem;">
+      <p class="l-prudence" role="note">
+        <span class="safety-pulse-dot" aria-hidden="true"></span>
+        <span><strong>Important :</strong> aucun dépôt en ligne — cette liste vous aide uniquement à préparer votre dossier papier à déposer en personne.</span>
+      </p>
     </div>
   </div>
 </section>
 
-<section class="section section--tight">
+<section class="section section--tight l-listing-section">
   <div class="container checklist-layout">
     <!-- En-tête officiel visible UNIQUEMENT à l'impression / export PDF -->
     <header class="print-sheet-head" aria-hidden="true">
@@ -31,17 +51,30 @@
       </div>
     </header>
 
-    <!-- Ligne supérieure PC : Profil/Démarche à gauche + Encart réglementaire à droite -->
-    <div class="cs-top-row">
-      <!-- Carte unique compacte : Profil + Démarche + Option Cité -->
-      <div class="cs-setup-card">
-        <div class="cs-setup-grid">
+    <!-- Atelier interactif en 2 colonnes sur PC (Colonne gauche sticky Mon dossier + Colonne droite Liste) -->
+    <div class="cs-board">
+      <aside class="cs-sidebar" aria-label="Configuration et avancement de votre dossier">
+        <!-- Carte Progression -->
+        <div class="cs-panel cs-progress-card" aria-live="polite">
+          <div class="cs-progress-head">
+            <div>
+              <span class="cs-panel-kicker">Avancement du dossier</span>
+              <strong id="progress-label" class="cs-progress-status">0 / 11 prêtes — 11 pièces manquantes</strong>
+            </div>
+            <span class="cs-progress-pct" id="progress-percent">0%</span>
+          </div>
+          <progress id="progress-bar" class="cs-progress-bar" max="100" value="0">0%</progress>
+          <p class="cs-fee-line" id="fee-summary">Frais de timbre : 100 DH (Première demande — carte valable 1 an)</p>
+        </div>
+
+        <!-- Carte Profil & Démarche -->
+        <div class="cs-panel cs-config-card">
           <fieldset class="cs-fieldset">
-            <legend>1. Profil étudiant</legend>
+            <legend>1. Votre profil</legend>
             <div class="cs-pills">
               <label class="cs-pill">
                 <input type="radio" name="cs_profile" value="prive" checked>
-                <span><strong>Étudiant Privé</strong><small>Cachet homologation requis</small></span>
+                <span><strong>Étudiant Privé</strong><small>Homologation requise</small></span>
               </label>
               <label class="cs-pill">
                 <input type="radio" name="cs_profile" value="public">
@@ -51,7 +84,7 @@
           </fieldset>
 
           <fieldset class="cs-fieldset">
-            <legend>2. Démarche</legend>
+            <legend>2. Votre démarche</legend>
             <div class="cs-pills">
               <label class="cs-pill">
                 <input type="radio" name="cs_step" value="first" checked>
@@ -63,140 +96,98 @@
               </label>
             </div>
           </fieldset>
+
+          <div class="cs-cite-row" id="cite-toggle-box" hidden>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="cs-in-cite">
+              <span>
+                <strong>Je vis en cité universitaire</strong>
+                <small>Dispense de facture REDAL et de quittance de loyer.</small>
+              </span>
+            </label>
+          </div>
         </div>
 
-        <!-- Option Cité universitaire (intégrée dans la carte, visible si Public) -->
-        <div class="cs-cite-row" id="cite-toggle-box" hidden>
-          <label class="checkbox-inline">
-            <input type="checkbox" id="cs-in-cite">
-            <span>
-              <strong>Je vis en cité universitaire</strong>
-              <small>Dispense de la facture d'électricité (REDAL) et de la quittance de loyer.</small>
-            </span>
-          </label>
+        <!-- Rappel dynamique compact -->
+        <div class="cs-notice cs-notice--orange" id="notice-prive">
+          <strong>Guichet d'homologation (écoles privées)</strong>
+          <p class="cs-notice-hours">{{ settings.homologation_horaires or 'Lundi et Mercredi : 09h30 – 12h30 | Vendredi : 09h30 – 12h00' }}</p>
+          <p class="cs-notice-sub">Venez tôt avec votre attestation d'inscription originale pour la faire tamponner avant la Préfecture.</p>
         </div>
-      </div>
 
-      <!-- Encarts réglementaires dynamiques selon profil -->
-      <div class="alert-box alert-box--orange" id="notice-prive">
-        <strong>Guichet d'homologation (cachet officiel pour écoles privées) :</strong>
-        <p class="homologation-hours">{{ settings.homologation_horaires or 'Lundi et Mercredi : 09h30 – 12h30 | Vendredi : 09h30 – 12h00' }}</p>
-        <p class="muted-small">Venez tôt avec votre attestation d'inscription originale pour la faire tamponner avant d'aller à la Préfecture.</p>
-      </div>
+        <div class="cs-notice cs-notice--green" id="notice-public" hidden>
+          <strong>Bon à savoir — Public / Boursier</strong>
+          <p class="cs-notice-sub">Aucune homologation demandée. Si vous logez en cité universitaire, cochez la case ci-dessus : l'attestation d'hébergement suffit.</p>
+        </div>
 
-      <div class="alert-box alert-box--green" id="notice-public" hidden>
-        <strong>Bon à savoir — Étudiant Public / Boursier :</strong>
-        <p>Aucune homologation n'est demandée pour les facultés publiques. Si vous logez en cité universitaire, cochez la case à gauche : votre attestation d'hébergement suffit à la place du bail, de la facture REDAL et de la quittance.</p>
-      </div>
-    </div>
+        <!-- Boutons d'actions propres -->
+        <div class="cs-sidebar-actions">
+          <button type="button" class="btn l-wa-btn" id="btn-share-wa">{{ ico.wa() }} <span>Partager sur WhatsApp</span></button>
+          <div class="cs-sidebar-actions-sub">
+            <button type="button" class="btn btn-outline btn-sm" id="btn-print-checklist">Imprimer / PDF</button>
+            <button type="button" class="btn btn-ghost-dark btn-sm" id="btn-reset-checklist">Tout décocher</button>
+          </div>
+        </div>
+      </aside>
 
-    <!-- Mini-guide repliable (zéro scroll en plus) + 2 lieux clés Google Maps -->
-    <div class="cs-tools-row">
-      <details class="cs-order-guide">
-        <summary class="cs-order-summary">
-          <span>Dans quel ordre préparer ses papiers ? (4 étapes)</span>
-          <span class="cs-order-chevron" aria-hidden="true">▾</span>
-        </summary>
-        <ol class="cs-order-steps">
-          <li>
-            <strong>1. École &amp; homologation</strong>
-            <span>Récupérez votre attestation originale (et homologation si école privée).</span>
+      <div class="cs-main-col">
+        <!-- En-tête de liste avec filtre Toutes / Manquantes -->
+        <div class="cs-list-head">
+          <h2>Liste des pièces</h2>
+          <div class="l-sort-group" role="group" aria-label="Filtrer les pièces">
+            <button type="button" class="l-sort-btn is-active" id="cs-filter-all" aria-pressed="true">
+              Toutes (<span id="cs-count-all">11</span>)
+            </button>
+            <button type="button" class="l-sort-btn" id="cs-filter-missing" aria-pressed="false">
+              Manquantes (<span id="cs-count-missing">11</span>)
+            </button>
+          </div>
+        </div>
+
+        <!-- Bandeau de validation affiché uniquement à 100 % -->
+        <div class="cs-complete-banner" id="cs-complete-banner" role="status" hidden>
+          <div>
+            <strong>Toutes vos pièces sont prêtes !</strong>
+            <p>Vous pouvez déposer votre dossier papier à la Préfecture de Police. Gardez une copie de votre récépissé.</p>
+          </div>
+          <a href="https://www.google.com/maps/search/?api=1&query=Prefecture+de+Police+Rabat" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">
+            {{ ico.map_pin() }} Préfecture
+          </a>
+        </div>
+
+        <!-- Liste interactive tactile numérotée -->
+        <ol class="checklist-items cs-checklist-modern" id="checklist-list">
+          {% for item in checklist.prive %}
+          <li class="check-row">
+            <label class="check-label">
+              <input type="checkbox" disabled>
+              <span class="check-content">
+                <strong>{{ item.title }}</strong>
+                {% if item.details %}<small>{{ item.details }}</small>{% endif %}
+              </span>
+            </label>
           </li>
-          <li>
-            <strong>2. Légalisations (Moqataa / mairie)</strong>
-            <span>Légalisez passeport (identité + entrée), bail et bourse ou justificatif de ressources.</span>
-          </li>
-          <li>
-            <strong>3. Médecin, casier &amp; photos</strong>
-            <span>Certificat médical, casier judiciaire (&lt; 3 mois) et 7 photos fond gris clair.</span>
-          </li>
-          <li>
-            <strong>4. Timbre &amp; Préfecture</strong>
-            <span>Prenez le timbre (100 ou 300 DH), déposez le dossier et gardez une copie du récépissé.</span>
-          </li>
+          {% endfor %}
         </ol>
-      </details>
 
-      <div class="places-strip cs-places">
-        <a href="https://www.google.com/maps/search/?api=1&query=Prefecture+de+Police+Rabat" target="_blank" rel="noopener noreferrer" class="place-chip">
-          {{ ico.map_pin() }} Préfecture de Police
-        </a>
-        <a href="{{ settings.ambassade_maps_url or 'https://www.google.com/maps/search/?api=1&query=Ambassade+du+Niger+Sidi+Larbi+Essayeh+Rabat' }}" target="_blank" rel="noopener noreferrer" class="place-chip">
-          {{ ico.map_pin() }} Ambassade du Niger
-        </a>
-      </div>
-    </div>
-
-    <!-- Barre de progression sticky + filtre Toutes / Manquantes -->
-    <div class="progress-panel progress-panel--sticky" aria-live="polite">
-      <div class="progress-top">
-        <div>
-          <strong id="progress-label">0 / 11 prêtes — 11 pièces manquantes</strong>
-          <span class="progress-fee" id="fee-summary">Frais de timbre : 100 DH (Première demande — carte valable 1 an)</span>
-        </div>
-        <span class="progress-percent" id="progress-percent">0%</span>
-      </div>
-      <progress id="progress-bar" max="100" value="0">0%</progress>
-      <div class="progress-footer-bar">
-        <div class="cs-filter-group" role="group" aria-label="Filtrer les pièces">
-          <button type="button" class="cs-filter-btn is-active" id="cs-filter-all" aria-pressed="true">
-            Toutes (<span id="cs-count-all">11</span>)
-          </button>
-          <button type="button" class="cs-filter-btn" id="cs-filter-missing" aria-pressed="false">
-            Manquantes (<span id="cs-count-missing">11</span>)
-          </button>
-        </div>
-
-        <div class="progress-actions">
-          <button type="button" class="btn btn-wa btn-sm" id="btn-share-wa">{{ ico.wa() }} Partager</button>
-          <button type="button" class="btn btn-outline btn-sm" id="btn-print-checklist">Imprimer / PDF</button>
-          <button type="button" class="btn btn-ghost-dark btn-sm" id="btn-reset-checklist">Tout décocher</button>
+        <div class="cs-help-bar">
+          <div>
+            <strong>Une question sur votre dossier ?</strong>
+            <p>Le bureau ANEM Rabat peut vous orienter directement sur WhatsApp.</p>
+          </div>
+          {% set help_wa = settings.whatsapp_communication or settings.whatsapp_sg %}
+          {% if help_wa %}
+          <a
+            href="{{ wa_url(help_wa, "Bonjour ANEM Rabat, j'ai une question concernant mon dossier de carte de séjour.") }}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-wa btn-sm"
+          >
+            {{ ico.wa() }} Demander de l'aide
+          </a>
+          {% endif %}
         </div>
       </div>
-    </div>
-
-    <!-- Bandeau de validation affiché uniquement lorsque 100 % des pièces sont cochées -->
-    <div class="cs-complete-banner" id="cs-complete-banner" role="status" hidden>
-      <div>
-        <strong>Toutes vos pièces sont prêtes !</strong>
-        <p>Vous pouvez déposer votre dossier papier à la Préfecture de Police. Pensez à garder une copie de votre récépissé.</p>
-      </div>
-      <a href="https://www.google.com/maps/search/?api=1&query=Prefecture+de+Police+Rabat" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">
-        {{ ico.map_pin() }} Préfecture de Police
-      </a>
-    </div>
-
-    <!-- Liste interactive compacte -->
-    <ol class="checklist-items" id="checklist-list">
-      {% for item in checklist.prive %}
-      <li class="check-row">
-        <label class="check-label">
-          <input type="checkbox" disabled>
-          <span class="check-content">
-            <strong>{{ item.title }}</strong>
-            {% if item.details %}<small>{{ item.details }}</small>{% endif %}
-          </span>
-        </label>
-      </li>
-      {% endfor %}
-    </ol>
-
-    <div class="callout-strip">
-      <div>
-        <strong>Une question sur votre dossier ?</strong>
-        <p>Contactez le bureau ANEM Rabat sur WhatsApp pour être orienté(e).</p>
-      </div>
-      {% set help_wa = settings.whatsapp_communication or settings.whatsapp_sg %}
-      {% if help_wa %}
-      <a
-        href="{{ wa_url(help_wa, "Bonjour ANEM Rabat, j'ai une question concernant mon dossier de carte de séjour.") }}"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="btn btn-wa btn-sm"
-      >
-        {{ ico.wa() }} Demander de l'aide
-      </a>
-      {% endif %}
     </div>
 
     <footer class="print-sheet-foot" aria-hidden="true">
@@ -204,6 +195,44 @@
     </footer>
   </div>
 </section>
+
+<!-- Modale propre « Ordre des 4 étapes » ouverte à la demande -->
+<dialog id="cs-steps-modal" class="app-dialog app-dialog--sm" closedby="any" aria-labelledby="cs-steps-title">
+  <div class="dialog-ribbon" aria-hidden="true">
+    <span class="ribbon-orange"></span>
+    <span class="ribbon-white"></span>
+    <span class="ribbon-green"></span>
+  </div>
+  <div class="dialog-header">
+    <div>
+      <h2 id="cs-steps-title" class="dialog-title">Dans quel ordre préparer ses papiers ?</h2>
+      <p class="dialog-subtitle">Les 4 étapes pour ne pas faire d'allers-retours inutiles</p>
+    </div>
+    <form method="dialog">
+      <button type="submit" class="dialog-close" aria-label="Fermer">&times;</button>
+    </form>
+  </div>
+  <div class="dialog-body">
+    <ol class="l-tips-list">
+      <li>
+        <strong>1. École &amp; homologation</strong>
+        <p>Récupérez votre attestation originale (et faites-la tamponner au guichet d'homologation si vous êtes en école privée).</p>
+      </li>
+      <li>
+        <strong>2. Légalisations (Moqataa / mairie)</strong>
+        <p>Légalisez les copies du passeport (identité + page d'entrée), le contrat de bail et votre attestation de bourse ou ressources.</p>
+      </li>
+      <li>
+        <strong>3. Médecin, casier &amp; photos</strong>
+        <p>Faites le certificat médical, le casier judiciaire (moins de 3 mois) et 7 photos d'identité sur fond gris clair.</p>
+      </li>
+      <li>
+        <strong>4. Timbre &amp; dépôt à la Préfecture</strong>
+        <p>Achetez le timbre (100 ou 300 DH), déposez le dossier complet en personne et gardez une copie de votre récépissé.</p>
+      </li>
+    </ol>
+  </div>
+</dialog>
 
 <script id="checklist-data" type="application/json">{{ checklist | tojson }}</script>
 <script id="checklist-meta" type="application/json">

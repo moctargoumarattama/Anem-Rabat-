@@ -7213,6 +7213,10 @@ html.is-offline .admin-body .toast-region {
   .cs-setup-card,
   .cs-tools-row,
   .cs-complete-banner,
+  .l-hero,
+  .cs-sidebar,
+  .cs-list-head,
+  .cs-help-bar,
   .progress-panel,
   .progress-actions,
   .callout-strip,
@@ -7241,7 +7245,9 @@ html.is-offline .admin-body .toast-region {
   }
 
   .container,
-  .checklist-layout {
+  .checklist-layout,
+  .cs-board {
+    display: block !important;
     width: 100% !important;
     max-width: none !important;
     margin: 0 !important;
@@ -8441,4 +8447,322 @@ html.is-offline .admin-body .toast-region {
   font-weight: 800;
   color: var(--brand-green-dark);
   white-space: nowrap;
+}
+
+/* =========================================================================
+   Page /carte-sejour — Atelier interactif en 2 colonnes (PC) / fluide (mobile)
+   ========================================================================= */
+.cs-hero-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.cs-hero-tools .l-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.cs-hero-tools .ico {
+  width: 14px;
+  height: 14px;
+  color: var(--brand-orange);
+}
+
+.cs-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .cs-board {
+    grid-template-columns: minmax(310px, 370px) minmax(0, 1fr);
+    gap: 1.65rem;
+  }
+  .cs-sidebar {
+    position: sticky;
+    top: 86px;
+  }
+}
+
+.cs-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.cs-panel {
+  background: #FFFFFF;
+  border: 1px solid #DFEAE4;
+  border-radius: 18px;
+  padding: 1.05rem 1.15rem;
+  box-shadow: 0 4px 16px rgba(13, 45, 35, 0.045);
+}
+
+.cs-progress-card {
+  background: linear-gradient(150deg, #0E4736 0%, #155E48 100%);
+  border-color: #0D3E2F;
+  color: #FFFFFF;
+}
+
+.cs-progress-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cs-panel-kicker {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #9EE8C1;
+}
+
+.cs-progress-status {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.92rem;
+  line-height: 1.3;
+  color: #FFFFFF;
+}
+
+.cs-progress-pct {
+  font-size: 1.65rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: #FFFFFF;
+  white-space: nowrap;
+}
+
+.cs-progress-bar {
+  width: 100%;
+  height: 8px;
+  margin-top: 0.85rem;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 0;
+  appearance: none;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.cs-progress-bar::-webkit-progress-bar {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+}
+
+.cs-progress-bar::-webkit-progress-value {
+  background: #FF9C54;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.cs-progress-bar::-moz-progress-bar {
+  background: #FF9C54;
+  border-radius: 999px;
+}
+
+.cs-fee-line {
+  margin: 0.65rem 0 0;
+  font-size: 0.8rem;
+  color: #D1EFE0;
+  line-height: 1.35;
+}
+
+.cs-config-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.cs-config-card .cs-fieldset {
+  margin: 0;
+}
+
+.cs-config-card .cs-fieldset legend {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #1A4235;
+  margin-bottom: 0.45rem;
+}
+
+.cs-notice {
+  padding: 0.9rem 1rem;
+  border-radius: 15px;
+  border: 1px solid #DFEAE4;
+  font-size: 0.84rem;
+}
+
+.cs-notice strong {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.88rem;
+}
+
+.cs-notice--orange {
+  background: #FFF6EE;
+  border-color: #F4D2B5;
+  border-left: 4px solid var(--brand-orange);
+  color: #5C3414;
+}
+
+.cs-notice--orange strong { color: #9C4308; }
+
+.cs-notice--green {
+  background: #EFF9F3;
+  border-color: #C3E3D2;
+  border-left: 4px solid var(--brand-green);
+  color: #1D493A;
+}
+
+.cs-notice--green strong { color: var(--brand-green-dark); }
+
+.cs-notice-hours {
+  margin: 0.15rem 0 0.3rem;
+  font-weight: 700;
+  color: #1D2D27;
+}
+
+.cs-notice-sub {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.42;
+  opacity: 0.92;
+}
+
+.cs-sidebar-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cs-sidebar-actions-sub {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.cs-sidebar-actions-sub .btn {
+  justify-content: center;
+}
+
+/* Colonne droite : Liste des pièces numérotées & tactiles */
+.cs-main-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.cs-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.cs-list-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: #0D2D23;
+}
+
+.cs-list-head .l-sort-btn {
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.cs-list-head .l-sort-btn.is-active {
+  background: #FFFFFF;
+}
+
+.cs-checklist-modern {
+  counter-reset: cs-num;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+}
+
+.cs-checklist-modern .check-row {
+  counter-increment: cs-num;
+  position: relative;
+  border-radius: 15px;
+  border: 1px solid #DFEAE4;
+  background: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(13, 45, 35, 0.03);
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cs-checklist-modern .check-row:hover {
+  border-color: #BCD6C8;
+  box-shadow: 0 6px 16px rgba(13, 45, 35, 0.06);
+}
+
+.cs-checklist-modern .check-row .check-label {
+  padding: 0.85rem 1rem 0.85rem 1rem;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.cs-checklist-modern .check-row .check-label::after {
+  content: counter(cs-num, decimal-leading-zero);
+  margin-left: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #8CA49B;
+  flex-shrink: 0;
+  padding-top: 0.12rem;
+}
+
+.cs-checklist-modern .check-row.is-done {
+  background: #F1FAF5;
+  border-color: #BCE0CC;
+}
+
+.cs-checklist-modern .check-row.is-done .check-label::after {
+  content: "✓ Prêt";
+  font-family: inherit;
+  color: #0F6A42;
+  background: #DFF4E9;
+  padding: 0.14rem 0.52rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+}
+
+.cs-help-bar {
+  margin-top: 0.35rem;
+  padding: 0.95rem 1.15rem;
+  border-radius: 16px;
+  background: #F4F9F6;
+  border: 1px solid #D9E8E0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.cs-help-bar strong {
+  display: block;
+  font-size: 0.92rem;
+  color: var(--brand-green-dark);
+}
+
+.cs-help-bar p {
+  margin: 0.12rem 0 0;
+  font-size: 0.82rem;
+  color: var(--ink-muted);
 }
