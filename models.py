@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from urllib.parse import quote_plus
 import hashlib
 import hmac
 import math
@@ -156,59 +155,6 @@ def list_all_checklist_items(conn: sqlite3.Connection) -> list[sqlite3.Row]:
 # Logement & Colocation (masquage auto > 30 jours + pagination)
 # ---------------------------------------------------------------------------
 
-def _format_freshness(iso_dt: str | None) -> tuple[str, bool]:
-    """Retourne (libelle fraicheur, is_new < 48h) a partir d'un timestamp UTC SQLite."""
-    raw = (iso_dt or "").strip()
-    if not raw:
-        return "Récent", False
-    try:
-        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
-        hours = max(0.0, (datetime.now(timezone.utc) - dt).total_seconds() / 3600.0)
-    except ValueError:
-        return "Récent", False
-    if hours < 24:
-        return "Publié aujourd'hui", True
-    if hours < 48:
-        return "Publié hier", True
-    days = int(hours // 24)
-    return f"Il y a {days} j", False
-
-
-def sanitize_social_url(raw: str) -> str:
-    """Valide un lien Instagram/TikTok/site optionnel (uniquement http/https)."""
-    val = (raw or "").strip()[:220]
-    if not val:
-        return ""
-    if val.startswith("@"):
-        handle = val.lstrip("@").strip()
-        if handle and " " not in handle:
-            return f"https://instagram.com/{handle}"
-        return ""
-    low = val.lower()
-    if low.startswith(("https://", "http://")):
-        return val
-    if any(dom in low for dom in ("instagram.com/", "tiktok.com/", "facebook.com/", "wa.me/")):
-        return f"https://{val.lstrip('/')}"
-    return ""
-
-
-def _service_theme_slug(category: str) -> str:
-    low = (category or "").lower()
-    if "coiff" in low:
-        return "coiffure"
-    if "plat" in low or "cuis" in low:
-        return "plats"
-    if "coutur" in low:
-        return "couture"
-    if "pc" in low or "tél" in low or "tel" in low or "répar" in low:
-        return "tech"
-    if "cours" in low:
-        return "cours"
-    return "autre"
-
-
 def _enrich_housing(r: sqlite3.Row) -> dict[str, Any]:
     item = dict(r)
     item.pop("manage_token_hash", None)
@@ -222,11 +168,6 @@ def _enrich_housing(r: sqlite3.Row) -> dict[str, Any]:
     item["whatsapp_url"] = build_whatsapp_url(item["whatsapp"], msg)
     item["whatsapp_display"] = format_whatsapp_display(item["whatsapp"])
     item["days_remaining"] = max(0, 30 - int(item["age_days"] or 0))
-    item["published_ago"], item["is_new"] = _format_freshness(item.get("approved_at") or item.get("created_at"))
-    item["available_from"] = (item.get("available_from") or "").strip()
-    district_q = (item.get("district") or "Rabat").strip()
-    maps_q = district_q if any(c in district_q.lower() for c in ("rabat", "salé", "sale", "témara", "temara")) else f"{district_q}, Rabat, Maroc"
-    item["maps_url"] = f"https://www.google.com/maps/search/?api=1&query={quote_plus(maps_q)}"
     return item
 
 
@@ -413,7 +354,6 @@ def create_housing_listing(
     bail_legalisable: bool = True,
     charges_incluses: bool = False,
     public_cible: str = "Mixte",
-    available_from: str = "",
     status: str = "pending",
     manage_token_hash: str = "",
 ) -> int:
@@ -423,8 +363,8 @@ def create_housing_listing(
         """
         INSERT INTO housing_listings
             (title, district, price_dh, housing_type, description, contact_name, whatsapp,
-             bail_legalisable, charges_incluses, public_cible, available_from, status, manage_token_hash, approved_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             bail_legalisable, charges_incluses, public_cible, status, manage_token_hash, approved_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             title.strip(),
@@ -437,7 +377,6 @@ def create_housing_listing(
             1 if bail_legalisable else 0,
             1 if charges_incluses else 0,
             clean_cible,
-            available_from.strip()[:60],
             status,
             manage_token_hash,
             approved_at,
@@ -1464,7 +1403,6 @@ def _enrich_travel_ad(r: sqlite3.Row) -> dict[str, Any]:
     except ValueError:
         item["is_expired"] = False
         item["countdown_label"] = ""
-    item["published_ago"], item["is_new"] = _format_freshness(item.get("created_at"))
     return item
 
 
@@ -1655,8 +1593,6 @@ def list_active_travel_ads_paginated(
     q: str = "",
     ad_type: str = "",
     arrival_city: str = "",
-    direction: str = "",
-    sort: str = "soon",
     page: int = 1,
     per_page: int = 6,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -1705,25 +1641,7 @@ def list_active_travel_ads_paginated(
     if arrival_city:
         where += " AND LOWER(arrival_city) = LOWER(?)"
         params.append(arrival_city.strip())
-    if direction == "ma_ne":
-        where += (
-            " AND (LOWER(arrival_city) LIKE '%niamey%' OR LOWER(arrival_city) LIKE '%niger%' "
-            "OR LOWER(arrival_city) LIKE '%maradi%' OR LOWER(arrival_city) LIKE '%zinder%' "
-            "OR LOWER(arrival_city) LIKE '%agadez%' OR LOWER(arrival_city) LIKE '%tahoua%')"
-        )
-    elif direction == "ne_ma":
-        where += (
-            " AND (LOWER(arrival_city) LIKE '%rabat%' OR LOWER(arrival_city) LIKE '%casa%' "
-            "OR LOWER(arrival_city) LIKE '%maroc%' OR LOWER(arrival_city) LIKE '%sal%' "
-            "OR LOWER(arrival_city) LIKE '%f%s%' OR LOWER(arrival_city) LIKE '%tanger%' "
-            "OR LOWER(arrival_city) LIKE '%marrakech%')"
-        )
 
-    order_sql = (
-        "ORDER BY created_at DESC, id DESC"
-        if sort == "recent"
-        else "ORDER BY travel_date ASC, created_at DESC, id DESC"
-    )
     total = conn.execute(f"SELECT COUNT(*) FROM travel_ads {where}", params).fetchone()[0]
     pag = build_pagination(page, per_page, total)
     rows = conn.execute(
@@ -1731,7 +1649,7 @@ def list_active_travel_ads_paginated(
         SELECT *
         FROM travel_ads
         {where}
-        {order_sql}
+        ORDER BY travel_date ASC, created_at DESC, id DESC
         LIMIT ? OFFSET ?
         """,
         [*params, pag["per_page"], pag["offset"]],
@@ -1755,10 +1673,6 @@ def _enrich_service(r: sqlite3.Row) -> dict[str, Any]:
     days_left = int(item.get("days_left") if item.get("days_left") is not None else 60)
     item["days_remaining"] = max(0, days_left)
     item["is_expired"] = days_left < 0
-    item["published_ago"], item["is_new"] = _format_freshness(item.get("created_at"))
-    item["theme_slug"] = _service_theme_slug(item.get("category") or "")
-    item["home_service"] = bool(item.get("home_service"))
-    item["social_url"] = sanitize_social_url(item.get("social_url") or "")
     return item
 
 
@@ -1772,21 +1686,17 @@ def create_community_service(
     description: str,
     image_path: str = "",
     whatsapp: str,
-    home_service: bool = False,
-    social_url: str = "",
     status: str = "approved",
     manage_token_hash: str = "",
 ) -> int:
     clean_cat = category.strip() if category.strip() in SERVICE_CATEGORIES else "Autre"
     clean_wa = normalize_whatsapp(whatsapp) or whatsapp.strip()
-    clean_social = sanitize_social_url(social_url)
     cur = conn.execute(
         """
         INSERT INTO community_services (
-            business_name, category, district, price_hint, description, image_path, whatsapp,
-            home_service, social_url, status, manage_token_hash, expires_at
+            business_name, category, district, price_hint, description, image_path, whatsapp, status, manage_token_hash, expires_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now', '+60 days'))
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now', '+60 days'))
         """,
         (
             business_name.strip(),
@@ -1796,8 +1706,6 @@ def create_community_service(
             description.strip(),
             image_path.strip(),
             clean_wa,
-            1 if home_service else 0,
-            clean_social,
             status,
             manage_token_hash,
         ),

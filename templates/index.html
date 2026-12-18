@@ -157,7 +157,27 @@
         tabindex="0"
       >
         {% for item in housing_preview %}
-        <article class="housing-card">
+        <article class="housing-card housing-card--media">
+          {% if item.media %}
+          <button
+            type="button"
+            class="housing-cover housing-cover--clickable"
+            data-open-housing-media="{{ item.id }}"
+            aria-label="Agrandir les photos et vidéos de {{ item.title }}"
+          >
+            {% if item.cover_image %}
+            <img src="{{ item.cover_image }}" alt="{{ item.title }}" width="640" height="400" loading="lazy" decoding="async">
+            {% else %}
+            <span class="housing-video-placeholder">{{ ico.video() }} Vidéo de visite disponible</span>
+            {% endif %}
+            <span class="expand-pill expand-pill--tl">{{ ico.expand() }} Agrandir</span>
+            <strong class="cover-price">{{ item.price_dh }} DH / mois</strong>
+            <span class="cover-media-badges">
+              {% if item.photo_count %}<span>{{ ico.camera() }} {{ item.photo_count }}</span>{% endif %}
+              {% if item.has_video %}<span>{{ ico.video() }} Vidéo</span>{% endif %}
+            </span>
+          </button>
+          {% else %}
           <div class="housing-no-media-head">
             <span class="housing-no-media-loc">
               <span class="housing-no-media-ico" aria-hidden="true">{{ ico.home() }}</span>
@@ -165,25 +185,16 @@
             </span>
             <strong class="housing-price-pill">{{ item.price_dh }} DH / mois</strong>
           </div>
+          {% endif %}
           <div class="housing-body">
             <div class="event-badges">
+              {% if item.media %}<span class="chip">{{ item.housing_type }}</span>{% endif %}
               <span class="chip">{{ item.public_cible or 'Mixte' }}</span>
               {% if item.bail_legalisable %}<span class="chip chip--ok">Bail légalisable</span>{% endif %}
-              {% if item.media %}
-              <button
-                type="button"
-                class="chip chip--soft"
-                style="cursor:pointer;border:1px solid #C8DFD4;"
-                data-open-housing-media="{{ item.id }}"
-                aria-label="Voir les photos et vidéos de {{ item.title }}"
-              >
-                {% if item.photo_count %}{{ item.photo_count }} photo{% if item.photo_count > 1 %}s{% endif %}{% endif %}{% if item.photo_count and item.has_video %} · {% endif %}{% if item.has_video %}Vidéo{% endif %}
-              </button>
-              {% endif %}
             </div>
             <h3>{{ item.title }}</h3>
-            {% if item.contact_name %}
-            <p class="meta-line"><strong>Contact :</strong> {{ item.contact_name }}</p>
+            {% if item.media or item.contact_name %}
+            <p class="meta-line">{% if item.media %}<strong>Quartier :</strong> {{ item.district }}{% if item.contact_name %} • {% endif %}{% endif %}{% if item.contact_name %}<strong>Contact :</strong> {{ item.contact_name }}{% endif %}</p>
             {% endif %}
             <div class="card-actions">
               <a href="{{ item.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-sm">{{ ico.wa() }} Contacter {{ item.contact_name or "l'annonceur" }}</a>
