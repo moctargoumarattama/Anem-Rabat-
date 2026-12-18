@@ -536,12 +536,16 @@ def colis_page(
     q: str = Query(default=""),
     ad_type: str = Query(default=""),
     arrival_city: str = Query(default=""),
+    direction: str = Query(default=""),
+    sort: str = Query(default="soon"),
     page: str = Query(default="1"),
 ):
     page_num = parse_page(page)
     clean_q = q.strip()[:100]
     clean_type = ad_type.strip() if ad_type.strip() in TRAVEL_AD_TYPES else ""
     clean_city = arrival_city.strip()
+    clean_dir = direction.strip() if direction.strip() in ("ma_ne", "ne_ma") else ""
+    clean_sort = "recent" if sort == "recent" else "soon"
 
     with db_session() as conn:
         settings = get_settings_map(conn)
@@ -550,12 +554,14 @@ def colis_page(
             q=clean_q,
             ad_type=clean_type,
             arrival_city=clean_city,
+            direction=clean_dir,
+            sort=clean_sort,
             page=page_num,
             per_page=6,
         )
         auto_publish = is_auto_publish_enabled(conn)
 
-    has_active_filters = bool(clean_q or clean_type or clean_city)
+    has_active_filters = bool(clean_q or clean_type or clean_city or clean_dir or clean_sort != "soon")
 
     return render_page(
         request,
@@ -564,6 +570,9 @@ def colis_page(
             "settings": settings,
             "ads": ads,
             "q": clean_q,
+            "selected_type": clean_type,
+            "direction": clean_dir,
+            "sort": clean_sort,
             "ad_types": TRAVEL_AD_TYPES,
             "auto_publish": auto_publish,
             "has_active_filters": has_active_filters,
@@ -575,6 +584,8 @@ def colis_page(
                 q=clean_q,
                 ad_type=clean_type,
                 arrival_city=clean_city,
+                direction=clean_dir,
+                sort=clean_sort if clean_sort != "soon" else "",
             ),
         },
         active_nav="colis",

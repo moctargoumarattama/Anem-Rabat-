@@ -8216,3 +8216,157 @@ html.is-offline .admin-body .toast-region {
     justify-content: space-between;
   }
 }
+
+/* =========================================================================
+   Page /colis — Cartes façon « Carte d'embarquement épurée »
+   ========================================================================= */
+.c-card {
+  position: relative;
+}
+
+.c-ticket {
+  padding: 1rem 1.15rem 0.9rem;
+  background: linear-gradient(140deg, #F3FAF6 0%, #FAFDFB 58%, #FFF7F0 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.78rem;
+}
+
+.c-ticket-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.c-type-tag {
+  font-size: 0.73rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--brand-green-dark);
+}
+
+.c-type-tag--colis_accepte { color: #0F6A42; }
+.c-type-tag--kilos_vente { color: #16597A; }
+.c-type-tag--valise_vente { color: #B44D08; }
+
+.c-jj-pill {
+  padding: 0.16rem 0.58rem;
+  border-radius: 999px;
+  background: var(--brand-orange);
+  color: #FFFFFF;
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.c-route {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.c-city {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.c-city--end {
+  text-align: right;
+  align-items: flex-end;
+}
+
+.c-city small {
+  font-size: 0.67rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6B847A;
+  font-weight: 700;
+}
+
+.c-city strong {
+  font-size: 1.12rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #0D2D23;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.c-flight-path {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  color: var(--brand-orange);
+}
+
+.c-flight-path span {
+  width: 24px;
+  border-top: 2px dashed #BED4C8;
+}
+
+.c-ticket-facts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.c-fact-date {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #2A4F42;
+}
+
+.c-fact-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.c-cap-pill {
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid #D3E3DA;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #284D40;
+}
+
+.c-price-val {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--brand-green-dark);
+  letter-spacing: -0.01em;
+}
+
+/* Ligne perforée subtile façon billet d'avion */
+.c-tear {
+  position: relative;
+  height: 1px;
+  border-top: 1.5px dashed #D3E3DA;
+  margin-inline: 0.75rem;
+}
+
+.c-tear::before,
+.c-tear::after {
+  content: "";
+  position: absolute;
+  top: -8px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 1px solid #DFEAE4;
+}
+
+.c-tear::before { left: -21px; }
+.c-tear::after { right: -21px; }

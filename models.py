@@ -1602,6 +1602,8 @@ def list_active_travel_ads_paginated(
     q: str = "",
     ad_type: str = "",
     arrival_city: str = "",
+    direction: str = "",
+    sort: str = "soon",
     page: int = 1,
     per_page: int = 6,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -1650,7 +1652,25 @@ def list_active_travel_ads_paginated(
     if arrival_city:
         where += " AND LOWER(arrival_city) = LOWER(?)"
         params.append(arrival_city.strip())
+    if direction == "ma_ne":
+        where += (
+            " AND (LOWER(arrival_city) LIKE '%niamey%' OR LOWER(arrival_city) LIKE '%niger%' "
+            "OR LOWER(arrival_city) LIKE '%maradi%' OR LOWER(arrival_city) LIKE '%zinder%' "
+            "OR LOWER(arrival_city) LIKE '%agadez%' OR LOWER(arrival_city) LIKE '%tahoua%')"
+        )
+    elif direction == "ne_ma":
+        where += (
+            " AND (LOWER(arrival_city) LIKE '%rabat%' OR LOWER(arrival_city) LIKE '%casa%' "
+            "OR LOWER(arrival_city) LIKE '%maroc%' OR LOWER(arrival_city) LIKE '%sal%' "
+            "OR LOWER(arrival_city) LIKE '%f%s%' OR LOWER(arrival_city) LIKE '%tanger%' "
+            "OR LOWER(arrival_city) LIKE '%marrakech%')"
+        )
 
+    order_sql = (
+        "ORDER BY created_at DESC, id DESC"
+        if sort == "recent"
+        else "ORDER BY travel_date ASC, created_at DESC, id DESC"
+    )
     total = conn.execute(f"SELECT COUNT(*) FROM travel_ads {where}", params).fetchone()[0]
     pag = build_pagination(page, per_page, total)
     rows = conn.execute(
@@ -1658,7 +1678,7 @@ def list_active_travel_ads_paginated(
         SELECT *
         FROM travel_ads
         {where}
-        ORDER BY travel_date ASC, created_at DESC, id DESC
+        {order_sql}
         LIMIT ? OFFSET ?
         """,
         [*params, pag["per_page"], pag["offset"]],

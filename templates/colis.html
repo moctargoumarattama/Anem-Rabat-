@@ -2,132 +2,174 @@
 {% import "_icons.html" as ico %}
 
 {% block content %}
-<section class="page-hero page-hero--compact">
+<section class="l-hero">
   <div class="container">
-    <span class="badge-pill">Entraide voyageurs Niger–Maroc</span>
-    <h1>Colis, Kilos &amp; Valises</h1>
-    <p class="page-lead">
-      Envoyez un colis ou proposez vos kilos entre le Maroc et le Niger sur WhatsApp.
-    </p>
-    <div class="hero-disclaimer safety-alert" role="note">
-      <span class="safety-alert-ico" aria-hidden="true">{{ ico.shield_alert() }}</span>
-      <div class="safety-alert-body">
-        <span class="safety-alert-tag"><span class="safety-pulse-dot" aria-hidden="true"></span>Prudence</span>
-        <p>L'ANEM Rabat met seulement en contact. Vérifiez toujours vos affaires et mettez-vous d'accord directement entre vous.</p>
+    <div class="l-hero-row">
+      <div class="l-hero-copy">
+        <div class="l-hero-kicker-row">
+          <span class="l-kicker">Entraide Maroc – Niger</span>
+          <span class="l-count-pill">{{ pagination.total }} trajet{% if pagination.total > 1 %}s{% endif %} actif{% if pagination.total > 1 %}s{% endif %}</span>
+        </div>
+        <h1>Colis, Kilos &amp; Valises</h1>
+        <p class="l-hero-lead">
+          Envoyez un colis ou proposez vos kilos libres entre Rabat et Niamey — contact direct sur WhatsApp.
+        </p>
+      </div>
+      <div class="l-hero-cta">
+        <button type="button" class="btn l-cta-btn" data-open-dialog="colis-modal">
+          {{ ico.plus() }} Publier un trajet
+        </button>
       </div>
     </div>
-    <div class="hero-actions">
-      <button type="button" class="btn btn-hero" data-open-dialog="colis-modal">
-        {{ ico.plus() }} Publier une annonce
-      </button>
+
+    <!-- Barre de commande unifiée (Recherche + Sens de vol + Tri) -->
+    <div class="l-cmd-bar">
+      <search class="l-cmd-search">
+        <form method="GET" action="/colis" class="l-cmd-form" data-live-search="1">
+          {% if direction %}<input type="hidden" name="direction" value="{{ direction }}">{% endif %}
+          {% if selected_type %}<input type="hidden" name="ad_type" value="{{ selected_type }}">{% endif %}
+          {% if sort == 'recent' %}<input type="hidden" name="sort" value="recent">{% endif %}
+          <span class="l-cmd-ico" aria-hidden="true">{{ ico.search() }}</span>
+          <label for="search-colis" class="visually-hidden">Rechercher une annonce colis, kilos ou valise</label>
+          <input
+            type="search"
+            id="search-colis"
+            name="q"
+            value="{{ q }}"
+            class="l-cmd-input"
+            autocomplete="off"
+            enterkeyhint="search"
+            placeholder="Ville, poids ou objet : Niamey, Rabat, 10 kg, valise…"
+          >
+          {% if has_active_filters %}
+          <a href="/colis" class="l-cmd-clear">Effacer</a>
+          {% endif %}
+          <noscript><button type="submit" class="btn btn-primary btn-xs">Chercher</button></noscript>
+        </form>
+      </search>
+
+      <div class="l-cmd-tools">
+        <div class="l-sort-group" role="group" aria-label="Sens du trajet">
+          <a href="/colis?{% if q %}q={{ q | urlencode }}&amp;{% endif %}{% if selected_type %}ad_type={{ selected_type }}&amp;{% endif %}{% if sort == 'recent' %}sort=recent{% endif %}" class="l-sort-btn {% if not direction %}is-active{% endif %}">Tous</a>
+          <a href="/colis?direction=ma_ne{% if q %}&amp;q={{ q | urlencode }}{% endif %}{% if selected_type %}&amp;ad_type={{ selected_type }}{% endif %}{% if sort == 'recent' %}&amp;sort=recent{% endif %}" class="l-sort-btn {% if direction == 'ma_ne' %}is-active{% endif %}">Maroc &rarr; Niger</a>
+          <a href="/colis?direction=ne_ma{% if q %}&amp;q={{ q | urlencode }}{% endif %}{% if selected_type %}&amp;ad_type={{ selected_type }}{% endif %}{% if sort == 'recent' %}&amp;sort=recent{% endif %}" class="l-sort-btn {% if direction == 'ne_ma' %}is-active{% endif %}">Niger &rarr; Maroc</a>
+        </div>
+
+        <div class="l-sort-group" role="group" aria-label="Trier les trajets">
+          <a href="/colis?{% if q %}q={{ q | urlencode }}&amp;{% endif %}{% if direction %}direction={{ direction }}&amp;{% endif %}{% if selected_type %}ad_type={{ selected_type }}{% endif %}" class="l-sort-btn {% if sort != 'recent' %}is-active{% endif %}">Départ proche</a>
+          <a href="/colis?{% if q %}q={{ q | urlencode }}&amp;{% endif %}{% if direction %}direction={{ direction }}&amp;{% endif %}{% if selected_type %}ad_type={{ selected_type }}&amp;{% endif %}sort=recent" class="l-sort-btn {% if sort == 'recent' %}is-active{% endif %}">Récents</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="l-subbar">
+      <div class="l-chips" aria-label="Filtrer par type d'annonce">
+        {% for type_key, type_lbl in [('colis_accepte', 'Colis acceptés'), ('kilos_vente', 'Kilos à vendre'), ('valise_vente', 'Valises')] %}
+        <a
+          href="/colis?{% if selected_type != type_key %}ad_type={{ type_key }}&amp;{% endif %}{% if q %}q={{ q | urlencode }}&amp;{% endif %}{% if direction %}direction={{ direction }}&amp;{% endif %}{% if sort == 'recent' %}sort=recent{% endif %}"
+          class="l-chip {% if selected_type == type_key %}is-active{% endif %}"
+        >{{ type_lbl }}</a>
+        {% endfor %}
+      </div>
+      <p class="l-prudence" role="note">
+        <span class="safety-pulse-dot" aria-hidden="true"></span>
+        <span><strong>Prudence :</strong> vérifiez toujours le contenu des affaires et convenez des conditions directement entre vous.</span>
+      </p>
     </div>
   </div>
 </section>
 
-<section class="section section--tight">
+<section class="section section--tight l-listing-section">
   <div class="container">
     <!-- Accès discret aux annonces publiées depuis cet appareil (localStorage) -->
     <div class="my-ads-bar" data-my-ads-bar="colis" hidden></div>
 
-    <!-- Barre de recherche instantanée unique -->
-    <search class="search-strip">
-      <form method="GET" action="/colis" class="search-strip-form" data-live-search="1">
-        <span class="search-strip-ico" aria-hidden="true">{{ ico.search() }}</span>
-        <label for="search-colis" class="visually-hidden">Rechercher une annonce colis, kilos ou valise</label>
-        <input
-          type="search"
-          id="search-colis"
-          name="q"
-          value="{{ q }}"
-          class="search-strip-input"
-          autocomplete="off"
-          enterkeyhint="search"
-          placeholder="Rechercher : Niamey, Rabat, kilos, valise, colis..."
-        >
-        <span class="search-strip-count">{{ pagination.total }} annonce{% if pagination.total > 1 %}s{% endif %}</span>
-        {% if has_active_filters %}
-        <a href="/colis" class="btn btn-outline btn-xs">Effacer</a>
-        {% endif %}
-        <noscript><button type="submit" class="btn btn-primary btn-xs">Chercher</button></noscript>
-      </form>
-    </search>
-
-    <div class="search-quick-chips" aria-label="Recherches rapides colis">
-      {% for chip_label, chip_q in [('Vers Niamey', 'Niamey'), ('Vers Rabat', 'Rabat'), ('Kilos', 'kilos'), ('Valise', 'valise')] %}
-      <a href="/colis?q={{ chip_q | urlencode }}" class="ai-suggestion-chip {% if q | lower == chip_q | lower %}is-active{% endif %}">{{ chip_label }}</a>
-      {% endfor %}
-    </div>
-
-    <!-- Grille paginée (6 annonces par page) -->
+    <!-- Grille 3 colonnes max, align-items: start (style Carte d'embarquement épurée) -->
     {% if ads %}
     {% set c_count = ads | length %}
-    <div class="housing-grid {% if c_count == 1 %}housing-grid--1{% elif c_count == 2 %}housing-grid--2{% else %}housing-grid--3{% endif %}">
+    <div class="l-grid {% if c_count == 1 %}l-grid--1{% elif c_count == 2 %}l-grid--2{% else %}l-grid--3{% endif %}">
       {% for ad in ads %}
-      <article class="housing-card colis-card" id="colis-{{ ad.id }}">
-        <div class="colis-route-head">
-          <div class="colis-route-cities">
-            <span class="housing-no-media-ico" aria-hidden="true">{{ ico.package_box() }}</span>
-            <strong>{{ ad.departure_city }}</strong>
-            <span class="colis-route-arrow" aria-hidden="true">&rarr;</span>
-            <strong>{{ ad.arrival_city }}</strong>
-          </div>
-          {% if ad.price_text %}
-          <strong class="housing-price-pill">{{ ad.price_text }}</strong>
-          {% endif %}
-        </div>
-
-        <div class="housing-body">
-          <div class="event-badges">
-            <span class="chip {% if ad.ad_type == 'colis_accepte' %}chip--ok{% elif ad.ad_type == 'kilos_vente' %}chip--soft{% else %}chip--warn{% endif %}">
-              {{ ad.ad_type_label }}
-            </span>
-            <span class="date-badge">{{ ad.travel_date_fr }}</span>
+      <article class="l-card c-card" id="colis-{{ ad.id }}">
+        <div class="c-ticket">
+          <div class="c-ticket-top">
+            <span class="c-type-tag c-type-tag--{{ ad.ad_type }}">{{ ad.ad_type_label }}</span>
             {% if ad.countdown_label %}
-            <span class="countdown-badge-inline">{{ ad.countdown_label }}</span>
+            <span class="c-jj-pill">{{ ad.countdown_label }}</span>
             {% endif %}
           </div>
 
-          <h3>{{ ad.title }}</h3>
-          <p class="meta-line">
-            {% if ad.capacity_or_weight %}<strong>Capacité :</strong> {{ ad.capacity_or_weight }} • {% endif %}
-            <strong>Contact :</strong> {{ ad.contact_name or "Voyageur / Vendeur" }}
-          </p>
-          <p class="card-excerpt">{{ ad.description }}</p>
+          <div class="c-route">
+            <div class="c-city">
+              <small>Départ</small>
+              <strong>{{ ad.departure_city }}</strong>
+            </div>
+            <div class="c-flight-path" aria-hidden="true">
+              <span></span>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5Z"/></svg>
+              <span></span>
+            </div>
+            <div class="c-city c-city--end">
+              <small>Arrivée</small>
+              <strong>{{ ad.arrival_city }}</strong>
+            </div>
+          </div>
 
-          <div class="card-actions">
+          <div class="c-ticket-facts">
+            <span class="c-fact-date">{{ ad.travel_date_fr }}</span>
+            <div class="c-fact-right">
+              {% if ad.capacity_or_weight %}<span class="c-cap-pill">{{ ad.capacity_or_weight }}</span>{% endif %}
+              {% if ad.price_text %}<strong class="c-price-val">{{ ad.price_text }}</strong>{% endif %}
+            </div>
+          </div>
+        </div>
+
+        <div class="c-tear" aria-hidden="true"></div>
+
+        <div class="l-card-body">
+          <h2 class="l-card-title">{{ ad.title }}</h2>
+          <p class="l-excerpt">{{ ad.description }}</p>
+
+          <div class="l-card-meta-quiet">
+            <span>{{ ad.contact_name or "Voyageur / Vendeur" }}</span>
+            <span>Expire après le vol</span>
+          </div>
+
+          <div class="l-actions">
             <a
               href="{{ ad.whatsapp_url }}"
               target="_blank"
               rel="noopener noreferrer"
-              class="btn btn-wa btn-sm"
+              class="btn l-wa-btn"
               title="Écrire à {{ ad.contact_name or 'l\'annonceur' }} ({{ ad.whatsapp_display }})"
             >
-              {{ ico.wa() }} Contacter {{ ad.contact_name or "sur WhatsApp" }}
+              {{ ico.wa() }}
+              <span>WhatsApp{% if ad.contact_name %} · {{ ad.contact_name }}{% endif %}</span>
             </a>
+
             <button
               type="button"
-              class="btn btn-ghost-dark btn-sm"
+              class="l-icon-btn"
               data-share-colis="{{ ad.id }}"
               data-share-title="{{ ad.title }}"
               data-share-route="{{ ad.departure_city }} → {{ ad.arrival_city }}"
               data-share-date="{{ ad.travel_date_fr }}"
               data-share-price="{{ ad.price_text }}"
+              title="Partager ce trajet sur WhatsApp"
               aria-label="Partager l'annonce {{ ad.title }} sur WhatsApp"
             >
-              {{ ico.share() }} Partager
+              {{ ico.share() }}
             </button>
-          </div>
 
-          <div class="housing-card-foot">
-            <span class="muted-small">S'efface après le voyage</span>
             <button
               type="button"
-              class="housing-report-link"
+              class="l-icon-btn l-icon-btn--warn"
               data-report-action="/colis/{{ ad.id }}/signaler"
               data-report-title="{{ ad.title }}"
               data-report-hint="Ex : voyage annulé, complet, numéro invalide, annonce douteuse..."
+              title="Signaler cette annonce"
+              aria-label="Signaler l'annonce {{ ad.title }}"
             >
-              {{ ico.flag() }} Signaler
+              {{ ico.flag() }}
             </button>
           </div>
         </div>
@@ -138,17 +180,17 @@
     {% include "_pagination.html" %}
     {% else %}
     <div class="empty-box">
-      {% if q %}
-      <p>Aucune annonce trouvée pour « {{ q }} ». Essayez une ville (ex : Niamey, Rabat) ou « kilos ».</p>
+      {% if has_active_filters %}
+      <p>Aucun trajet trouvé pour ces critères. Essayez une ville (Niamey, Rabat) ou affichez tous les trajets.</p>
       {% else %}
-      <p>Aucune annonce pour le moment. Vous voyagez bientôt entre Rabat et Niamey ? Publiez vos kilos libres.</p>
+      <p>Aucun trajet publié pour le moment. Vous voyagez bientôt entre Rabat et Niamey ? Partagez vos kilos disponibles.</p>
       {% endif %}
       <div class="card-actions" style="justify-content:center;">
         {% if has_active_filters %}
         <a href="/colis" class="btn btn-outline btn-sm">Tout afficher</a>
         {% endif %}
         <button type="button" class="btn btn-primary btn-sm" data-open-dialog="colis-modal">
-          {{ ico.plus() }} Publier une annonce
+          {{ ico.plus() }} Publier un trajet
         </button>
       </div>
     </div>
