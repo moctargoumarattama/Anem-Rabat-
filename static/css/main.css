@@ -9308,9 +9308,35 @@ html.is-offline .admin-body .toast-region {
   background: #C25610;
 }
 
+.ev-grid {
+  align-items: stretch;
+}
+
+@media (min-width: 1080px) {
+  .ev-grid.l-grid--2 {
+    grid-template-columns: repeat(2, minmax(0, 470px));
+  }
+}
+
+.ev-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.ev-card .l-card-body {
+  flex: 1;
+}
+
+.ev-card .ev-card-quiet {
+  margin-top: auto;
+}
+
 .ev-media-compact {
-  aspect-ratio: 16 / 9;
-  max-height: 205px;
+  aspect-ratio: 16 / 10;
+}
+
+.ev-media-compact img {
+  object-position: center 20%;
 }
 
 .ev-card--next {
