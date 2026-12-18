@@ -8766,3 +8766,338 @@ html.is-offline .admin-body .toast-region {
   font-size: 0.82rem;
   color: var(--ink-muted);
 }
+
+/* =========================================================================
+   Page /recensement — 2 colonnes équilibrées + Carte Membre ANEM digitale
+   ========================================================================= */
+.rec-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.35rem;
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .rec-layout {
+    grid-template-columns: minmax(290px, 360px) minmax(0, 1fr);
+    gap: 1.75rem;
+  }
+  .rec-aside {
+    position: sticky;
+    top: 86px;
+  }
+}
+
+.rec-intro-card {
+  background: linear-gradient(155deg, #0D4433 0%, #145B45 100%);
+  color: #FFFFFF;
+  border-radius: 20px;
+  padding: 1.3rem 1.25rem;
+  box-shadow: 0 14px 32px rgba(13, 45, 35, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 1.05rem;
+}
+
+.rec-intro-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.rec-intro-head img {
+  border-radius: 50%;
+  background: #FFFFFF;
+  padding: 2px;
+  flex-shrink: 0;
+}
+
+.rec-intro-head strong {
+  display: block;
+  font-size: 1.02rem;
+  line-height: 1.2;
+}
+
+.rec-intro-head span {
+  font-size: 0.78rem;
+  color: #A7EBC8;
+  font-weight: 600;
+}
+
+.rec-id-preview {
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+}
+
+.rec-id-preview small {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #B4EED0;
+  font-weight: 700;
+}
+
+.rec-id-preview strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.4rem;
+  letter-spacing: 0.05em;
+  color: #FFFFFF;
+}
+
+.rec-id-preview span {
+  font-size: 0.75rem;
+  color: #D2EFE0;
+}
+
+.rec-benefits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.78rem;
+}
+
+.rec-benefits li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.rec-ben-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFBE8A;
+  font-size: 0.76rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+}
+
+.rec-benefits strong {
+  display: block;
+  font-size: 0.88rem;
+  color: #FFFFFF;
+}
+
+.rec-benefits span {
+  font-size: 0.8rem;
+  color: #CCEADA;
+  line-height: 1.38;
+}
+
+/* Formulaire 3 blocs */
+.rec-form-card {
+  background: #FFFFFF;
+  border: 1px solid #DFEAE4;
+  border-radius: 20px;
+  padding: clamp(1.1rem, 2.5vw, 1.65rem);
+  box-shadow: 0 6px 24px rgba(13, 45, 35, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+
+.rec-step {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding-bottom: 1.15rem;
+  border-bottom: 1px solid #ECF2EF;
+}
+
+.rec-step:last-of-type {
+  padding-bottom: 0.2rem;
+  border-bottom: 0;
+}
+
+.rec-step-head {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.rec-step-badge {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: #EAF5EF;
+  color: var(--brand-green-dark);
+  font-size: 0.82rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.rec-step-head h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 750;
+  color: #0D2D23;
+}
+
+.rec-submit-btn {
+  width: 100%;
+  justify-content: center;
+  padding: 0.82rem 1.3rem;
+  font-size: 0.95rem;
+}
+
+.rec-privacy {
+  margin: -0.4rem 0 0;
+  text-align: center;
+  font-size: 0.79rem;
+  color: #637B72;
+}
+
+/* Confirmation + Carte d'identifiant digitale ANEM Rabat */
+.rec-done-wrap {
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.rec-done-card {
+  background: #FFFFFF;
+  border: 1px solid #DFEAE4;
+  border-radius: 22px;
+  padding: clamp(1.4rem, 3vw, 2.1rem);
+  text-align: center;
+  box-shadow: 0 12px 34px rgba(13, 45, 35, 0.07);
+}
+
+.rec-done-check {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  margin: 0 auto 0.85rem;
+  background: #E4F7ED;
+  color: #0F6A42;
+  font-size: 1.5rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+.rec-done-card h2 {
+  margin: 0;
+  font-size: 1.28rem;
+  color: #0D2D23;
+}
+
+.rec-done-sub {
+  margin: 0.4rem 0 1.2rem;
+  font-size: 0.9rem;
+  color: #4D685E;
+}
+
+.rec-id-card {
+  max-width: 390px;
+  margin: 0 auto 1.35rem;
+  border-radius: 18px;
+  overflow: hidden;
+  background: linear-gradient(145deg, #0D4433 0%, #16624A 100%);
+  color: #FFFFFF;
+  text-align: left;
+  box-shadow: 0 14px 32px rgba(13, 45, 35, 0.24);
+}
+
+.rec-id-ribbon {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  height: 4px;
+}
+
+.rec-id-head {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.95rem 1.15rem 0.6rem;
+}
+
+.rec-id-head img {
+  border-radius: 50%;
+  background: #FFFFFF;
+  padding: 2px;
+}
+
+.rec-id-head strong {
+  display: block;
+  font-size: 0.94rem;
+}
+
+.rec-id-head span {
+  font-size: 0.72rem;
+  color: #A7EBC8;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 700;
+}
+
+.rec-id-code-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 1.15rem;
+}
+
+.rec-id-code-row strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.65rem;
+  letter-spacing: 0.05em;
+  color: #FFFFFF;
+}
+
+.rec-copy-btn {
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+  border-radius: 999px;
+  padding: 0.3rem 0.8rem;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.rec-copy-btn:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.rec-id-holder {
+  padding: 0 1.15rem 0.35rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #FFD4B0;
+}
+
+.rec-id-foot {
+  margin: 0;
+  padding: 0.65rem 1.15rem 0.9rem;
+  font-size: 0.75rem;
+  color: #C7E9D7;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.rec-done-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.rec-done-actions .l-wa-btn {
+  flex: 0 1 auto;
+  padding-inline: 1.15rem;
+}

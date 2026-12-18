@@ -2,153 +2,250 @@
 {% import "_icons.html" as ico %}
 
 {% block content %}
-<section class="page-hero page-hero--compact">
+<section class="l-hero">
   <div class="container">
-    <span class="badge-pill">Communauté nigérienne à Rabat</span>
-    <h1>Recensement ANEM Rabat</h1>
-    <p class="page-lead">
-      Étudiant(e), stagiaire ou travailleur à Rabat, Salé ou Témara ? Inscrivez-vous en 20 secondes.
-    </p>
+    <div class="l-hero-row">
+      <div class="l-hero-copy">
+        <div class="l-hero-kicker-row">
+          <span class="l-kicker">Communauté nigérienne à Rabat</span>
+          <span class="l-count-pill">Rapide · 20 secondes</span>
+        </div>
+        <h1>Recensement ANEM Rabat</h1>
+        <p class="l-hero-lead">
+          Étudiant(e), stagiaire ou travailleur à Rabat, Salé ou Témara ? Enregistrez-vous et recevez votre identifiant membre.
+        </p>
+      </div>
+    </div>
   </div>
 </section>
 
-<section class="section section--tight">
-  <div class="container recensement-shell">
+<section class="section section--tight l-listing-section">
+  <div class="container">
     {% if done %}
-    <div class="recensement-success-card" role="status">
-      <div class="recensement-success-ico" aria-hidden="true">✓</div>
-      <h2>Merci{% if member_name %} {{ member_name }}{% endif %} ! Votre inscription est bien enregistrée.</h2>
-      {% if member_code %}
-      <div style="margin:1rem auto;max-width:340px;padding:.95rem 1.1rem;background:#EFF8F3;border:1.5px solid #B7E0CC;border-radius:14px;">
-        <div style="font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:#356152;font-weight:700;">Votre identifiant ANEM Rabat</div>
-        <div style="display:flex;align-items:center;justify-content:center;gap:.65rem;margin-top:.35rem;flex-wrap:wrap;">
-          <strong id="rec-member-code" style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:1.35rem;color:#0F4C3A;letter-spacing:.03em;">{{ member_code }}</strong>
-          <button
-            type="button"
-            class="btn btn-outline btn-xs"
-            onclick="(async(btn)=>{const code='{{ member_code }}';let ok=false;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(code);ok=true;}}catch{}if(!ok){try{const t=document.createElement('textarea');t.value=code;t.setAttribute('readonly','');t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();ok=document.execCommand('copy');t.remove();}catch{}}btn.textContent=ok?'Copié ✓':'Sélectionnez ci-dessus';setTimeout(()=>btn.textContent='Copier',2000);})(this)"
-          >Copier</button>
+    <div class="rec-done-wrap" role="status">
+      <div class="rec-done-card">
+        <div class="rec-done-check" aria-hidden="true">✓</div>
+        <h2>Merci{% if member_name %} {{ member_name }}{% endif %} ! Votre inscription est enregistrée.</h2>
+        <p class="rec-done-sub">
+          Vos coordonnées ont été transmises en toute confidentialité au Bureau Exécutif ANEM Rabat.
+        </p>
+
+        {% if member_code %}
+        <div class="rec-id-card">
+          <div class="rec-id-ribbon" aria-hidden="true">
+            <span class="ribbon-orange"></span>
+            <span class="ribbon-white"></span>
+            <span class="ribbon-green"></span>
+          </div>
+          <div class="rec-id-head">
+            <img src="/static/uploads/brand/logo-anem.webp" alt="" width="34" height="34">
+            <div>
+              <strong>ANEM Rabat</strong>
+              <span>Identifiant membre officiel</span>
+            </div>
+          </div>
+          <div class="rec-id-code-row">
+            <strong id="rec-member-code">{{ member_code }}</strong>
+            <button
+              type="button"
+              class="rec-copy-btn"
+              onclick="(async(btn)=>{const code='{{ member_code }}';let ok=false;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(code);ok=true;}}catch{}if(!ok){try{const t=document.createElement('textarea');t.value=code;t.setAttribute('readonly','');t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();ok=document.execCommand('copy');t.remove();}catch{}}btn.textContent=ok?'Copié ✓':'Sélectionnez';setTimeout(()=>btn.textContent='Copier',2000);})(this)"
+            >Copier</button>
+          </div>
+          {% if member_name %}
+          <div class="rec-id-holder">{{ member_name }} · Rabat</div>
+          {% endif %}
+          <p class="rec-id-foot">Conservez ce numéro pour vos cotisations, reçus et événements.</p>
         </div>
-        <div style="font-size:.8rem;color:#476359;margin-top:.35rem;">Gardez ce numéro pour vos cotisations, reçus et événements.</div>
+        {% endif %}
+
+        <div class="rec-done-actions">
+          <a
+            href="https://wa.me/?text={{ share_text | urlencode }}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn l-wa-btn"
+          >
+            {{ ico.wa() }} <span>Partager le lien sur WhatsApp</span>
+          </a>
+          <a href="/" class="btn btn-outline btn-sm">{{ ico.home() }} Retour à l'accueil</a>
+        </div>
+
+        <p class="muted-small" style="margin-top:1rem;">
+          <a href="/recensement" class="inline-link">Inscrire une autre personne</a>
+        </p>
       </div>
-      {% endif %}
-      <p>
-        Vos coordonnées ont été transmises au Bureau Exécutif ANEM Rabat. Faites tourner le lien à vos camarades ou collègues nigériens à Rabat.
-      </p>
-      <div class="card-actions" style="justify-content:center;margin-top:1.1rem;">
-        <a
-          href="https://wa.me/?text={{ share_text | urlencode }}"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="btn btn-wa btn-sm"
-        >
-          {{ ico.wa() }} Partager le lien sur WhatsApp
-        </a>
-        <a href="/" class="btn btn-outline btn-sm">{{ ico.home() }} Retour à l'accueil</a>
-      </div>
-      <p class="muted-small" style="margin-top:1rem;">
-        <a href="/recensement" class="inline-link">Inscrire une autre personne</a>
-      </p>
     </div>
     {% else %}
-    <form method="POST" action="/recensement" class="card-form recensement-form" data-recensement-form aria-labelledby="rec-form-title">
-      <h2 id="rec-form-title" class="visually-hidden">Formulaire de recensement</h2>
+    <div class="rec-layout">
+      <!-- Colonne gauche : Carte de présentation rassurante + aperçu d'identifiant -->
+      <aside class="rec-aside" aria-label="Pourquoi se recenser">
+        <div class="rec-intro-card">
+          <div class="rec-intro-head">
+            <img src="/static/uploads/brand/logo-anem.webp" alt="ANEM Rabat" width="42" height="42">
+            <div>
+              <strong>ANEM Rabat</strong>
+              <span>Recensement officiel</span>
+            </div>
+          </div>
 
-      <div class="hp-field" aria-hidden="true">
-        <label for="rec-website">Ne pas remplir</label>
-        <input type="text" id="rec-website" name="website" tabindex="-1" autocomplete="off">
-      </div>
+          <div class="rec-id-preview" aria-hidden="true">
+            <small>Votre identifiant personnel</small>
+            <strong>ANEM-00XX</strong>
+            <span>Généré automatiquement après validation</span>
+          </div>
 
-      <div class="form-row-2">
-        <div class="field">
-          <label for="rec-first">Prénom <span aria-hidden="true">*</span></label>
-          <input type="text" id="rec-first" name="first_name" required minlength="2" maxlength="60" autocomplete="given-name" placeholder="Ex : Abdoulaye">
+          <ul class="rec-benefits">
+            <li>
+              <span class="rec-ben-num">1</span>
+              <div>
+                <strong>Identifiant unique</strong>
+                <span>Utilisé pour vos cotisations, reçus et inscriptions aux activités.</span>
+              </div>
+            </li>
+            <li>
+              <span class="rec-ben-num">2</span>
+              <div>
+                <strong>Entraide &amp; informations clés</strong>
+                <span>Permet au bureau d'accompagner la communauté à Rabat, Salé et Témara.</span>
+              </div>
+            </li>
+            <li>
+              <span class="rec-ben-num">3</span>
+              <div>
+                <strong>100 % confidentiel</strong>
+                <span>Données réservées au Bureau Exécutif, jamais publiées.</span>
+              </div>
+            </li>
+          </ul>
         </div>
-        <div class="field">
-          <label for="rec-last">Nom <span aria-hidden="true">*</span></label>
-          <input type="text" id="rec-last" name="last_name" required minlength="2" maxlength="60" autocomplete="family-name" placeholder="Ex : Moussa">
-        </div>
-      </div>
+      </aside>
 
-      <div class="form-row-2">
-        <div class="field">
-          <label for="rec-wa">Numéro WhatsApp <span aria-hidden="true">*</span></label>
-          <input
-            type="tel"
-            id="rec-wa"
-            name="whatsapp"
-            required
-            autocomplete="tel"
-            maxlength="24"
-            placeholder="+212 6XX XXX XXX ou +227..."
-            data-validate-wa
-            aria-describedby="rec-wa-err"
-          >
-          <span class="field-error-msg" id="rec-wa-err" role="alert" aria-live="polite"></span>
-        </div>
-        <div class="field">
-          <label for="rec-email">Email <span aria-hidden="true">*</span></label>
-          <input type="email" id="rec-email" name="email" required autocomplete="email" maxlength="120" placeholder="exemple@gmail.com">
-        </div>
-      </div>
+      <!-- Colonne droite : Formulaire structuré en 3 blocs nets -->
+      <form method="POST" action="/recensement" class="rec-form-card" data-recensement-form aria-labelledby="rec-form-title">
+        <h2 id="rec-form-title" class="visually-hidden">Formulaire de recensement</h2>
 
-      <fieldset class="cs-fieldset">
-        <legend>Votre statut <span aria-hidden="true">*</span></legend>
-        <div class="cs-pills cs-pills--4">
-          {% for st in statuses %}
-          <label class="cs-pill cs-pill--compact">
-            <input type="radio" name="profile_status" value="{{ st }}" required>
-            <span><strong>{{ st }}</strong></span>
-          </label>
-          {% endfor %}
-        </div>
-      </fieldset>
-
-      <fieldset class="cs-fieldset">
-        <legend>Type de logement <span aria-hidden="true">*</span></legend>
-        <div class="cs-pills cs-pills--3">
-          {% for ht in housing_types %}
-          <label class="cs-pill cs-pill--compact">
-            <input type="radio" name="housing_type" value="{{ ht }}" required>
-            <span><strong>{{ ht }}</strong></span>
-          </label>
-          {% endfor %}
-        </div>
-      </fieldset>
-
-      <div class="form-row-2">
-        <div class="field">
-          <label for="rec-district">Quartier <span aria-hidden="true">*</span></label>
-          <input type="text" id="rec-district" name="district" list="rabat-districts" required minlength="2" maxlength="80" placeholder="Ex : Agdal, Madinat Al Irfane, Salé…">
-          <datalist id="rabat-districts">
-            <option value="Agdal">
-            <option value="Madinat Al Irfane">
-            <option value="Hassan">
-            <option value="Océan / Akkari">
-            <option value="Takaddoum / Kamra">
-            <option value="Hay Riad">
-            <option value="Souissi">
-            <option value="Salé">
-            <option value="Témara">
-          </datalist>
+        <div class="hp-field" aria-hidden="true">
+          <label for="rec-website">Ne pas remplir</label>
+          <input type="text" id="rec-website" name="website" tabindex="-1" autocomplete="off">
         </div>
 
-        <div class="field">
-          <label for="rec-school"><span data-rec-school-label>École / Faculté</span> <span data-rec-school-req class="muted-small">(optionnel)</span></label>
-          <input type="text" id="rec-school" name="school" maxlength="120" placeholder="Ex : FSR, ENSIAS, Sup MTI…">
+        <!-- Bloc 1 : Identité & Contact -->
+        <div class="rec-step">
+          <div class="rec-step-head">
+            <span class="rec-step-badge">1</span>
+            <h3>Identité &amp; Contact</h3>
+          </div>
+
+          <div class="form-row-2">
+            <div class="field">
+              <label for="rec-first">Prénom <span aria-hidden="true">*</span></label>
+              <input type="text" id="rec-first" name="first_name" required minlength="2" maxlength="60" autocomplete="given-name" placeholder="Ex : Abdoulaye">
+            </div>
+            <div class="field">
+              <label for="rec-last">Nom <span aria-hidden="true">*</span></label>
+              <input type="text" id="rec-last" name="last_name" required minlength="2" maxlength="60" autocomplete="family-name" placeholder="Ex : Moussa">
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="field">
+              <label for="rec-wa">Numéro WhatsApp <span aria-hidden="true">*</span></label>
+              <input
+                type="tel"
+                id="rec-wa"
+                name="whatsapp"
+                required
+                autocomplete="tel"
+                maxlength="24"
+                placeholder="+212 6XX XXX XXX ou +227..."
+                data-validate-wa
+                aria-describedby="rec-wa-err"
+              >
+              <span class="field-error-msg" id="rec-wa-err" role="alert" aria-live="polite"></span>
+            </div>
+            <div class="field">
+              <label for="rec-email">Email <span aria-hidden="true">*</span></label>
+              <input type="email" id="rec-email" name="email" required autocomplete="email" maxlength="120" placeholder="exemple@gmail.com">
+            </div>
+          </div>
         </div>
-      </div>
 
-      <div class="field">
-        <label for="rec-field"><span data-rec-field-label>Filière</span> <span data-rec-field-req class="muted-small">(optionnel)</span></label>
-        <input type="text" id="rec-field" name="field_of_study" maxlength="120" placeholder="Ex : Informatique, Médecine, Droit, Gestion…">
-      </div>
+        <!-- Bloc 2 : Situation & Logement -->
+        <div class="rec-step">
+          <div class="rec-step-head">
+            <span class="rec-step-badge">2</span>
+            <h3>Situation &amp; Logement</h3>
+          </div>
 
-      <button type="submit" class="btn btn-primary btn-block">Enregistrer mon inscription</button>
-      <p class="form-privacy-note">
-        Confidentiel — réservé au Bureau Exécutif ANEM Rabat. Une seule inscription par personne (WhatsApp et email uniques).
-      </p>
-    </form>
+          <fieldset class="cs-fieldset">
+            <legend>Votre statut <span aria-hidden="true">*</span></legend>
+            <div class="cs-pills cs-pills--4">
+              {% for st in statuses %}
+              <label class="cs-pill cs-pill--compact">
+                <input type="radio" name="profile_status" value="{{ st }}" required>
+                <span><strong>{{ st }}</strong></span>
+              </label>
+              {% endfor %}
+            </div>
+          </fieldset>
+
+          <fieldset class="cs-fieldset">
+            <legend>Type de logement <span aria-hidden="true">*</span></legend>
+            <div class="cs-pills cs-pills--3">
+              {% for ht in housing_types %}
+              <label class="cs-pill cs-pill--compact">
+                <input type="radio" name="housing_type" value="{{ ht }}" required>
+                <span><strong>{{ ht }}</strong></span>
+              </label>
+              {% endfor %}
+            </div>
+          </fieldset>
+
+          <div class="field">
+            <label for="rec-district">Quartier <span aria-hidden="true">*</span></label>
+            <input type="text" id="rec-district" name="district" list="rabat-districts" required minlength="2" maxlength="80" placeholder="Ex : Agdal, Madinat Al Irfane, Salé…">
+            <datalist id="rabat-districts">
+              <option value="Agdal">
+              <option value="Madinat Al Irfane">
+              <option value="Hassan">
+              <option value="Océan / Akkari">
+              <option value="Takaddoum / Kamra">
+              <option value="Hay Riad">
+              <option value="Souissi">
+              <option value="Salé">
+              <option value="Témara">
+            </datalist>
+          </div>
+        </div>
+
+        <!-- Bloc 3 : Parcours (s'adapte dynamiquement si Étudiant) -->
+        <div class="rec-step">
+          <div class="rec-step-head">
+            <span class="rec-step-badge">3</span>
+            <h3>Parcours</h3>
+          </div>
+
+          <div class="form-row-2">
+            <div class="field">
+              <label for="rec-school"><span data-rec-school-label>École / Faculté</span> <span data-rec-school-req class="muted-small">(optionnel)</span></label>
+              <input type="text" id="rec-school" name="school" maxlength="120" placeholder="Ex : FSR, ENSIAS, Sup MTI…">
+            </div>
+            <div class="field">
+              <label for="rec-field"><span data-rec-field-label>Filière</span> <span data-rec-field-req class="muted-small">(optionnel)</span></label>
+              <input type="text" id="rec-field" name="field_of_study" maxlength="120" placeholder="Ex : Informatique, Médecine, Droit, Gestion…">
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn l-cta-btn rec-submit-btn">
+          Valider mon recensement &rarr;
+        </button>
+        <p class="rec-privacy">
+          Confidentiel — réservé au Bureau Exécutif ANEM Rabat. Une seule inscription par personne (WhatsApp et email uniques).
+        </p>
+      </form>
+    </div>
     {% endif %}
   </div>
 </section>
