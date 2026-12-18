@@ -2,148 +2,167 @@
 {% import "_icons.html" as ico %}
 
 {% block content %}
-<section class="page-hero page-hero--compact">
+<section class="l-hero">
   <div class="container">
-    <span class="badge-pill">Communauté Rabat</span>
-    <h1>Services entre étudiants</h1>
-    <p class="page-lead">
-      Trouvez un service près de chez vous et contactez directement sur WhatsApp.
-    </p>
-    <div class="hero-disclaimer safety-alert" role="note">
-      <span class="safety-alert-ico" aria-hidden="true">{{ ico.shield_alert() }}</span>
-      <div class="safety-alert-body">
-        <span class="safety-alert-tag"><span class="safety-pulse-dot" aria-hidden="true"></span>Prudence</span>
-        <p>Annonces publiées par des étudiants. Mettez-vous toujours d'accord sur le prix et les conditions directement entre vous.</p>
+    <div class="l-hero-row">
+      <div class="l-hero-copy">
+        <div class="l-hero-kicker-row">
+          <span class="l-kicker">Talents &amp; entraide Rabat</span>
+          <span class="l-count-pill">{{ pagination.total }} service{% if pagination.total > 1 %}s{% endif %} actif{% if pagination.total > 1 %}s{% endif %}</span>
+        </div>
+        <h1>Services entre étudiants</h1>
+        <p class="l-hero-lead">
+          Coiffure, plats nigériens, couture, cours et dépannage — contact direct sur WhatsApp.
+        </p>
+      </div>
+      <div class="l-hero-cta">
+        <button type="button" class="btn l-cta-btn" data-open-dialog="service-modal">
+          {{ ico.plus() }} Ajouter mon service
+        </button>
       </div>
     </div>
-    <div class="hero-actions">
-      <button type="button" class="btn btn-hero" data-open-dialog="service-modal">
-        {{ ico.plus() }} Ajouter mon service
-      </button>
+
+    <!-- Barre de commande unifiée -->
+    <div class="l-cmd-bar">
+      <search class="l-cmd-search">
+        <form method="GET" action="/services" class="l-cmd-form" data-live-search="1">
+          {% if selected_category %}<input type="hidden" name="category" value="{{ selected_category }}">{% endif %}
+          <span class="l-cmd-ico" aria-hidden="true">{{ ico.search() }}</span>
+          <label for="search-services" class="visually-hidden">Rechercher un service</label>
+          <input
+            type="search"
+            id="search-services"
+            name="q"
+            value="{{ q }}"
+            class="l-cmd-input"
+            autocomplete="off"
+            enterkeyhint="search"
+            placeholder="Coiffure, plats nigériens, couture, PC, cours, Agdal…"
+          >
+          {% if has_active_filters %}
+          <a href="/services" class="l-cmd-clear">Effacer</a>
+          {% endif %}
+          <noscript><button type="submit" class="btn btn-primary btn-xs">Chercher</button></noscript>
+        </form>
+      </search>
+    </div>
+
+    <div class="l-subbar">
+      <div class="l-chips" aria-label="Filtrer par catégorie de service">
+        <a href="/services{% if q %}?q={{ q | urlencode }}{% endif %}" class="l-chip {% if not selected_category %}is-active{% endif %}">Tous</a>
+        {% for cat in categories %}
+        <a
+          href="/services?{% if selected_category != cat %}category={{ cat | urlencode }}&amp;{% endif %}{% if q %}q={{ q | urlencode }}{% endif %}"
+          class="l-chip {% if selected_category == cat %}is-active{% endif %}"
+        >{{ 'PC / Téléphone' if 'PC' in cat else ('Cours' if 'Cours' in cat else cat) }}</a>
+        {% endfor %}
+      </div>
+      <p class="l-prudence" role="note">
+        <span class="safety-pulse-dot" aria-hidden="true"></span>
+        <span><strong>Prudence :</strong> convenez toujours des prix et conditions directement entre vous.</span>
+      </p>
     </div>
   </div>
 </section>
 
-<section class="section section--tight">
+<section class="section section--tight l-listing-section">
   <div class="container">
     <!-- Accès discret aux annonces publiées depuis cet appareil (localStorage) -->
     <div class="my-ads-bar" data-my-ads-bar="services" hidden></div>
 
-    <!-- Barre de recherche instantanée unique -->
-    <search class="search-strip">
-      <form method="GET" action="/services" class="search-strip-form" data-live-search="1">
-        <span class="search-strip-ico" aria-hidden="true">{{ ico.search() }}</span>
-        <label for="search-services" class="visually-hidden">Rechercher un service</label>
-        <input
-          type="search"
-          id="search-services"
-          name="q"
-          value="{{ q }}"
-          class="search-strip-input"
-          autocomplete="off"
-          enterkeyhint="search"
-          placeholder="Rechercher : coiffure, plats nigériens, couture, PC, Agdal..."
-        >
-        <span class="search-strip-count">{{ pagination.total }} service{% if pagination.total > 1 %}s{% endif %}</span>
-        {% if has_active_filters %}
-        <a href="/services" class="btn btn-outline btn-xs">Effacer</a>
-        {% endif %}
-        <noscript><button type="submit" class="btn btn-primary btn-xs">Chercher</button></noscript>
-      </form>
-    </search>
-
-    <div class="search-quick-chips" aria-label="Recherches rapides services">
-      {% for chip_label, chip_q in [('Coiffure', 'Coiffure'), ('Plats nigériens', 'Plats'), ('Couture', 'Couture'), ('Cours', 'Cours'), ('PC / Téléphone', 'PC')] %}
-      <a href="/services?q={{ chip_q | urlencode }}" class="ai-suggestion-chip {% if q | lower == chip_q | lower %}is-active{% endif %}">{{ chip_label }}</a>
-      {% endfor %}
-    </div>
-
-    <!-- Grille paginée (9 cartes par page = 3 rangées de 3 sur PC) -->
+    <!-- Grille 3 colonnes max, align-items: start (style Vitrine moderne) -->
     {% if services %}
     {% set s_count = services | length %}
-    <div class="housing-grid {% if s_count == 1 %}housing-grid--1{% elif s_count == 2 %}housing-grid--2{% else %}housing-grid--3{% endif %}">
+    <div class="l-grid {% if s_count == 1 %}l-grid--1{% elif s_count == 2 %}l-grid--2{% else %}l-grid--3{% endif %}">
       {% for svc in services %}
-      <article class="housing-card housing-card--media service-card" id="service-{{ svc.id }}">
+      <article class="l-card s-card s-card--{{ svc.theme_slug }} {% if svc.image_path %}l-card--media{% else %}s-card--minimal{% endif %}" id="service-{{ svc.id }}">
         {% if svc.image_path %}
-        <button
-          type="button"
-          class="housing-cover housing-cover--clickable"
-          data-lightbox-src="{{ svc.image_path }}"
-          data-lightbox-type="image"
-          data-lightbox-caption="{{ svc.business_name }} — {{ svc.category }} ({{ svc.district }})"
-          data-lightbox-group="services"
-          aria-label="Agrandir la photo de {{ svc.business_name }}"
-        >
-          <img
-            src="{{ svc.image_path }}"
-            alt="{{ svc.business_name }}"
-            width="640"
-            height="400"
-            {% if loop.index <= 2 %}loading="eager" fetchpriority="high"{% else %}loading="lazy"{% endif %}
-            decoding="async"
+        <div class="l-media-frame">
+          <button
+            type="button"
+            class="l-media-btn"
+            data-lightbox-src="{{ svc.image_path }}"
+            data-lightbox-type="image"
+            data-lightbox-caption="{{ svc.business_name }} — {{ svc.category }} ({{ svc.district }})"
+            data-lightbox-group="services"
+            aria-label="Agrandir la photo de {{ svc.business_name }}"
           >
-          <span class="expand-pill expand-pill--tl">{{ ico.expand() }} Agrandir</span>
-          {% if svc.price_hint %}
-          <strong class="cover-price">{{ svc.price_hint }}</strong>
-          {% endif %}
-        </button>
+            <img
+              src="{{ svc.image_path }}"
+              alt="{{ svc.business_name }}"
+              width="640"
+              height="360"
+              {% if loop.index <= 2 %}loading="eager" fetchpriority="high"{% else %}loading="lazy"{% endif %}
+              decoding="async"
+            >
+            <span class="s-cat-glass">{{ svc.category }}</span>
+            <span class="l-media-zoom">{{ ico.expand() }}</span>
+          </button>
+        </div>
         {% else %}
-        <div class="housing-no-media-head">
-          <span class="housing-no-media-loc">
-            <span class="housing-no-media-ico" aria-hidden="true">{{ ico.briefcase() }}</span>
-            <span>{{ svc.category }} • {{ svc.district }}</span>
-          </span>
-          {% if svc.price_hint %}
-          <strong class="housing-price-pill">{{ svc.price_hint }}</strong>
-          {% endif %}
+        <div class="s-head-band s-head-band--{{ svc.theme_slug }}">
+          <span class="s-head-ico" aria-hidden="true">{{ ico.briefcase() }}</span>
+          <span class="s-head-cat">{{ svc.category }}</span>
         </div>
         {% endif %}
 
-        <div class="housing-body">
-          {% if svc.image_path %}
-          <div class="event-badges">
-            <span class="chip chip--ok">{{ svc.category }}</span>
-            <span class="chip">{{ svc.district }}</span>
+        <div class="l-card-body">
+          <div class="l-card-top">
+            <div class="l-loc-wrap">
+              <span class="l-loc-pin" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.3-6-11a6 6 0 1 1 12 0c0 5.7-6 11-6 11Z"/><circle cx="12" cy="10" r="2.2"/></svg>
+              </span>
+              <span class="l-loc-name">{{ svc.district }}</span>
+            </div>
+            {% if svc.price_hint %}
+            <strong class="s-price-hint">{{ svc.price_hint }}</strong>
+            {% endif %}
           </div>
-          {% endif %}
 
-          <h3>{{ svc.business_name }}</h3>
-          <p class="card-excerpt">{{ svc.description }}</p>
+          <h2 class="l-card-title">{{ svc.business_name }}</h2>
+          <p class="l-excerpt">{{ svc.description }}</p>
 
-          <div class="card-actions">
+          <div class="l-card-meta-quiet">
+            <span>{{ svc.category }}</span>
+            <span>Encore {{ svc.days_remaining }} j</span>
+          </div>
+
+          <div class="l-actions">
             <a
               href="{{ svc.whatsapp_url }}"
               target="_blank"
               rel="noopener noreferrer"
-              class="btn btn-wa btn-sm"
+              class="btn l-wa-btn"
               title="Contacter {{ svc.business_name }} sur WhatsApp ({{ svc.whatsapp_display }})"
             >
-              {{ ico.wa() }} Contacter sur WhatsApp
+              {{ ico.wa() }}
+              <span>Contacter sur WhatsApp</span>
             </a>
+
             <button
               type="button"
-              class="btn btn-ghost-dark btn-sm"
+              class="l-icon-btn"
               data-share-service="{{ svc.id }}"
               data-share-title="{{ svc.business_name }}"
               data-share-cat="{{ svc.category }}"
               data-share-district="{{ svc.district }}"
               data-share-price="{{ svc.price_hint }}"
+              title="Partager ce service sur WhatsApp"
               aria-label="Partager {{ svc.business_name }} sur WhatsApp"
             >
-              {{ ico.share() }} Partager
+              {{ ico.share() }}
             </button>
-          </div>
 
-          <div class="housing-card-foot">
-            <span class="muted-small">Active encore {{ svc.days_remaining }} j</span>
             <button
               type="button"
-              class="housing-report-link"
+              class="l-icon-btn l-icon-btn--warn"
               data-report-action="/services/{{ svc.id }}/signaler"
               data-report-title="{{ svc.business_name }}"
               data-report-hint="Ex : activité arrêtée, numéro injoignable, annonce douteuse..."
+              title="Signaler ce service"
+              aria-label="Signaler {{ svc.business_name }}"
             >
-              {{ ico.flag() }} Signaler
+              {{ ico.flag() }}
             </button>
           </div>
         </div>
@@ -154,8 +173,8 @@
     {% include "_pagination.html" %}
     {% else %}
     <div class="empty-box">
-      {% if q %}
-      <p>Aucun service trouvé pour « {{ q }} ». Essayez un autre mot (ex : coiffure, plats, couture, cours).</p>
+      {% if has_active_filters %}
+      <p>Aucun service trouvé pour ces critères. Essayez une autre catégorie ou affichez tous les services.</p>
       {% else %}
       <p>Aucun service publié pour le moment. Ajoutez le vôtre en un clic.</p>
       {% endif %}

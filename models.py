@@ -1690,6 +1690,21 @@ def list_active_travel_ads_paginated(
 # Services & Business de la communauté (/services) — expiration auto +60 j
 # ---------------------------------------------------------------------------
 
+def _service_theme_slug(category: str) -> str:
+    low = (category or "").lower()
+    if "coiff" in low:
+        return "coiffure"
+    if "plat" in low or "cuis" in low:
+        return "plats"
+    if "coutur" in low:
+        return "couture"
+    if "pc" in low or "tél" in low or "tel" in low or "répar" in low:
+        return "tech"
+    if "cours" in low:
+        return "cours"
+    return "autre"
+
+
 def _enrich_service(r: sqlite3.Row) -> dict[str, Any]:
     item = dict(r)
     item.pop("manage_token_hash", None)
@@ -1702,6 +1717,7 @@ def _enrich_service(r: sqlite3.Row) -> dict[str, Any]:
     days_left = int(item.get("days_left") if item.get("days_left") is not None else 60)
     item["days_remaining"] = max(0, days_left)
     item["is_expired"] = days_left < 0
+    item["theme_slug"] = _service_theme_slug(item.get("category") or "")
     return item
 
 

@@ -8370,3 +8370,75 @@ html.is-offline .admin-body .toast-region {
 
 .c-tear::before { left: -21px; }
 .c-tear::after { right: -21px; }
+
+/* =========================================================================
+   Page /services — Vitrine Talents & Artisans étudiants
+   ========================================================================= */
+.s-cat-glass {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  padding: 0.24rem 0.66rem;
+  border-radius: 999px;
+  background: rgba(13, 45, 35, 0.74);
+  color: #FFFFFF;
+  font-size: 0.74rem;
+  font-weight: 700;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.s-card--minimal { border-left: 4px solid var(--brand-green); }
+.s-card--minimal.s-card--coiffure { border-left-color: #D96518; }
+.s-card--minimal.s-card--plats { border-left-color: #C97A0C; }
+.s-card--minimal.s-card--couture { border-left-color: #7B4DB8; }
+.s-card--minimal.s-card--tech { border-left-color: #1D6FA5; }
+.s-card--minimal.s-card--cours { border-left-color: #0F6A42; }
+
+.s-head-band {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.78rem 1.15rem;
+  border-bottom: 1px solid #E8F0EC;
+  background: linear-gradient(135deg, #EEF6F2 0%, #FAFDFB 100%);
+}
+
+.s-head-band--coiffure { background: linear-gradient(135deg, #FFF2EA 0%, #FFFBF8 100%); border-bottom-color: #F4DFD1; }
+.s-head-band--plats { background: linear-gradient(135deg, #FFF5E6 0%, #FFFCF7 100%); border-bottom-color: #F3E3C8; }
+.s-head-band--couture { background: linear-gradient(135deg, #F4EFFC 0%, #FBF9FF 100%); border-bottom-color: #E3D9F4; }
+.s-head-band--tech { background: linear-gradient(135deg, #EAF4FC 0%, #F8FBFF 100%); border-bottom-color: #D2E5F5; }
+.s-head-band--cours { background: linear-gradient(135deg, #EAF7F0 0%, #F8FDFA 100%); border-bottom-color: #CFE9DB; }
+
+.s-head-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: #FFFFFF;
+  border: 1px solid rgba(13, 45, 35, 0.1);
+  color: var(--brand-green-dark);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(13, 45, 35, 0.06);
+}
+
+.s-head-ico .ico {
+  width: 16px;
+  height: 16px;
+}
+
+.s-head-cat {
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #1F4538;
+}
+
+.s-price-hint {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--brand-green-dark);
+  white-space: nowrap;
+}

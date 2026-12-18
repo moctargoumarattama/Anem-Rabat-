@@ -737,6 +737,7 @@ def services_page(
             "settings": settings,
             "services": services,
             "q": clean_q,
+            "selected_category": clean_cat,
             "categories": SERVICE_CATEGORIES,
             "auto_publish": auto_publish,
             "has_active_filters": has_active_filters,
