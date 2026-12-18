@@ -309,7 +309,7 @@ app.post('/send', requireApiKey, async (req, res) => {
       to: digits,
     });
   } catch (err) {
-    logger.error({ err: err?.message, to: digits }, 'Erreur lors de l envoi WhatsApp.');
+    logger.error({ err: err?.message, code: err?.output?.statusCode, output: err?.output, data: err?.data, stack: err?.stack, to: digits }, 'Erreur lors de l envoi WhatsApp.');
     return res.status(502).json({
       ok: false,
       error: 'send_failed',
