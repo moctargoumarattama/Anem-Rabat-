@@ -37,7 +37,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"></noscript>
-  <link rel="stylesheet" href="/static/css/main.css?v=71">
+  <link rel="stylesheet" href="/static/css/main.css?v=72">
   <noscript><style>#anem-preloader{display:none!important}</style></noscript>
   {% block head_extra %}{% endblock %}
 </head>
@@ -442,51 +442,60 @@
   </dialog>
 
   <!-- Modale globale « Assistant IA ANEM Rabat » accessible depuis toutes les pages -->
-  <dialog id="ai-assistant-modal" class="app-dialog ai-dialog" closedby="any" aria-labelledby="ai-modal-title">
-    <div class="dialog-ribbon" aria-hidden="true">
-      <span class="ribbon-orange"></span>
-      <span class="ribbon-white"></span>
-      <span class="ribbon-green"></span>
-    </div>
-    <div class="dialog-header">
-      <div>
-        <h1 id="ai-modal-title" class="dialog-title ai-modal-heading">
-          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+  <dialog id="ai-assistant-modal" class="app-dialog ai-dialog ai-spotlight" closedby="any" aria-labelledby="ai-modal-title">
+    <div class="ai-spot-head">
+      <div class="ai-spot-brand">
+        <span class="ai-spot-orb" aria-hidden="true">
+          <svg class="ui-icon" viewBox="0 0 24 24">
             <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/>
           </svg>
-          Assistant IA ANEM Rabat
-        </h1>
-        <p class="dialog-subtitle">Cherchez un logement, un colis, un service, une démarche ou posez une question.</p>
+        </span>
+        <div class="ai-spot-title-wrap">
+          <div class="ai-spot-title-row">
+            <h1 id="ai-modal-title" class="ai-spot-title">Assistant IA ANEM Rabat</h1>
+            <span class="ai-live-pill">Infos à jour</span>
+          </div>
+          <p class="ai-spot-sub">Logement, colis, carte de séjour, transports, contacts ou démarches à Rabat.</p>
+        </div>
       </div>
       <form method="dialog">
-        <button type="submit" class="dialog-close" aria-label="Fermer">&times;</button>
+        <button type="submit" class="ai-spot-close" aria-label="Fermer">&times;</button>
       </form>
     </div>
-    <div class="dialog-body" id="global-ai-search">
-      <form class="search-strip-form home-ai-form" data-ai-form data-no-spa>
+
+    <div class="dialog-body ai-spot-body" id="global-ai-search">
+      <form class="ai-omnibox home-ai-form" data-ai-form data-no-spa>
         <label for="global-ai-input" class="visually-hidden">Votre question pour l'assistant IA</label>
+        <span class="ai-omnibox-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </span>
         <input
           type="search"
           id="global-ai-input"
           name="q"
-          class="search-strip-input"
+          class="ai-omnibox-input"
           data-ai-input
           autocomplete="off"
           enterkeyhint="search"
           maxlength="160"
-          placeholder="Ex : colocation Agdal, carte de séjour privé, kilos Niamey..."
+          placeholder="Posez votre question… (ex : colocation Agdal, carte de séjour privé)"
         >
-        <button type="submit" class="btn btn-primary btn-sm" data-ai-submit>Demander</button>
+        <button type="submit" class="ai-omnibox-submit" data-ai-submit>Demander</button>
       </form>
 
-      <div class="home-ai-suggestions" aria-label="Questions rapides">
-        <button type="button" class="ai-suggestion-chip" data-ai-query="Carte de séjour privé">Carte de séjour privé</button>
-        <button type="button" class="ai-suggestion-chip" data-ai-query="Colocation Agdal">Colocation Agdal</button>
-        <button type="button" class="ai-suggestion-chip" data-ai-query="Kilos vers Niamey">Kilos vers Niamey</button>
-        <button type="button" class="ai-suggestion-chip" data-ai-query="Urgences et Ambassade du Niger">Urgences &amp; Ambassade</button>
+      <div class="ai-quick-wrap">
+        <span class="ai-quick-label">Questions rapides</span>
+        <div class="home-ai-suggestions ai-spot-chips" aria-label="Questions rapides">
+          <button type="button" class="ai-suggestion-chip" data-ai-query="Carte de séjour privé">Carte de séjour privé</button>
+          <button type="button" class="ai-suggestion-chip" data-ai-query="Colocation Agdal">Colocation Agdal</button>
+          <button type="button" class="ai-suggestion-chip" data-ai-query="Kilos vers Niamey">Kilos vers Niamey</button>
+          <button type="button" class="ai-suggestion-chip" data-ai-query="Tarif tramway et bus à Rabat">Tramway &amp; bus</button>
+          <button type="button" class="ai-suggestion-chip" data-ai-query="Urgences et Ambassade du Niger">Urgences &amp; Ambassade</button>
+          <button type="button" class="ai-suggestion-chip" data-ai-query="Contacter le bureau ANEM Rabat">Contacter le bureau</button>
+        </div>
       </div>
 
-      <div class="home-ai-results" data-ai-results hidden>
+      <div class="home-ai-results ai-spot-results" data-ai-results hidden>
         <div class="ai-thinking-panel" data-ai-thinking role="status" aria-live="polite" hidden>
           <div class="ai-thinking-top">
             <span class="ai-thinking-orb" aria-hidden="true">
@@ -496,20 +505,20 @@
             </span>
             <div class="ai-thinking-copy">
               <strong class="ai-thinking-step" data-ai-step>Lecture de votre question…</strong>
-              <span class="ai-thinking-sub">L'assistant vérifie uniquement les infos à jour d'ANEM Rabat</span>
+              <span class="ai-thinking-sub">Recherche en direct dans les infos à jour d'ANEM Rabat</span>
             </div>
           </div>
           <progress class="ai-thinking-progress" aria-label="Recherche en cours sur ANEM Rabat"></progress>
         </div>
 
-        <div class="home-ai-answer-bar" data-ai-answer-bar>
+        <div class="home-ai-answer-bar ai-spot-answer" data-ai-answer-bar>
           <div class="home-ai-answer-wrap" role="status" aria-live="polite">
             <span class="ai-ready-pill" data-ai-ready hidden></span>
             <p class="home-ai-answer" data-ai-answer></p>
           </div>
-          <button type="button" class="btn btn-ghost-dark btn-xs" data-ai-clear>Effacer</button>
+          <button type="button" class="ai-clear-btn" data-ai-clear>Effacer</button>
         </div>
-        <div class="home-ai-cards" data-ai-cards></div>
+        <div class="home-ai-cards ai-spot-cards" data-ai-cards></div>
       </div>
 
       <div class="ai-kbd-footer" aria-hidden="true">
