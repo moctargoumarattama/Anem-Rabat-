@@ -760,6 +760,44 @@ def init_db() -> None:
             """
         )
 
+        # Contacts officiels SGA et Trésorière Générale (idempotent : complète uniquement si vide)
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO settings (key, value, label, category)
+            VALUES (
+                'whatsapp_tg',
+                '+212 620 543 210',
+                'WhatsApp — Trésorière Générale (TG)',
+                'contacts'
+            )
+            """
+        )
+        conn.execute(
+            """
+            UPDATE settings
+            SET value = '+227 80 76 90 77'
+            WHERE key = 'whatsapp_sga' AND COALESCE(TRIM(value), '') = ''
+            """
+        )
+        conn.execute(
+            """
+            UPDATE bureau_members
+            SET whatsapp = '22780769077'
+            WHERE mandate_id IN (SELECT id FROM mandates WHERE label = '2026-2027')
+              AND role = 'Secrétaire Général Adjoint'
+              AND COALESCE(TRIM(whatsapp), '') = ''
+            """
+        )
+        conn.execute(
+            """
+            UPDATE bureau_members
+            SET whatsapp = '212620543210'
+            WHERE mandate_id IN (SELECT id FROM mandates WHERE label = '2026-2027')
+              AND role = 'Trésorière Générale'
+              AND COALESCE(TRIM(whatsapp), '') = ''
+            """
+        )
+
         # Catégories financières par défaut (idempotent)
         conn.executemany(
             """

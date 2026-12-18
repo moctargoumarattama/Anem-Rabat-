@@ -21,7 +21,8 @@ DEFAULT_SETTINGS = [
     ("org_city", "Rabat, Maroc", "Ville / Siège", "identite"),
     # Contacts WhatsApp & Email (jamais codés en dur dans les templates)
     ("whatsapp_sg", "+227 74 01 01 38", "WhatsApp — Secrétaire Général (SG)", "contacts"),
-    ("whatsapp_sga", "", "WhatsApp — Secrétaire Général Adjoint (SGA)", "contacts"),
+    ("whatsapp_sga", "+227 80 76 90 77", "WhatsApp — Secrétaire Général Adjoint (SGA)", "contacts"),
+    ("whatsapp_tg", "+212 620 543 210", "WhatsApp — Trésorière Générale (TG)", "contacts"),
     ("whatsapp_logement", "", "WhatsApp — Responsable Logement", "contacts"),
     ("whatsapp_academique", "+212 785 214 376", "WhatsApp — Chargé Académique Scientifique", "contacts"),
     ("whatsapp_communication", "+227 89 69 99 14", "WhatsApp — Chargé Communication", "contacts"),
@@ -338,11 +339,11 @@ def seed_all() -> None:
 
             members_2627 = [
                 ("Alassane Adamou Yassir", "Secrétaire Général", "Coordination générale de la sous-section.", "+22774010138", "2627-1-alassane-adamou-yassir.webp"),
-                ("Abdou Seybou Ibrahim", "Secrétaire Général Adjoint", "Appui et suivi des dossiers.", "", "2627-2-abdou-seybou-ibrahim.webp"),
+                ("Abdou Seybou Ibrahim", "Secrétaire Général Adjoint", "Appui et suivi des dossiers.", "+22780769077", "2627-2-abdou-seybou-ibrahim.webp"),
                 ("Sani Garba Farid", "Chargé Académique Scientifique", "Études, orientation et tutorat.", "+212785214376", "2627-3-sani-garba-farid.webp"),
                 ("Salissou Malam Abdou Mahamadou", "Chargé Culturel et Social", "Culture, sorties et entraide.", "", "2627-4-salissou-malam-abdou-mahamadou.webp"),
                 ("Moumouni Illiassou Oumarou Farouck", "Chargé Mobilisation et Intégration", "Accueil des nouveaux arrivants.", "", "2627-5-moumouni-illiassou-oumarou-farouck.webp"),
-                ("Mouhamadou Mamane Reinatou", "Trésorière Générale", "Cotisations et budget.", "", "2627-6-mouhamadou-mamane-reinatou.webp"),
+                ("Mouhamadou Mamane Reinatou", "Trésorière Générale", "Cotisations et budget.", "+212620543210", "2627-6-mouhamadou-mamane-reinatou.webp"),
                 ("Abdoul Moumouni Hamidou", "Chargé Communication", "Annonces et réseaux sociaux.", "+22789699914", "2627-7-abdoul-moumouni-hamidou.webp"),
                 ("Issa Boubacar Ramadan", "Chargé Sportif", "Sport et tournois étudiants.", "+212614856377", "2627-8-issa-boubacar-ramadan.webp"),
                 ("Mohammed Alhassane Madalia", "Présidente Commission Féminine", "Actions et entraide féminine.", "", "2627-9-mohammed-alhassane-madalia.webp"),

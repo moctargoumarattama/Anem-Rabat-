@@ -1541,6 +1541,7 @@ def contact_page(request: Request):
     raw_contacts = [
         ("Secrétaire Général", "Coordination générale et renseignements", settings.get("whatsapp_sg", ""), "Bonjour ANEM Rabat, je souhaite contacter le Secrétaire Général."),
         ("Secrétaire Général Adjoint", "Suivi des dossiers et appui associatif", settings.get("whatsapp_sga", ""), "Bonjour ANEM Rabat, je souhaite contacter le Secrétaire Général Adjoint."),
+        ("Trésorière Générale", "Cotisations, reçus et trésorerie", settings.get("whatsapp_tg", ""), "Bonjour ANEM Rabat, je souhaite contacter la Trésorière Générale."),
         ("Responsable Logement", "Colocation, bail et accueil à Rabat", settings.get("whatsapp_logement", ""), "Bonjour ANEM Rabat, j'ai une question concernant le logement à Rabat."),
         ("Chargé Académique Scientifique", "Orientation, inscriptions et tutorat", settings.get("whatsapp_academique", ""), "Bonjour ANEM Rabat, je souhaite des informations académiques."),
         ("Chargé Communication", "Annonces, événements et démarches", settings.get("whatsapp_communication", ""), "Bonjour ANEM Rabat, je contacte la cellule communication."),
