@@ -364,6 +364,7 @@ def logement_page(
             "listings": listings,
             "housing_viewer_data": serialize_housing_for_viewer(listings),
             "q": clean_q,
+            "sort": clean_sort,
             "auto_publish": auto_publish,
             "has_active_filters": has_active_filters,
             "pagination": pagination,
@@ -396,6 +397,7 @@ async def submit_housing(
     contact_name: str = Form(""),
     whatsapp: str = Form(...),
     public_cible: str = Form("Mixte"),
+    available_from: str = Form(""),
     bail_legalisable: str | None = Form(None),
     charges_incluses: str | None = Form(None),
     photos: List[UploadFile] = File(default=[]),
@@ -458,6 +460,7 @@ async def submit_housing(
                 bail_legalisable=bool(bail_legalisable),
                 charges_incluses=bool(charges_incluses),
                 public_cible=public_cible,
+                available_from=available_from,
                 status=initial_status,
                 manage_token_hash=token_hash,
             )
@@ -535,12 +538,16 @@ def colis_page(
     q: str = Query(default=""),
     ad_type: str = Query(default=""),
     arrival_city: str = Query(default=""),
+    direction: str = Query(default=""),
+    sort: str = Query(default="soon"),
     page: str = Query(default="1"),
 ):
     page_num = parse_page(page)
     clean_q = q.strip()[:100]
     clean_type = ad_type.strip() if ad_type.strip() in TRAVEL_AD_TYPES else ""
     clean_city = arrival_city.strip()
+    clean_dir = direction.strip() if direction.strip() in ("ma_ne", "ne_ma") else ""
+    clean_sort = "recent" if sort == "recent" else "soon"
 
     with db_session() as conn:
         settings = get_settings_map(conn)
@@ -549,12 +556,14 @@ def colis_page(
             q=clean_q,
             ad_type=clean_type,
             arrival_city=clean_city,
+            direction=clean_dir,
+            sort=clean_sort,
             page=page_num,
             per_page=6,
         )
         auto_publish = is_auto_publish_enabled(conn)
 
-    has_active_filters = bool(clean_q or clean_type or clean_city)
+    has_active_filters = bool(clean_q or clean_type or clean_city or clean_dir or clean_sort != "soon")
 
     return render_page(
         request,
@@ -563,6 +572,8 @@ def colis_page(
             "settings": settings,
             "ads": ads,
             "q": clean_q,
+            "direction": clean_dir,
+            "sort": clean_sort,
             "ad_types": TRAVEL_AD_TYPES,
             "auto_publish": auto_publish,
             "has_active_filters": has_active_filters,
@@ -574,6 +585,8 @@ def colis_page(
                 q=clean_q,
                 ad_type=clean_type,
                 arrival_city=clean_city,
+                direction=clean_dir,
+                sort=clean_sort if clean_sort != "soon" else "",
             ),
         },
         active_nav="colis",
@@ -752,6 +765,8 @@ async def submit_service(
     price_hint: str = Form(""),
     description: str = Form(...),
     whatsapp: str = Form(...),
+    home_service: str | None = Form(None),
+    social_url: str = Form(""),
     photo: UploadFile | None = File(None),
     website: str = Form(""),  # Honeypot anti-spam invisible
 ):
@@ -795,6 +810,8 @@ async def submit_service(
                 description=description,
                 image_path=image_path,
                 whatsapp=whatsapp,
+                home_service=bool(home_service),
+                social_url=social_url,
                 status=initial_status,
                 manage_token_hash=token_hash,
             )

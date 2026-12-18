@@ -2,24 +2,28 @@
 {% import "_icons.html" as ico %}
 
 {% block content %}
-<section class="page-hero page-hero--compact">
+<section class="page-hero page-hero--compact page-hero--market">
   <div class="container">
-    <span class="badge-pill">Entraide logement</span>
-    <h1>Logement &amp; Colocation à Rabat</h1>
-    <p class="page-lead">
-      Trouvez une colocation, une chambre ou un studio et contactez directement l'annonceur sur WhatsApp.
-    </p>
-    <div class="hero-disclaimer safety-alert" role="note">
+    <div class="market-hero-row">
+      <div class="market-hero-copy">
+        <span class="badge-pill">Entraide logement</span>
+        <h1>Logement &amp; Colocation à Rabat</h1>
+        <p class="page-lead">
+          Colocations, chambres et studios partagés par la communauté étudiante.
+        </p>
+      </div>
+      <div class="market-hero-cta">
+        <button type="button" class="btn btn-hero" data-open-dialog="housing-modal">
+          {{ ico.plus() }} Proposer un logement
+        </button>
+      </div>
+    </div>
+    <div class="hero-disclaimer safety-alert safety-alert--slim" role="note">
       <span class="safety-alert-ico" aria-hidden="true">{{ ico.shield_alert() }}</span>
       <div class="safety-alert-body">
         <span class="safety-alert-tag"><span class="safety-pulse-dot" aria-hidden="true"></span>Prudence</span>
-        <p>Annonces partagées par la communauté. Visitez toujours le logement en personne et ne payez rien à l'avance.</p>
+        <p>Visitez toujours le logement en personne et ne payez rien à l'avance.</p>
       </div>
-    </div>
-    <div class="hero-actions">
-      <button type="button" class="btn btn-hero" data-open-dialog="housing-modal">
-        {{ ico.plus() }} Proposer un logement
-      </button>
     </div>
   </div>
 </section>
@@ -70,10 +74,16 @@
       </form>
     </search>
 
-    <div class="search-quick-chips" aria-label="Recherches rapides logement">
-      {% for chip_label, chip_q in [('Agdal', 'Agdal'), ('Al Irfane', 'Al Irfane'), ('Filles', 'Filles'), ('Studio', 'Studio'), ('Bail légalisable', 'bail')] %}
-      <a href="/logement?q={{ chip_q | urlencode }}" class="ai-suggestion-chip {% if q | lower == chip_q | lower %}is-active{% endif %}">{{ chip_label }}</a>
-      {% endfor %}
+    <div class="market-filter-row">
+      <div class="search-quick-chips" aria-label="Recherches rapides logement">
+        {% for chip_label, chip_q in [('Agdal', 'Agdal'), ('Al Irfane', 'Al Irfane'), ('Filles', 'Filles'), ('Studio', 'Studio'), ('Bail légalisable', 'bail')] %}
+        <a href="/logement?q={{ chip_q | urlencode }}{% if sort == 'price_asc' %}&amp;sort=price_asc{% endif %}" class="ai-suggestion-chip {% if q | lower == chip_q | lower %}is-active{% endif %}">{{ chip_label }}</a>
+        {% endfor %}
+      </div>
+      <div class="market-sort-pills" role="group" aria-label="Trier les logements">
+        <a href="/logement{% if q %}?q={{ q | urlencode }}{% endif %}" class="market-sort-pill {% if sort != 'price_asc' %}is-active{% endif %}">Plus récents</a>
+        <a href="/logement?{% if q %}q={{ q | urlencode }}&amp;{% endif %}sort=price_asc" class="market-sort-pill {% if sort == 'price_asc' %}is-active{% endif %}">Prix croissant</a>
+      </div>
     </div>
 
     <!-- Grille paginée adaptative (pleine largeur sur PC) -->
@@ -113,15 +123,19 @@
 
         <div class="housing-body">
           <div class="event-badges">
+            {% if item.is_new %}<span class="chip chip--new">Nouveau</span>{% endif %}
             {% if item.media %}<span class="chip">{{ item.housing_type }}</span>{% endif %}
             <span class="chip">{{ item.public_cible or 'Mixte' }}</span>
             {% if item.bail_legalisable %}<span class="chip chip--ok">Bail légalisable</span>{% endif %}
             {% if item.charges_incluses %}<span class="chip">Charges incluses</span>{% endif %}
+            {% if item.available_from %}<span class="chip chip--soft">Dispo : {{ item.available_from }}</span>{% endif %}
           </div>
 
           <h3>{{ item.title }}</h3>
           <p class="meta-line">
-            {% if item.media %}<strong>Quartier :</strong> {{ item.district }} • {% endif %}<strong>Contact :</strong> {{ item.contact_name or "Propriétaire / Colocataire" }}
+            <strong>{{ item.district }}</strong>
+            <a href="{{ item.maps_url }}" target="_blank" rel="noopener noreferrer" class="market-maps-link">Maps &nearr;</a>
+            • <span>{{ item.contact_name or "Propriétaire / Colocataire" }}</span>
           </p>
           <p class="card-excerpt">{{ item.description }}</p>
 
@@ -153,7 +167,7 @@
           </div>
 
           <div class="housing-card-foot">
-            <span class="muted-small">Valable encore {{ item.days_remaining }} j</span>
+            <span class="muted-small">{{ item.published_ago }} • encore {{ item.days_remaining }} j</span>
             <button
               type="button"
               class="housing-report-link"
@@ -265,6 +279,11 @@
               <option value="Garçons">Garçons uniquement</option>
             </select>
           </div>
+        </div>
+
+        <div class="field">
+          <label for="h-avail">Disponible dès <span class="muted-small">(optionnel)</span></label>
+          <input type="text" id="h-avail" name="available_from" maxlength="60" placeholder="Ex : Immédiatement, 1er septembre...">
         </div>
 
         <div class="inline-checks">

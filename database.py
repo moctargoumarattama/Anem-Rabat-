@@ -658,6 +658,16 @@ def init_db() -> None:
                     f"ALTER TABLE {ad_table} ADD COLUMN manage_token_hash TEXT NOT NULL DEFAULT ''"
                 )
 
+        # Colonnes enrichies Logement & Services (additives, sans perte)
+        h_cols = {row["name"] for row in conn.execute("PRAGMA table_info(housing_listings)").fetchall()}
+        if "available_from" not in h_cols:
+            conn.execute("ALTER TABLE housing_listings ADD COLUMN available_from TEXT NOT NULL DEFAULT ''")
+        s_cols = {row["name"] for row in conn.execute("PRAGMA table_info(community_services)").fetchall()}
+        if "home_service" not in s_cols:
+            conn.execute("ALTER TABLE community_services ADD COLUMN home_service INTEGER NOT NULL DEFAULT 0")
+        if "social_url" not in s_cols:
+            conn.execute("ALTER TABLE community_services ADD COLUMN social_url TEXT NOT NULL DEFAULT ''")
+
         # Colonnes recensement communauté Rabat (ID dédié, email, quartier, statut étudiant/stagiaire/travailleur)
         mem_cols = {row["name"] for row in conn.execute("PRAGMA table_info(members)").fetchall()}
         if "member_code" not in mem_cols:

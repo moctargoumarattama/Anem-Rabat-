@@ -7554,3 +7554,295 @@ html.is-offline .admin-body .toast-region {
     text-align: center;
   }
 }
+
+/* ---------- Modernisation /logement, /colis et /services ---------- */
+.page-hero--market {
+  padding-block: clamp(1.35rem, 3vw, 2.05rem);
+}
+
+.market-hero-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem 1.4rem;
+}
+
+.market-hero-copy {
+  flex: 1 1 340px;
+  min-width: 0;
+}
+
+.market-hero-copy h1 {
+  margin-bottom: 0.25rem;
+}
+
+.market-hero-copy .page-lead {
+  margin-bottom: 0;
+}
+
+.market-hero-cta {
+  flex-shrink: 0;
+}
+
+.safety-alert--slim {
+  margin-top: 0.85rem;
+  padding: 0.5rem 0.85rem;
+  align-items: center;
+}
+
+.safety-alert--slim .safety-alert-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.65rem;
+}
+
+.safety-alert--slim p {
+  margin: 0;
+  font-size: 0.83rem;
+}
+
+.market-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.market-filter-row .search-quick-chips {
+  margin: 0;
+}
+
+.market-sort-pills {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem;
+  border-radius: 10px;
+  background: #E8F1EC;
+  gap: 0.2rem;
+  flex-shrink: 0;
+}
+
+.market-sort-pill {
+  padding: 0.3rem 0.7rem;
+  border-radius: 8px;
+  font-size: 0.79rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.market-sort-pill:hover {
+  color: var(--brand-green-dark);
+}
+
+.market-sort-pill.is-active {
+  background: #FFFFFF;
+  color: var(--brand-green-dark);
+  box-shadow: 0 2px 5px rgba(15, 42, 34, 0.08);
+}
+
+.chip--new {
+  background: #E4F8EE;
+  color: #0D6E43;
+  border-color: #B2E4CB;
+  font-weight: 800;
+}
+
+.market-maps-link {
+  display: inline-block;
+  margin-left: 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--brand-green);
+  text-decoration: none;
+}
+
+.market-maps-link:hover {
+  text-decoration: underline;
+}
+
+.market-social-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #B84A0A;
+  text-decoration: none;
+}
+
+.market-social-link:hover {
+  text-decoration: underline;
+}
+
+/* Look « Billet / Trajet » sur /colis */
+.colis-ticket-head {
+  padding: 0.9rem 1rem;
+  background: linear-gradient(135deg, #F3FAF6 0%, #FFF9F3 100%);
+  border-bottom: 1.5px dashed #CFE2D7;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.colis-ticket-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.colis-ticket-route {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.colis-city {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.colis-city--right {
+  text-align: right;
+  align-items: flex-end;
+}
+
+.colis-city small {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+  font-weight: 700;
+}
+
+.colis-city strong {
+  font-size: 1.02rem;
+  color: var(--brand-green-dark);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.colis-flight-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--brand-orange);
+}
+
+.colis-flight-line span {
+  width: 22px;
+  border-top: 2px dashed #C4D9CE;
+}
+
+.colis-ticket-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+}
+
+.colis-ticket-date {
+  font-weight: 700;
+  color: #1F473A;
+}
+
+.colis-ticket-cap {
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid #D3E4DB;
+  font-size: 0.77rem;
+  font-weight: 700;
+  color: #244C3E;
+}
+
+/* En-têtes colorés par catégorie sur /services (quand il n'y a pas de photo) */
+.service-cover-theme {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.05rem;
+  border-bottom: 1px solid rgba(15, 76, 58, 0.08);
+  background: linear-gradient(135deg, #EBF6F0 0%, #F8FCFA 100%);
+}
+
+.service-cover-theme--coiffure {
+  background: linear-gradient(135deg, #FFF1EB 0%, #FFF8F4 100%);
+}
+
+.service-cover-theme--plats {
+  background: linear-gradient(135deg, #FFF4E4 0%, #FFFBF2 100%);
+}
+
+.service-cover-theme--couture {
+  background: linear-gradient(135deg, #F3EEFF 0%, #FAF8FF 100%);
+}
+
+.service-cover-theme--tech {
+  background: linear-gradient(135deg, #E8F3FF 0%, #F5FAFF 100%);
+}
+
+.service-cover-theme--cours {
+  background: linear-gradient(135deg, #E7F7EF 0%, #F5FCF8 100%);
+}
+
+.service-theme-ico {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  border: 1px solid rgba(15, 76, 58, 0.12);
+  color: var(--brand-green-dark);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: 0 3px 10px rgba(15, 76, 58, 0.08);
+}
+
+.service-theme-ico .ico {
+  width: 20px;
+  height: 20px;
+}
+
+.service-theme-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.25;
+}
+
+.service-theme-copy strong {
+  font-size: 0.94rem;
+  color: var(--brand-green-dark);
+}
+
+.service-theme-copy span {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .market-hero-cta {
+    width: 100%;
+  }
+  .market-hero-cta .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
