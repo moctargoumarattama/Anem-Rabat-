@@ -1630,3 +1630,245 @@ dialog.fin-dialog::backdrop {
     font-size: 0.76rem !important;
   }
 }
+
+/* ==========================================================================
+   Rappels de cotisation avec cases à cocher (/tresorerie/cotisations)
+   ========================================================================== */
+.fin-pills-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.8rem;
+}
+
+.fin-pills-row .fin-pills {
+  margin-bottom: 0;
+}
+
+.fin-select-unpaid-btn {
+  appearance: none;
+  border: 1px solid #C5DDD2;
+  background: #F1FAF5;
+  color: #0E553C;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.36rem 0.8rem;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.fin-select-unpaid-btn:hover {
+  background: #E2F4EA;
+  border-color: var(--brand-green);
+}
+
+.fin-remind-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.72rem 0.95rem;
+  margin-bottom: 0.85rem;
+  border-radius: 13px;
+  background: #EAF6F0;
+  border: 1.5px solid #B7DAC9;
+  box-shadow: 0 4px 14px rgba(15, 76, 58, 0.08);
+}
+
+.fin-remind-bar[hidden] {
+  display: none;
+}
+
+.fin-remind-bar-info {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
+  color: #0C3F2E;
+}
+
+.fin-remind-bar-note {
+  font-size: 0.78rem;
+  color: #8A4B08;
+  font-weight: 600;
+}
+
+.fin-remind-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.fin-col-check {
+  width: 40px;
+  text-align: center;
+}
+
+.fin-check-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+}
+
+.fin-check-input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--brand-green);
+  cursor: pointer;
+  margin: 0;
+}
+
+.fin-check-mobile-lbl {
+  display: none;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #164434;
+}
+
+.fin-table tbody tr.is-remind-selected {
+  background: #F1FAF5;
+}
+
+.fin-remind-tag {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin-top: 0.18rem;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.71rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.fin-remind-tag--sent {
+  background: #E6F5EE;
+  color: #0D5C40;
+  border: 1px solid #C2E4D3;
+}
+
+.fin-remind-tag--pending {
+  background: #EEF4FF;
+  color: #1D4ED8;
+  border: 1px solid #C7DAFE;
+}
+
+.fin-remind-tag--failed {
+  background: #FEF2F2;
+  color: #B91C1C;
+  border: 1px solid #FECACA;
+}
+
+.fin-dialog--wide {
+  width: min(560px, calc(100vw - 1.25rem));
+}
+
+.fin-remind-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.72rem 0.85rem;
+  border-radius: 12px;
+  background: #F4F9F6;
+  border: 1px solid #D9E8E0;
+}
+
+.fin-remind-summary strong {
+  font-size: 0.92rem;
+  color: #0E3427;
+}
+
+.fin-remind-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.fin-remind-chip {
+  display: inline-block;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid #CEE0D7;
+  color: #164434;
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+
+.fin-remind-chip--more {
+  background: #E5F3EC;
+  border-color: #B6D7C7;
+  font-weight: 800;
+}
+
+.fin-remind-preview-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+}
+
+.fin-remind-preview-label {
+  font-size: 0.76rem;
+  font-weight: 750;
+  color: #4A685E;
+}
+
+.fin-remind-preview {
+  margin: 0;
+  padding: 0.78rem 0.9rem;
+  border-radius: 13px;
+  background: #EDF9F1;
+  border: 1px solid #C4E5D2;
+  border-left: 3.5px solid #169C53;
+  color: #103226;
+  font-family: inherit;
+  font-size: 0.83rem;
+  line-height: 1.48;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.fin-remind-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #4B6A5F;
+  line-height: 1.4;
+}
+
+.fin-remind-hint--warn {
+  color: #9A3412;
+  background: #FFF7ED;
+  border: 1px solid #FED7AA;
+  padding: 0.52rem 0.72rem;
+  border-radius: 10px;
+}
+
+@media (max-width: 720px) {
+  .fin-table--stack td.fin-col-check {
+    width: auto;
+    text-align: left;
+  }
+  .fin-check-mobile-lbl {
+    display: inline;
+  }
+  .fin-remind-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .fin-remind-bar-actions {
+    width: 100%;
+  }
+  .fin-remind-bar-actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

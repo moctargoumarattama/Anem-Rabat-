@@ -335,3 +335,174 @@ def test_non_regression_routes_and_finance_triggers(isolated_env):
         "trg_finance_audit_log_no_delete",
     }
     assert expected_finance_triggers.issubset(trgs)
+
+
+def test_dues_reminders_queue_filter_and_daily_dedup(isolated_env):
+    """Rappels cotisations : réservé trésorière + CSRF, ignore payés/dispensés, anti-doublon journalier."""
+    import re
+    import finance as fin
+
+    system_actor = fin.make_actor(0, "admin", "Admin Test", "admin")
+    with database.db_session() as conn:
+        t_uid = fin.create_finance_user(
+            conn,
+            username="treso_test",
+            full_name="Reinatou Test",
+            role="tresoriere",
+            password="SuperSecretPassword2026!",
+            actor=system_actor,
+        )
+        fin.create_finance_user(
+            conn,
+            username="lect_test",
+            full_name="Lecture Test",
+            role="lecture",
+            password="SuperSecretPassword2026!",
+            actor=system_actor,
+        )
+        t_actor = fin.make_actor(t_uid, "treso_test", "Reinatou Test", "tresoriere")
+        year_id = fin.create_finance_year(
+            conn,
+            label="2026-2027",
+            start_date="2026-09-01",
+            end_date="2027-08-31",
+            opening_balance_cents=0,
+            default_dues_etudiant_cents=10000,  # 100 DH
+            actor=t_actor,
+        )
+        m_unpaid, _ = _create_member(conn, "Oumarou NonPaye", "+212611000001")
+        m_partial, _ = _create_member(conn, "Fatima Partiel", "+212611000002")
+        m_paid, _ = _create_member(conn, "Moussa Paye", "+212611000003")
+        m_exempt, _ = _create_member(conn, "Aicha Dispense", "+212611000004")
+
+        fin.record_dues_payment(
+            conn,
+            year_id=year_id,
+            member_id=m_partial,
+            amount_cents=4000,  # 40 DH payés -> reste 60 DH
+            payment_method="especes",
+            entry_date="2026-10-10",
+            actor=t_actor,
+        )
+        fin.record_dues_payment(
+            conn,
+            year_id=year_id,
+            member_id=m_paid,
+            amount_cents=10000,  # 100 DH -> Payé
+            payment_method="especes",
+            entry_date="2026-10-11",
+            actor=t_actor,
+        )
+        fin.record_dues_exemption(
+            conn,
+            year_id=year_id,
+            member_id=m_exempt,
+            reason="Cas social validé",
+            actor=t_actor,
+        )
+
+    def _extract_csrf(html: str) -> str:
+        m = re.search(r'name="csrf_token"\s+value="([^"]+)"', html)
+        assert m, "CSRF token introuvable"
+        return m.group(1)
+
+    # 1) Rôle lecture bloqué (403)
+    c_lect = TestClient(main.app)
+    r_login_l = c_lect.get("/tresorerie/login")
+    csrf_l = _extract_csrf(r_login_l.text)
+    resp_l = c_lect.post(
+        "/tresorerie/login",
+        data={"csrf_token": csrf_l, "username": "lect_test", "password": "SuperSecretPassword2026!"},
+        follow_redirects=False,
+    )
+    assert resp_l.status_code == 303
+    r_forbid = c_lect.post(
+        "/tresorerie/cotisations/remind",
+        data={"csrf_token": csrf_l, "year_id": str(year_id), "member_ids": [str(m_unpaid)]},
+        follow_redirects=False,
+    )
+    assert r_forbid.status_code == 403
+
+    # 2) Connexion trésorière
+    c_treso = TestClient(main.app)
+    r_login_t = c_treso.get("/tresorerie/login")
+    csrf_t = _extract_csrf(r_login_t.text)
+    resp_t = c_treso.post(
+        "/tresorerie/login",
+        data={"csrf_token": csrf_t, "username": "treso_test", "password": "SuperSecretPassword2026!"},
+        follow_redirects=False,
+    )
+    assert resp_t.status_code == 303
+
+    # Vérifie que la page /tresorerie/cotisations affiche les cases uniquement pour non-payé & partiel
+    r_page = c_treso.get(f"/tresorerie/cotisations?year_id={year_id}")
+    assert r_page.status_code == 200
+    csrf_post = _extract_csrf(r_page.text)
+    assert f'value="{m_unpaid}"' in r_page.text
+    assert f'value="{m_partial}"' in r_page.text
+    assert 'class="fin-check-input fin-remind-cb"' in r_page.text
+    # Mauvais CSRF refusé (403)
+    assert c_treso.post(
+        "/tresorerie/cotisations/remind",
+        data={"csrf_token": "invalid-csrf", "year_id": str(year_id), "member_ids": [str(m_unpaid)]},
+        follow_redirects=False,
+    ).status_code == 403
+
+    # 3) Soumission de TOUS les 4 IDs : seuls m_unpaid et m_partial doivent être mis en file
+    r_send = c_treso.post(
+        "/tresorerie/cotisations/remind",
+        data={
+            "csrf_token": csrf_post,
+            "year_id": str(year_id),
+            "member_ids": [str(m_unpaid), str(m_partial), str(m_paid), str(m_exempt)],
+            "custom_note": "Avant le 30 décembre",
+        },
+        follow_redirects=False,
+    )
+    assert r_send.status_code == 303
+
+    with database.db_session() as conn:
+        rows = [dict(r) for r in conn.execute("SELECT * FROM whatsapp_outbox ORDER BY id ASC").fetchall()]
+        assert len(rows) == 2
+        by_member = {int(r["member_id"]): r for r in rows}
+        assert set(by_member.keys()) == {m_unpaid, m_partial}
+        assert "100 DH" in by_member[m_unpaid]["message"]
+        assert "Avant le 30 décembre" in by_member[m_unpaid]["message"]
+        assert "60 DH" in by_member[m_partial]["message"]
+        assert "40 DH" in by_member[m_partial]["message"]
+
+    # 4) Anti-doublon même jour : renvoyer les mêmes IDs ne crée aucune nouvelle ligne
+    r_dup = c_treso.post(
+        "/tresorerie/cotisations/remind",
+        data={
+            "csrf_token": csrf_post,
+            "year_id": str(year_id),
+            "member_ids": [str(m_unpaid), str(m_partial)],
+        },
+        follow_redirects=False,
+    )
+    assert r_dup.status_code == 303
+    with database.db_session() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM whatsapp_outbox").fetchone()[0] == 2
+
+        # 5) Si un rappel du jour est en échec (failed), le recocher le remet proprement en pending
+        conn.execute("UPDATE whatsapp_outbox SET status = 'failed', attempts = 3 WHERE member_id = ?", (m_unpaid,))
+
+    r_retry = c_treso.post(
+        "/tresorerie/cotisations/remind",
+        data={
+            "csrf_token": csrf_post,
+            "year_id": str(year_id),
+            "member_ids": [str(m_unpaid)],
+        },
+        follow_redirects=False,
+    )
+    assert r_retry.status_code == 303
+    with database.db_session() as conn:
+        st = conn.execute("SELECT status, attempts FROM whatsapp_outbox WHERE member_id = ?", (m_unpaid,)).fetchone()
+        assert st["status"] == "pending"
+        assert st["attempts"] == 0
+
+    # Badge « Rappel en attente » bien visible sur la page cotisations
+    r_after = c_treso.get(f"/tresorerie/cotisations?year_id={year_id}")
+    assert "Rappel en attente" in r_after.text

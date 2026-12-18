@@ -12,6 +12,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse, Response
 
+import config
 from config import (
     ensure_csrf_token,
     verify_csrf_token,
@@ -74,9 +75,14 @@ from models import (
     MEMBER_PROFILE_STATUSES,
     clear_security_failures,
     get_lock_remaining_seconds,
+    get_settings_map,
     record_security_failure,
 )
 from routers import flash, get_client_ip, parse_page, render_page
+from whatsapp_outbox import (
+    enqueue_dues_reminder,
+    get_latest_dues_reminders_by_member,
+)
 
 router = APIRouter(prefix="/tresorerie")
 
@@ -810,6 +816,7 @@ def finance_cotisations(
         if redir:
             return redir
         years, active_year = _select_year(conn, year_id)
+        settings_map = get_settings_map(conn)
         overview = (
             compute_dues_overview(
                 conn,
@@ -823,8 +830,18 @@ def finance_cotisations(
             if active_year
             else None
         )
+        if active_year and overview and overview.get("rows"):
+            latest_reminders = get_latest_dues_reminders_by_member(conn, int(active_year["id"]))
+            for row in overview["rows"]:
+                row["last_reminder"] = latest_reminders.get(int(row["id"]))
 
     selected_year_id = int(active_year["id"]) if active_year else None
+    page_eligible_count = 0
+    if overview and overview.get("rows"):
+        for row in overview["rows"]:
+            if row.get("dues_status") in ("Non payé", "Partiel") and row.get("whatsapp"):
+                page_eligible_count += 1
+
     return _render_finance(
         request,
         "tresorerie/cotisations.html",
@@ -837,6 +854,9 @@ def finance_cotisations(
             "payment_methods": PAYMENT_METHODS,
             "filters": {"status": status, "profile": profile, "q": q.strip()},
             "today_iso": date.today().isoformat(),
+            "wa_enabled": bool(config.WA_ENABLED),
+            "treasurer_phone": (settings_map.get("whatsapp_tg") or "").strip(),
+            "page_eligible_count": page_eligible_count,
             "page_url": lambda p: _page_url(
                 "/tresorerie/cotisations",
                 p,
@@ -850,6 +870,138 @@ def finance_cotisations(
         active_nav="cotisations",
         page_title="Cotisations — Trésorerie ANEM Rabat",
     )
+
+
+@router.post("/cotisations/remind")
+def finance_cotisations_remind(
+    request: Request,
+    csrf_token: str = Form(...),
+    year_id: int = Form(...),
+    member_ids: list[str] = Form(default=[]),
+    custom_note: str = Form(""),
+    return_status: str = Form(""),
+    return_q: str = Form(""),
+    return_page: str = Form("1"),
+):
+    redirect_params = {
+        "year_id": year_id,
+        "status": return_status.strip(),
+        "q": return_q.strip(),
+        "page": parse_page(return_page),
+    }
+    redirect_url = "/tresorerie/cotisations?" + urlencode(
+        {k: v for k, v in redirect_params.items() if v not in ("", None)}
+    )
+
+    with db_session() as conn:
+        actor = _require_writer(request, conn)
+        _check_csrf(request, csrf_token)
+
+        year_row = get_finance_year(conn, year_id)
+        if not year_row:
+            flash(request, "Année financière introuvable.", "error")
+            return RedirectResponse("/tresorerie/cotisations", status_code=303)
+        if year_row["status"] != "open":
+            flash(request, "Impossible d'envoyer des rappels sur une année clôturée.", "error")
+            return RedirectResponse(redirect_url, status_code=303)
+
+        # Déduplication propre des IDs soumis (plafond 100 par lot)
+        unique_ids: list[int] = []
+        seen: set[int] = set()
+        for raw_id in member_ids:
+            s = str(raw_id or "").strip()
+            if s.isdigit():
+                mid = int(s)
+                if mid > 0 and mid not in seen:
+                    seen.add(mid)
+                    unique_ids.append(mid)
+                    if len(unique_ids) >= 100:
+                        break
+
+        if not unique_ids:
+            flash(request, "Cochez au moins un membre non payé ou partiel avant d'envoyer un rappel.", "warning")
+            return RedirectResponse(redirect_url, status_code=303)
+
+        # Recalcul côté serveur de la situation réelle (ne jamais faire confiance au client)
+        full_overview = compute_dues_overview(conn, year_row, page=1, per_page=10000)
+        by_id = {int(r["id"]): r for r in full_overview["rows"]}
+        treasurer_phone = (get_settings_map(conn).get("whatsapp_tg") or "").strip()
+        clean_note = " ".join((custom_note or "").split())[:180]
+
+        queued = 0
+        skipped_today = 0
+        skipped_ineligible = 0
+        skipped_no_phone = 0
+
+        for mid in unique_ids:
+            m = by_id.get(mid)
+            if not m:
+                continue
+            ok, reason = enqueue_dues_reminder(
+                conn,
+                year_id=int(year_row["id"]),
+                year_label=str(year_row["label"]),
+                member_id=mid,
+                full_name=str(m.get("full_name") or ""),
+                member_code=str(m.get("member_code") or ""),
+                whatsapp=str(m.get("whatsapp") or ""),
+                dues_status=str(m.get("dues_status") or ""),
+                remaining_cents=int(m.get("remaining_cents") or 0),
+                expected_cents=int(m.get("expected_cents") or 0),
+                paid_cents=int(m.get("paid_cents") or 0),
+                custom_note=clean_note,
+                treasurer_phone=treasurer_phone,
+            )
+            if ok:
+                queued += 1
+            elif reason == "duplicate_today":
+                skipped_today += 1
+            elif reason == "invalid_phone":
+                skipped_no_phone += 1
+            else:
+                skipped_ineligible += 1
+
+        if queued > 0:
+            log_finance_audit(
+                conn,
+                actor=actor,
+                action="dues_reminders_queued",
+                target_type="finance_year",
+                target_id=int(year_row["id"]),
+                details={
+                    "queued": queued,
+                    "skipped_today": skipped_today,
+                    "skipped_ineligible": skipped_ineligible,
+                    "custom_note": clean_note,
+                },
+                ip_address=get_client_ip(request),
+            )
+
+    if queued > 0:
+        parts = [f"{queued} rappel(s) WhatsApp mis en file d'attente (envoi progressif)."]
+        if skipped_today:
+            parts.append(f"{skipped_today} déjà relancé(s) aujourd'hui ignoré(s).")
+        if skipped_ineligible:
+            parts.append(f"{skipped_ineligible} déjà payé(s) ou dispensé(s) ignoré(s).")
+        if not config.WA_ENABLED:
+            parts.append("La passerelle WhatsApp est actuellement en pause (WA_ENABLED=false).")
+        flash(request, " ".join(parts), "success")
+    elif skipped_today > 0:
+        flash(
+            request,
+            "Les membres sélectionnés ont déjà reçu un rappel aujourd'hui (1 rappel max par jour).",
+            "warning",
+        )
+    elif skipped_ineligible > 0:
+        flash(
+            request,
+            "Aucun rappel envoyé : les membres cochés sont déjà payés ou dispensés.",
+            "warning",
+        )
+    else:
+        flash(request, "Aucun numéro WhatsApp valide trouvé pour les membres cochés.", "warning")
+
+    return RedirectResponse(redirect_url, status_code=303)
 
 
 @router.post("/cotisations/pay")

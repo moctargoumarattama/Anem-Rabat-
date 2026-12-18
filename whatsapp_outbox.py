@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
+from datetime import date
 import logging
 import random
 import sqlite3
@@ -76,6 +77,187 @@ def enqueue_recensement_confirmation(
         (int(member_id), dedup_key, phone, message),
     )
     return cur.rowcount > 0
+
+
+def _format_dh_text(cents: int) -> str:
+    """Formate des centimes en dirhams lisibles (ex: 15000 -> '150 DH', 15050 -> '150,50 DH')."""
+    val = max(0, int(cents or 0))
+    if val % 100 == 0:
+        return f"{val // 100:,}".replace(",", " ") + " DH"
+    whole = f"{val // 100:,}".replace(",", " ")
+    return f"{whole},{val % 100:02d} DH"
+
+
+def build_dues_reminder_message(
+    *,
+    full_name: str,
+    member_code: str,
+    year_label: str,
+    dues_status: str,
+    remaining_cents: int,
+    expected_cents: int,
+    paid_cents: int = 0,
+    custom_note: str = "",
+    treasurer_phone: str = "",
+) -> str:
+    """Construit un message WhatsApp poli et personnalisé de rappel de cotisation ANEM Rabat."""
+    clean_name = (full_name or "").strip() or "membre"
+    clean_code = (member_code or "").strip()
+    clean_year = (year_label or "").strip()
+    clean_note = " ".join((custom_note or "").split())[:180]
+    clean_tg = (treasurer_phone or "").strip()
+
+    lines = [f"Salam {clean_name} !", ""]
+    if dues_status == "Partiel" and int(remaining_cents or 0) > 0:
+        rem_txt = _format_dh_text(remaining_cents)
+        paid_txt = _format_dh_text(paid_cents)
+        exp_txt = _format_dh_text(expected_cents)
+        lines.append(
+            f"Petit rappel de la trésorerie ANEM Rabat ({clean_year}) : il reste {rem_txt} "
+            f"à régler pour compléter votre cotisation ({paid_txt} déjà versés sur {exp_txt})."
+        )
+    elif int(expected_cents or 0) > 0:
+        exp_txt = _format_dh_text(expected_cents)
+        lines.append(
+            f"Nous vous rappelons aimablement le règlement de votre cotisation annuelle "
+            f"ANEM Rabat {clean_year} d'un montant de {exp_txt}."
+        )
+    else:
+        lines.append(
+            f"Nous vous rappelons aimablement le règlement de votre cotisation annuelle "
+            f"ANEM Rabat {clean_year} auprès de la trésorerie."
+        )
+
+    if clean_code:
+        lines.append(f"Identifiant membre : {clean_code}")
+    if clean_note:
+        lines.append(f"Note : {clean_note}")
+    if clean_tg:
+        lines.append(f"Pour régler ou recevoir votre reçu, contactez la Trésorière Générale : {clean_tg}")
+
+    lines.append("")
+    lines.append("Merci pour votre contribution à la vie de la communauté.")
+    lines.append("— Trésorerie ANEM Rabat")
+    return "\n".join(lines)
+
+
+def enqueue_dues_reminder(
+    conn: sqlite3.Connection,
+    *,
+    year_id: int,
+    year_label: str,
+    member_id: int,
+    full_name: str,
+    member_code: str,
+    whatsapp: str,
+    dues_status: str,
+    remaining_cents: int,
+    expected_cents: int,
+    paid_cents: int = 0,
+    custom_note: str = "",
+    treasurer_phone: str = "",
+    reminder_date: str | None = None,
+) -> tuple[bool, str]:
+    """Ajoute un rappel de cotisation dans whatsapp_outbox (max 1/jour/membre/année).
+
+    Retourne (queued, reason) où reason vaut 'queued', 'ineligible', 'invalid_phone' ou 'duplicate_today'.
+    """
+    if dues_status not in ("Non payé", "Partiel"):
+        return False, "ineligible"
+    phone = normalize_whatsapp(whatsapp)
+    if len(phone) < 8:
+        return False, "invalid_phone"
+
+    day_iso = (reminder_date or "").strip() or date.today().isoformat()
+    dedup_key = f"dues_reminder:{int(year_id)}:{int(member_id)}:{day_iso}"
+    message = build_dues_reminder_message(
+        full_name=full_name,
+        member_code=member_code,
+        year_label=year_label,
+        dues_status=dues_status,
+        remaining_cents=remaining_cents,
+        expected_cents=expected_cents,
+        paid_cents=paid_cents,
+        custom_note=custom_note,
+        treasurer_phone=treasurer_phone,
+    )
+    cur = conn.execute(
+        """
+        INSERT OR IGNORE INTO whatsapp_outbox (
+            member_id, dedup_key, phone, message, status
+        )
+        VALUES (?, ?, ?, ?, 'pending')
+        """,
+        (int(member_id), dedup_key, phone, message),
+    )
+    if cur.rowcount > 0:
+        return True, "queued"
+
+    # Si une tentative précédente du même jour a échoué, on permet de la relancer proprement
+    existing = conn.execute(
+        "SELECT id, status FROM whatsapp_outbox WHERE dedup_key = ?",
+        (dedup_key,),
+    ).fetchone()
+    if existing and existing["status"] == "failed":
+        conn.execute(
+            """
+            UPDATE whatsapp_outbox
+            SET phone = ?,
+                message = ?,
+                status = 'pending',
+                attempts = 0,
+                next_retry_at = NULL,
+                last_error = ''
+            WHERE id = ? AND status = 'failed'
+            """,
+            (phone, message, int(existing["id"])),
+        )
+        return True, "queued"
+    return False, "duplicate_today"
+
+
+def get_latest_dues_reminders_by_member(
+    conn: sqlite3.Connection,
+    year_id: int,
+    *,
+    today_iso: str | None = None,
+) -> dict[int, dict[str, Any]]:
+    """Retourne le dernier rappel de cotisation par membre pour une année donnée."""
+    prefix = f"dues_reminder:{int(year_id)}:%"
+    today = (today_iso or "").strip() or date.today().isoformat()
+    rows = conn.execute(
+        """
+        SELECT id, member_id, dedup_key, status, created_at, sent_at, last_error
+        FROM whatsapp_outbox
+        WHERE member_id IS NOT NULL
+          AND dedup_key LIKE ?
+        ORDER BY id DESC
+        """,
+        (prefix,),
+    ).fetchall()
+
+    result: dict[int, dict[str, Any]] = {}
+    for r in rows:
+        mid = int(r["member_id"])
+        if mid in result:
+            continue
+        ts_raw = (r["sent_at"] or r["created_at"] or "").strip()
+        day_part = ts_raw[:10]
+        if len(day_part) == 10 and day_part[4] == "-" and day_part[7] == "-":
+            date_short = f"{day_part[8:10]}/{day_part[5:7]}"
+        else:
+            date_short = ""
+        dedup_day = str(r["dedup_key"]).rsplit(":", 1)[-1]
+        result[mid] = {
+            "id": int(r["id"]),
+            "status": str(r["status"]),
+            "created_at": str(r["created_at"] or ""),
+            "sent_at": str(r["sent_at"] or ""),
+            "date_short": date_short,
+            "is_today": dedup_day == today or day_part == today,
+            "last_error": str(r["last_error"] or ""),
+        }
+    return result
 
 
 def reset_stuck_sending(conn: sqlite3.Connection) -> int:

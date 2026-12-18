@@ -77,6 +77,7 @@ AUDIT_ACTION_LABELS = {
     "dues_payment_recorded": "Encaissement cotisation",
     "dues_exemption_recorded": "Dispense de cotisation",
     "dues_event_reversed": "Annulation cotisation",
+    "dues_reminders_queued": "Rappels de cotisation WhatsApp",
     "export_xlsx": "Téléchargement Excel",
     "export_csv": "Téléchargement CSV",
     "integrity_verified": "Vérification de sécurité",

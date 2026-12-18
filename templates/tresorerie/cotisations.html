@@ -77,29 +77,60 @@
     </form>
   </div>
 
-  <!-- Pastilles 1 clic -->
-  <div class="fin-pills" role="navigation" aria-label="Filtrer par état">
-    <a href="/tresorerie/cotisations?year_id={{ active_year.id }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
-       class="fin-pill {% if not filters.status %}is-active{% endif %}">Tous ({{ s.total_members }})</a>
-    <a href="/tresorerie/cotisations?year_id={{ active_year.id }}&status=Non+pay%C3%A9{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
-       class="fin-pill {% if filters.status == 'Non payé' %}is-active{% endif %}">Non payés ({{ s.unpaid_count }})</a>
-    {% if s.partial_count > 0 or filters.status == 'Partiel' %}
-    <a href="/tresorerie/cotisations?year_id={{ active_year.id }}&status=Partiel{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
-       class="fin-pill {% if filters.status == 'Partiel' %}is-active{% endif %}">Partiels ({{ s.partial_count }})</a>
-    {% endif %}
-    <a href="/tresorerie/cotisations?year_id={{ active_year.id }}&status=Pay%C3%A9{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
-       class="fin-pill {% if filters.status == 'Payé' %}is-active{% endif %}">Payés ({{ s.paid_count }})</a>
-    {% if s.exempt_count > 0 or filters.status == 'Exonéré' %}
-    <a href="/tresorerie/cotisations?year_id={{ active_year.id }}&status=Exon%C3%A9r%C3%A9{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
-       class="fin-pill {% if filters.status == 'Exonéré' %}is-active{% endif %}">Dispensés ({{ s.exempt_count }})</a>
+  <!-- Pastilles 1 clic + raccourci sélection rappel -->
+  <div class="fin-pills-row">
+    <div class="fin-pills" role="navigation" aria-label="Filtrer par état">
+      <a href="/tresorerie/cotisations?year_id={{ active_year.id }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
+         class="fin-pill {% if not filters.status %}is-active{% endif %}">Tous ({{ s.total_members }})</a>
+      <a href="/tresorerie/cotisations?year_id={{ active_year.id }}&status=Non+pay%C3%A9{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
+         class="fin-pill {% if filters.status == 'Non payé' %}is-active{% endif %}">Non payés ({{ s.unpaid_count }})</a>
+      {% if s.partial_count > 0 or filters.status == 'Partiel' %}
+      <a href="/tresorerie/cotisations?year_id={{ active_year.id }}&status=Partiel{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
+         class="fin-pill {% if filters.status == 'Partiel' %}is-active{% endif %}">Partiels ({{ s.partial_count }})</a>
+      {% endif %}
+      <a href="/tresorerie/cotisations?year_id={{ active_year.id }}&status=Pay%C3%A9{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
+         class="fin-pill {% if filters.status == 'Payé' %}is-active{% endif %}">Payés ({{ s.paid_count }})</a>
+      {% if s.exempt_count > 0 or filters.status == 'Exonéré' %}
+      <a href="/tresorerie/cotisations?year_id={{ active_year.id }}&status=Exon%C3%A9r%C3%A9{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
+         class="fin-pill {% if filters.status == 'Exonéré' %}is-active{% endif %}">Dispensés ({{ s.exempt_count }})</a>
+      {% endif %}
+    </div>
+    {% if can_write and active_year.status == 'open' and page_eligible_count > 0 %}
+    <button type="button" class="fin-select-unpaid-btn" id="btn-select-unpaid-page">
+      &#9745; Cocher les non payés ({{ page_eligible_count }})
+    </button>
     {% endif %}
   </div>
 
+  {% if can_write and active_year.status == 'open' and page_eligible_count > 0 %}
+  <!-- Barre d'action rappel (apparaît dès qu'au moins 1 membre est coché) -->
+  <div class="fin-remind-bar" id="fin-remind-bar" hidden role="region" aria-live="polite" aria-label="Sélection pour rappel WhatsApp">
+    <div class="fin-remind-bar-info">
+      <strong id="fin-remind-count">0 membre sélectionné</strong>
+      <span id="fin-remind-today-note" class="fin-remind-bar-note" hidden></span>
+    </div>
+    <div class="fin-remind-bar-actions">
+      <button type="button" class="btn btn-primary btn-sm" id="btn-open-remind-modal" data-fin-open="modal-dues-remind">
+        Envoyer un rappel WhatsApp
+      </button>
+      <button type="button" class="btn btn-outline btn-sm" id="btn-remind-clear">
+        Tout décocher
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% set show_remind_col = can_write and active_year.status == 'open' and page_eligible_count > 0 %}
   {% if overview.rows %}
   <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Cotisations des membres">
     <table class="fin-table fin-table--stack">
       <thead>
         <tr>
+          {% if show_remind_col %}
+          <th class="fin-col-check">
+            <input type="checkbox" id="dues-select-all" class="fin-check-input" aria-label="Tout cocher sur cette page" title="Tout cocher sur cette page">
+          </th>
+          {% endif %}
           <th>Membre</th>
           <th>Situation</th>
           <th>Reçu</th>
@@ -108,7 +139,33 @@
       </thead>
       <tbody>
         {% for m in overview.rows %}
-        <tr>
+        {% set is_remindable = m.dues_status in ('Non payé', 'Partiel') and m.whatsapp %}
+        {% set reminded_today = m.last_reminder and m.last_reminder.is_today and m.last_reminder.status != 'failed' %}
+        <tr {% if is_remindable %}data-remind-row{% endif %}>
+          {% if show_remind_col %}
+          <td class="fin-col-check" data-label="Rappel">
+            {% if is_remindable %}
+            <label class="fin-check-wrap">
+              <input
+                type="checkbox"
+                class="fin-check-input fin-remind-cb"
+                value="{{ m.id }}"
+                data-name="{{ m.full_name }}"
+                data-code="{{ m.member_code }}"
+                data-status="{{ m.dues_status }}"
+                data-reminded-today="{{ '1' if reminded_today else '0' }}"
+                data-amount="{{ format_dh(m.remaining_cents if m.dues_status == 'Partiel' else m.expected_cents) }}"
+                data-paid="{{ format_dh(m.paid_cents) }}"
+                data-expected="{{ format_dh(m.expected_cents) }}"
+                aria-label="Sélectionner {{ m.full_name }} pour un rappel"
+              >
+              <span class="fin-check-mobile-lbl">Cocher pour rappel</span>
+            </label>
+            {% else %}
+            <span class="muted" aria-hidden="true">—</span>
+            {% endif %}
+          </td>
+          {% endif %}
           <td data-label="Membre">
             <div class="fin-cell-val">
               <div class="fin-row-title">
@@ -136,6 +193,15 @@
               {% else %}
                 <span class="fin-badge fin-badge--unpaid">Non payé</span>
                 <span style="font-size:.78rem;color:var(--ink-muted);">Tarif : {{ format_dh(m.expected_cents) }}</span>
+              {% endif %}
+              {% if m.last_reminder and m.dues_status in ('Non payé', 'Partiel') %}
+                {% if m.last_reminder.status == 'sent' %}
+                <span class="fin-remind-tag fin-remind-tag--sent">Rappel envoyé{% if m.last_reminder.date_short %} le {{ m.last_reminder.date_short }}{% endif %}</span>
+                {% elif m.last_reminder.status in ('pending', 'sending') %}
+                <span class="fin-remind-tag fin-remind-tag--pending">Rappel en attente</span>
+                {% elif m.last_reminder.status == 'failed' %}
+                <span class="fin-remind-tag fin-remind-tag--failed">Échec rappel</span>
+                {% endif %}
               {% endif %}
             </div>
           </td>
@@ -369,6 +435,68 @@
     </div>
   </form>
 </dialog>
+
+<!-- Modale Rappel de cotisation WhatsApp -->
+<dialog
+  id="modal-dues-remind"
+  class="fin-dialog fin-dialog--wide"
+  closedby="any"
+  data-prefill-hook="prefillDuesRemind"
+  data-year-label="{{ active_year.label }}"
+  data-tg-phone="{{ treasurer_phone }}"
+  aria-labelledby="dlg-remind-title"
+>
+  <div class="fin-dialog-head">
+    <h1 id="dlg-remind-title">Rappel de cotisation WhatsApp</h1>
+    <button type="button" class="fin-dialog-close" data-fin-close aria-label="Fermer">&times;</button>
+  </div>
+  <form method="POST" action="/tresorerie/cotisations/remind" data-no-draft id="form-dues-remind">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="year_id" value="{{ active_year.id }}">
+    <input type="hidden" name="return_status" value="{{ filters.status }}">
+    <input type="hidden" name="return_q" value="{{ filters.q }}">
+    <input type="hidden" name="return_page" value="{{ overview.pagination.page }}">
+    <div id="remind-hidden-inputs"></div>
+
+    <div class="fin-dialog-body">
+      <div class="fin-remind-summary">
+        <strong id="remind-count-summary">0 membre sélectionné</strong>
+        <div class="fin-remind-chips" id="remind-names-list"></div>
+      </div>
+
+      <div class="field">
+        <label for="remind-custom-note">Précision ou date limite (facultatif)</label>
+        <input
+          type="text"
+          id="remind-custom-note"
+          name="custom_note"
+          maxlength="180"
+          placeholder="ex. Merci de régler avant le 30 décembre (espèces ou virement)"
+        >
+      </div>
+
+      <div class="fin-remind-preview-wrap">
+        <span class="fin-remind-preview-label">Aperçu du message personnalisé</span>
+        <pre class="fin-remind-preview" id="remind-preview"></pre>
+      </div>
+
+      {% if wa_enabled %}
+      <p class="fin-remind-hint">
+        Envoi progressif automatique via WhatsApp (1 message toutes les 5 à 15 s · 1 rappel max par jour et par membre).
+      </p>
+      {% else %}
+      <p class="fin-remind-hint fin-remind-hint--warn">
+        La passerelle WhatsApp est actuellement en pause : les rappels seront enregistrés dans la file et envoyés dès son activation dans Paramètres.
+      </p>
+      {% endif %}
+    </div>
+
+    <div class="fin-dialog-foot">
+      <button type="button" class="btn btn-outline btn-sm" data-fin-close>Annuler</button>
+      <button type="submit" class="btn btn-primary btn-sm" id="remind-submit-btn">Envoyer les rappels</button>
+    </div>
+  </form>
+</dialog>
 {% endif %}
 {% endif %}
 {% endblock %}
@@ -395,5 +523,164 @@ window.prefillDuesReverse = function (dlg, btn) {
   const r = document.getElementById('drev-reason');
   if (r) r.value = '';
 };
+
+(() => {
+  const checkboxes = Array.from(document.querySelectorAll('.fin-remind-cb'));
+  if (!checkboxes.length) return;
+
+  const selectAll = document.getElementById('dues-select-all');
+  const quickBtn = document.getElementById('btn-select-unpaid-page');
+  const bar = document.getElementById('fin-remind-bar');
+  const countEl = document.getElementById('fin-remind-count');
+  const todayNoteEl = document.getElementById('fin-remind-today-note');
+  const clearBtn = document.getElementById('btn-remind-clear');
+  const noteInput = document.getElementById('remind-custom-note');
+  const dlg = document.getElementById('modal-dues-remind');
+
+  const getChecked = () => checkboxes.filter((cb) => cb.checked);
+
+  const syncUi = () => {
+    const picked = getChecked();
+    const n = picked.length;
+    if (bar) bar.hidden = n === 0;
+    if (countEl) {
+      countEl.textContent = n > 1 ? `${n} membres sélectionnés` : `${n} membre sélectionné`;
+    }
+    const alreadyToday = picked.filter((cb) => cb.dataset.remindedToday === '1').length;
+    if (todayNoteEl) {
+      if (alreadyToday > 0) {
+        todayNoteEl.hidden = false;
+        todayNoteEl.textContent = `(${alreadyToday} déjà relancé${alreadyToday > 1 ? 's' : ''} aujourd'hui — ignoré${alreadyToday > 1 ? 's' : ''} automatiquement)`;
+      } else {
+        todayNoteEl.hidden = true;
+        todayNoteEl.textContent = '';
+      }
+    }
+    checkboxes.forEach((cb) => {
+      const tr = cb.closest('tr');
+      if (tr) tr.classList.toggle('is-remind-selected', cb.checked);
+    });
+    if (selectAll) {
+      selectAll.checked = n > 0 && n === checkboxes.length;
+      selectAll.indeterminate = n > 0 && n < checkboxes.length;
+    }
+  };
+
+  checkboxes.forEach((cb) => cb.addEventListener('change', syncUi));
+
+  if (selectAll) {
+    selectAll.addEventListener('change', () => {
+      const target = selectAll.checked;
+      checkboxes.forEach((cb) => {
+        if (target) {
+          // Ne coche pas d'office ceux déjà relancés aujourd'hui si d'autres sont disponibles
+          const hasFresh = checkboxes.some((x) => x.dataset.remindedToday !== '1');
+          cb.checked = hasFresh ? cb.dataset.remindedToday !== '1' : true;
+        } else {
+          cb.checked = false;
+        }
+      });
+      syncUi();
+    });
+  }
+
+  if (quickBtn) {
+    quickBtn.addEventListener('click', () => {
+      const fresh = checkboxes.filter((cb) => cb.dataset.remindedToday !== '1');
+      const pool = fresh.length ? fresh : checkboxes;
+      const allChecked = pool.every((cb) => cb.checked);
+      pool.forEach((cb) => { cb.checked = !allChecked; });
+      syncUi();
+    });
+  }
+
+  if (clearBtn) {
+    clearBtn.addEventListener('click', () => {
+      checkboxes.forEach((cb) => { cb.checked = false; });
+      syncUi();
+    });
+  }
+
+  const updatePreview = () => {
+    const previewEl = document.getElementById('remind-preview');
+    if (!previewEl || !dlg) return;
+    const picked = getChecked();
+    const sample = picked[0];
+    if (!sample) {
+      previewEl.textContent = '';
+      return;
+    }
+    const name = sample.dataset.name || 'Membre';
+    const code = sample.dataset.code || '';
+    const status = sample.dataset.status || 'Non payé';
+    const amount = sample.dataset.amount || '';
+    const paid = sample.dataset.paid || '';
+    const expected = sample.dataset.expected || '';
+    const yearLabel = dlg.dataset.yearLabel || '';
+    const tgPhone = (dlg.dataset.tgPhone || '').trim();
+    const note = noteInput ? noteInput.value.trim().replace(/\s+/g, ' ') : '';
+
+    const lines = [`Salam ${name} !`, ''];
+    if (status === 'Partiel' && amount && amount !== '0 DH') {
+      lines.push(`Petit rappel de la trésorerie ANEM Rabat (${yearLabel}) : il reste ${amount} à régler pour compléter votre cotisation (${paid} déjà versés sur ${expected}).`);
+    } else if (expected && expected !== '0 DH') {
+      lines.push(`Nous vous rappelons aimablement le règlement de votre cotisation annuelle ANEM Rabat ${yearLabel} d'un montant de ${expected}.`);
+    } else {
+      lines.push(`Nous vous rappelons aimablement le règlement de votre cotisation annuelle ANEM Rabat ${yearLabel} auprès de la trésorerie.`);
+    }
+    if (code) lines.push(`Identifiant membre : ${code}`);
+    if (note) lines.push(`Note : ${note}`);
+    if (tgPhone) lines.push(`Pour régler ou recevoir votre reçu, contactez la Trésorière Générale : ${tgPhone}`);
+    lines.push('', 'Merci pour votre contribution à la vie de la communauté.', '— Trésorerie ANEM Rabat');
+    previewEl.textContent = lines.join('\n');
+  };
+
+  if (noteInput) {
+    noteInput.addEventListener('input', updatePreview);
+  }
+
+  window.prefillDuesRemind = function () {
+    const picked = getChecked();
+    const hiddenWrap = document.getElementById('remind-hidden-inputs');
+    const summaryEl = document.getElementById('remind-count-summary');
+    const chipsWrap = document.getElementById('remind-names-list');
+    const submitBtn = document.getElementById('remind-submit-btn');
+
+    if (hiddenWrap) {
+      hiddenWrap.textContent = '';
+      picked.forEach((cb) => {
+        const inp = document.createElement('input');
+        inp.type = 'hidden';
+        inp.name = 'member_ids';
+        inp.value = cb.value;
+        hiddenWrap.appendChild(inp);
+      });
+    }
+    if (summaryEl) {
+      const n = picked.length;
+      summaryEl.textContent = n > 1 ? `${n} membres sélectionnés pour un rappel` : `${n} membre sélectionné pour un rappel`;
+    }
+    if (chipsWrap) {
+      chipsWrap.textContent = '';
+      picked.slice(0, 8).forEach((cb) => {
+        const span = document.createElement('span');
+        span.className = 'fin-remind-chip';
+        span.textContent = `${cb.dataset.name || ''} (${cb.dataset.amount || cb.dataset.status || ''})`;
+        chipsWrap.appendChild(span);
+      });
+      if (picked.length > 8) {
+        const more = document.createElement('span');
+        more.className = 'fin-remind-chip fin-remind-chip--more';
+        more.textContent = `+ ${picked.length - 8} autre(s)`;
+        chipsWrap.appendChild(more);
+      }
+    }
+    if (submitBtn) {
+      submitBtn.disabled = picked.length === 0;
+      submitBtn.textContent = picked.length > 1 ? `Envoyer ${picked.length} rappels` : 'Envoyer le rappel';
+    }
+    updatePreview();
+  };
+})();
 </script>
 {% endblock %}
