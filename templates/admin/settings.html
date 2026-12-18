@@ -197,26 +197,49 @@
   <section class="admin-card admin-card--compact" id="whatsapp-bot">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin-bottom:.65rem;">
       <h2 class="admin-card-title" style="margin:0;">Confirmations WhatsApp (Recensement)</h2>
-      {% if not wa_enabled %}
-      <span class="chip chip--xs">Désactivée (WA_ENABLED=false)</span>
-      {% elif wa_gateway_status and wa_gateway_status.connected %}
-      <span class="chip chip--xs chip--ok">Passerelle connectée</span>
-      {% elif wa_gateway_status and wa_gateway_status.status == 'qr_ready' %}
-      <span class="chip chip--xs">QR code à scanner</span>
-      {% else %}
-      <span class="chip chip--xs" style="background:#FDF0EE;color:#9B1C1C;border-color:#F3C6C1;">
-        Passerelle indisponible ({{ wa_gateway_status.status if wa_gateway_status else 'inconnue' }})
-      </span>
-      {% endif %}
+      <div style="display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;">
+        {% if wa_gateway_status and wa_gateway_status.connected %}
+        <span class="chip chip--xs chip--ok" id="wa-status-badge">Passerelle connectée ✓</span>
+        {% elif wa_gateway_status and wa_gateway_status.status == 'qr_ready' %}
+        <span class="chip chip--xs" id="wa-status-badge" style="background:#FFF4EC;color:#B44D08;border-color:#F3C9A8;">QR code prêt à scanner</span>
+        {% elif not wa_configured %}
+        <span class="chip chip--xs" id="wa-status-badge">Non configurée (WA_API_KEY)</span>
+        {% else %}
+        <span class="chip chip--xs" id="wa-status-badge" style="background:#FDF0EE;color:#9B1C1C;border-color:#F3C6C1;">
+          Passerelle hors ligne ({{ wa_gateway_status.status if wa_gateway_status else 'inconnue' }})
+        </span>
+        {% endif %}
+        {% if not wa_enabled %}
+        <span class="chip chip--xs">Envoi auto désactivé (WA_ENABLED=false)</span>
+        {% endif %}
+      </div>
     </div>
 
     {% set wc = wa_outbox.counts if wa_outbox else {'pending': 0, 'sending': 0, 'sent': 0, 'failed': 0} %}
-    <div style="display:flex;flex-wrap:wrap;gap:.6rem;margin-bottom:.8rem;">
-      <span class="chip chip--xs">En attente : <strong>{{ wc.pending + wc.sending }}</strong></span>
-      <span class="chip chip--xs chip--ok">Envoyés : <strong>{{ wc.sent }}</strong></span>
-      <span class="chip chip--xs" {% if wc.failed %}style="background:#FDF0EE;color:#9B1C1C;border-color:#F3C6C1;"{% endif %}>
-        En échec : <strong>{{ wc.failed }}</strong>
-      </span>
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem;margin-bottom:.85rem;">
+      <div style="display:flex;flex-wrap:wrap;gap:.5rem;">
+        <span class="chip chip--xs">En attente : <strong>{{ wc.pending + wc.sending }}</strong></span>
+        <span class="chip chip--xs chip--ok">Envoyés : <strong>{{ wc.sent }}</strong></span>
+        <span class="chip chip--xs" {% if wc.failed %}style="background:#FDF0EE;color:#9B1C1C;border-color:#F3C6C1;"{% endif %}>
+          En échec : <strong>{{ wc.failed }}</strong>
+        </span>
+      </div>
+      {% if not (wa_gateway_status and wa_gateway_status.connected) %}
+      <button type="button" class="btn btn-primary btn-xs" id="wa-qr-open-btn">
+        Afficher le QR code WhatsApp
+      </button>
+      {% endif %}
+    </div>
+
+    <div id="wa-qr-box" hidden style="margin-bottom:.9rem;padding:1rem;border:1px solid #D7E6DF;border-radius:14px;background:#F7FBF9;text-align:center;">
+      <p id="wa-qr-msg" class="muted-small" style="margin:0 0 .7rem;">Chargement du QR code…</p>
+      <div id="wa-qr-img-wrap" hidden style="display:inline-block;padding:.6rem;background:#fff;border-radius:12px;border:1px solid #DCE9E2;box-shadow:0 4px 14px rgba(15,76,58,.08);">
+        <img id="wa-qr-img" src="" alt="QR code WhatsApp ANEM Rabat" width="240" height="240" style="display:block;">
+      </div>
+      <div style="margin-top:.75rem;display:flex;justify-content:center;gap:.5rem;flex-wrap:wrap;">
+        <button type="button" class="btn btn-outline btn-xs" id="wa-qr-refresh-btn">Actualiser</button>
+        <button type="button" class="btn btn-ghost-dark btn-xs" id="wa-qr-close-btn">Fermer</button>
+      </div>
     </div>
 
     {% if wa_outbox and wa_outbox.failed_items %}
@@ -257,4 +280,65 @@
     {% endif %}
   </section>
 </div>
+
+<script>
+(() => {
+  const openBtn = document.getElementById('wa-qr-open-btn');
+  const box = document.getElementById('wa-qr-box');
+  const msgEl = document.getElementById('wa-qr-msg');
+  const imgWrap = document.getElementById('wa-qr-img-wrap');
+  const imgEl = document.getElementById('wa-qr-img');
+  const refreshBtn = document.getElementById('wa-qr-refresh-btn');
+  const closeBtn = document.getElementById('wa-qr-close-btn');
+  const badge = document.getElementById('wa-status-badge');
+  if (!openBtn || !box) return;
+
+  let pollTimer = null;
+  const stopPolling = () => {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  };
+
+  const loadQr = async () => {
+    try {
+      const res = await fetch('/admin/settings/whatsapp-qr.json', { cache: 'no-store' });
+      const data = await res.json();
+      if (data.connected) {
+        stopPolling();
+        if (imgWrap) imgWrap.hidden = true;
+        if (msgEl) msgEl.textContent = 'WhatsApp connecté avec succès ✓';
+        if (badge) {
+          badge.textContent = 'Passerelle connectée ✓';
+          badge.className = 'chip chip--xs chip--ok';
+          badge.removeAttribute('style');
+        }
+        openBtn.hidden = true;
+        return;
+      }
+      if (data.qr_ready && data.qr_data_url) {
+        if (imgEl) imgEl.src = data.qr_data_url;
+        if (imgWrap) imgWrap.hidden = false;
+        if (msgEl) msgEl.textContent = 'Ouvrez WhatsApp sur le téléphone dédié → Appareils connectés → Connecter un appareil (actualisation auto).';
+      } else {
+        if (imgWrap) imgWrap.hidden = true;
+        if (msgEl) msgEl.textContent = data.message || 'QR code non disponible pour le moment.';
+      }
+    } catch {
+      if (imgWrap) imgWrap.hidden = true;
+      if (msgEl) msgEl.textContent = 'Impossible de joindre le serveur.';
+    }
+  };
+
+  openBtn.addEventListener('click', () => {
+    box.hidden = false;
+    loadQr();
+    stopPolling();
+    pollTimer = setInterval(loadQr, 4000);
+  });
+  refreshBtn?.addEventListener('click', loadQr);
+  closeBtn?.addEventListener('click', () => {
+    stopPolling();
+    box.hidden = true;
+  });
+})();
+</script>
 {% endblock %}

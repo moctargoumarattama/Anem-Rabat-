@@ -146,7 +146,11 @@ def _gateway_headers() -> dict[str, str]:
     return headers
 
 
-def check_gateway_status(client: httpx.Client | None = None) -> dict[str, Any]:
+def check_gateway_status(
+    client: httpx.Client | None = None,
+    *,
+    timeout_sec: float | None = None,
+) -> dict[str, Any]:
     """Interroge GET /status de la passerelle locale sans jamais exposer de secret."""
     if not config.WA_GATEWAY_URL:
         return {"reachable": False, "connected": False, "status": "unconfigured", "error": "WA_GATEWAY_URL vide"}
@@ -154,7 +158,7 @@ def check_gateway_status(client: httpx.Client | None = None) -> dict[str, Any]:
         return {"reachable": False, "connected": False, "status": "unconfigured", "error": "WA_API_KEY non configuree"}
 
     url = f"{config.WA_GATEWAY_URL.rstrip('/')}/status"
-    timeout = min(float(config.WA_TIMEOUT_SEC), 5.0)
+    timeout = float(timeout_sec) if timeout_sec is not None else min(float(config.WA_TIMEOUT_SEC), 5.0)
     own_client = client is None
     http = client or httpx.Client(timeout=timeout)
     try:
@@ -181,6 +185,101 @@ def check_gateway_status(client: httpx.Client | None = None) -> dict[str, Any]:
         return {"reachable": False, "connected": False, "status": "unreachable", "error": str(exc)[:180]}
     except Exception as exc:
         return {"reachable": False, "connected": False, "status": "error", "error": str(exc)[:180]}
+    finally:
+        if own_client:
+            http.close()
+
+
+def fetch_gateway_qr(
+    client: httpx.Client | None = None,
+    *,
+    timeout_sec: float | None = None,
+) -> dict[str, Any]:
+    """Recupere le QR code actuel depuis GET /qr (127.0.0.1 uniquement) pour l'interface Admin."""
+    if not config.WA_GATEWAY_URL or not config.WA_API_KEY:
+        return {
+            "ok": False,
+            "status": "unconfigured",
+            "connected": False,
+            "qr_ready": False,
+            "qr_data_url": "",
+            "message": "Configurez WA_API_KEY dans .env et démarrez la passerelle whatsapp-gateway.",
+        }
+
+    url = f"{config.WA_GATEWAY_URL.rstrip('/')}/qr"
+    timeout = float(timeout_sec) if timeout_sec is not None else min(float(config.WA_TIMEOUT_SEC), 5.0)
+    own_client = client is None
+    http = client or httpx.Client(timeout=timeout)
+    try:
+        resp = http.get(url, headers=_gateway_headers(), timeout=timeout)
+        try:
+            data = resp.json()
+        except Exception:
+            data = {}
+        st = str(data.get("status") or ("connected" if resp.status_code == 200 else f"http_{resp.status_code}"))
+        if resp.status_code == 200:
+            if st == "connected":
+                return {
+                    "ok": True,
+                    "status": "connected",
+                    "connected": True,
+                    "qr_ready": False,
+                    "qr_data_url": "",
+                    "message": "WhatsApp est déjà connecté.",
+                }
+            qr_img = str(data.get("qr_data_url") or "")
+            return {
+                "ok": bool(qr_img),
+                "status": "qr_ready",
+                "connected": False,
+                "qr_ready": bool(qr_img),
+                "qr_data_url": qr_img,
+                "message": "Scannez ce QR avec WhatsApp > Appareils connectés.",
+            }
+        if resp.status_code == 409:
+            return {
+                "ok": False,
+                "status": st,
+                "connected": False,
+                "qr_ready": False,
+                "qr_data_url": "",
+                "message": str(data.get("message") or "QR code en cours de génération, patientez quelques secondes…"),
+            }
+        if resp.status_code == 401:
+            return {
+                "ok": False,
+                "status": "unauthorized",
+                "connected": False,
+                "qr_ready": False,
+                "qr_data_url": "",
+                "message": "WA_API_KEY différente entre FastAPI et whatsapp-gateway.",
+            }
+        return {
+            "ok": False,
+            "status": st,
+            "connected": False,
+            "qr_ready": False,
+            "qr_data_url": "",
+            "message": f"Passerelle HTTP {resp.status_code}.",
+        }
+    except httpx.TimeoutException:
+        return {
+            "ok": False,
+            "status": "timeout",
+            "connected": False,
+            "qr_ready": False,
+            "qr_data_url": "",
+            "message": "La passerelle WhatsApp ne répond pas (timeout).",
+        }
+    except httpx.HTTPError:
+        return {
+            "ok": False,
+            "status": "unreachable",
+            "connected": False,
+            "qr_ready": False,
+            "qr_data_url": "",
+            "message": "Passerelle non démarrée sur 127.0.0.1:3015.",
+        }
     finally:
         if own_client:
             http.close()

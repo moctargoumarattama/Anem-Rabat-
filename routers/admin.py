@@ -93,7 +93,7 @@ from models import (
     upsert_member,
 )
 from routers import flash, get_client_ip, parse_page, render_page
-from whatsapp_outbox import check_gateway_status, get_outbox_summary, retry_outbox_item
+from whatsapp_outbox import check_gateway_status, fetch_gateway_qr, get_outbox_summary, retry_outbox_item
 
 router = APIRouter(prefix="/admin")
 
@@ -2867,10 +2867,11 @@ def admin_settings(request: Request):
     import config as app_config
 
     wa_enabled = bool(app_config.WA_ENABLED)
+    wa_configured = bool(app_config.WA_API_KEY)
     wa_gateway_status = (
-        check_gateway_status()
-        if wa_enabled
-        else {"reachable": False, "connected": False, "status": "disabled", "error": ""}
+        check_gateway_status(timeout_sec=1.5)
+        if wa_configured
+        else {"reachable": False, "connected": False, "status": "unconfigured", "error": ""}
     )
 
     grouped: dict[str, list[dict]] = {}
@@ -2885,11 +2886,27 @@ def admin_settings(request: Request):
             "grouped_settings": grouped,
             "expired_90d_count": expired_90d_count,
             "wa_enabled": wa_enabled,
+            "wa_configured": wa_configured,
             "wa_gateway_status": wa_gateway_status,
             "wa_outbox": wa_outbox,
         },
         active_nav="settings",
         page_title="Paramètres & Contacts — Admin ANEM Rabat",
+    )
+
+
+@router.get("/settings/whatsapp-qr.json")
+def admin_whatsapp_qr_json(request: Request):
+    """Proxy sécurisé (session admin uniquement) vers 127.0.0.1:3015/qr sans exposer WA_API_KEY."""
+    if _require_admin_redirect(request):
+        return JSONResponse({"ok": False, "error": "unauthorized"}, status_code=401)
+    payload = fetch_gateway_qr(timeout_sec=4.0)
+    return JSONResponse(
+        payload,
+        headers={
+            "Cache-Control": "no-store, private",
+            "X-Robots-Tag": "noindex, nofollow",
+        },
     )
 
 
