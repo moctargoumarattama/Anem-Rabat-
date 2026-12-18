@@ -11022,3 +11022,614 @@ html.is-offline .admin-body .toast-region {
     transform: scale(1);
   }
 }
+
+/* ==========================================================================
+   PAGE BUREAU (/bureau) — DESIGN ÉDITORIAL INSTITUTIONNEL & TROMBINOSCOPE
+   ========================================================================== */
+.bu-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.28rem;
+  border-radius: 14px;
+  background: #E8F1EC;
+  border: 1px solid #D3E3DB;
+}
+
+.bu-tab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #36574C;
+  font-size: 0.86rem;
+  font-weight: 700;
+  padding: 0.48rem 0.95rem;
+  border-radius: 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.bu-tab small {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: #D9E9E1;
+  color: #1A4839;
+  font-size: 0.71rem;
+  font-weight: 800;
+}
+
+.bu-tab:hover {
+  color: #0E2F24;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.bu-tab.is-active {
+  background: #FFFFFF;
+  color: var(--brand-green-dark);
+  box-shadow: 0 2px 8px rgba(13, 45, 35, 0.08);
+}
+
+.bu-tab.is-active small {
+  background: var(--brand-green);
+  color: #FFFFFF;
+}
+
+.bu-main-section {
+  background: #F6FAF8;
+  padding-block: clamp(0.9rem, 2vw, 1.35rem) clamp(2rem, 4vw, 3rem);
+}
+
+/* Barre d'actions compacte du mandat */
+.bu-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  flex-wrap: wrap;
+  background: #FFFFFF;
+  border: 1px solid #DCE8E2;
+  border-radius: 16px;
+  padding: 0.55rem 0.8rem;
+  margin-bottom: 1.15rem;
+  box-shadow: 0 4px 14px rgba(13, 45, 35, 0.04);
+}
+
+.bu-toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.bu-mandate-meta {
+  font-size: 0.86rem;
+  color: #4D6A60;
+}
+
+.bu-mandate-meta strong {
+  color: #0E2B21;
+}
+
+.bu-filter-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  flex-wrap: wrap;
+}
+
+.bu-filter-btn {
+  appearance: none;
+  border: 1px solid #DFEAE4;
+  background: #F4F8F6;
+  color: #35574B;
+  font-size: 0.81rem;
+  font-weight: 700;
+  padding: 0.36rem 0.78rem;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.bu-filter-btn small {
+  font-size: 0.72rem;
+  font-weight: 800;
+  opacity: 0.75;
+}
+
+.bu-filter-btn:hover {
+  background: #E8F4EE;
+  border-color: #B4D4C5;
+  color: var(--brand-green-dark);
+}
+
+.bu-filter-btn.is-active {
+  background: var(--brand-green-dark);
+  border-color: var(--brand-green-dark);
+  color: #FFFFFF;
+}
+
+.bu-filter-btn.is-active small {
+  opacity: 0.92;
+}
+
+.bu-toolbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+}
+
+.bu-poster-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  min-height: 36px;
+  padding: 0.36rem 0.82rem;
+  border-radius: 10px;
+  background: #F4F9F6;
+  border: 1px solid #CFE1D8;
+  color: #143E30;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.bu-poster-btn .ico {
+  width: 14px;
+  height: 14px;
+}
+
+.bu-poster-btn:hover {
+  background: #E6F4ED;
+  border-color: var(--brand-green);
+  color: var(--brand-green-dark);
+}
+
+.bu-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+.bu-icon-btn .ico {
+  width: 15px;
+  height: 15px;
+}
+
+/* Carte vedette compacte du Secrétaire Général */
+.bu-lead-card {
+  max-width: 720px;
+  margin: 0 auto 1.2rem;
+  display: flex;
+  align-items: center;
+  gap: 1.15rem;
+  background: linear-gradient(145deg, #0E4B37 0%, #093325 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 20px;
+  padding: 1.05rem 1.25rem;
+  color: #FFFFFF;
+  box-shadow: 0 10px 28px rgba(9, 44, 33, 0.16);
+}
+
+.bu-lead-card[hidden] {
+  display: none;
+}
+
+.bu-lead-avatar {
+  flex: 0 0 88px;
+  width: 88px;
+  height: 88px;
+  border-radius: 999px;
+  overflow: hidden;
+  padding: 0;
+  border: 2.5px solid rgba(255, 178, 125, 0.72);
+  background: rgba(255, 255, 255, 0.12);
+  cursor: zoom-in;
+  display: grid;
+  place-items: center;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.bu-lead-avatar:hover {
+  transform: scale(1.04);
+  border-color: #FFB27D;
+}
+
+.bu-lead-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+  display: block;
+}
+
+.bu-lead-avatar--initials {
+  cursor: default;
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #FFFFFF;
+}
+
+.bu-lead-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.bu-lead-role {
+  display: inline-block;
+  font-size: 0.71rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: #FFB27D;
+  margin-bottom: 0.2rem;
+}
+
+.bu-lead-info h2 {
+  margin: 0;
+  font-size: 1.22rem;
+  font-weight: 800;
+  color: #FFFFFF;
+  line-height: 1.22;
+}
+
+.bu-lead-bio {
+  margin: 0.28rem 0 0;
+  font-size: 0.85rem;
+  color: #CCE6DB;
+  line-height: 1.42;
+}
+
+.bu-lead-cta {
+  flex-shrink: 0;
+}
+
+.bu-lead-wa {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  min-height: 40px;
+  padding: 0.46rem 0.95rem;
+  border-radius: 12px;
+  background: #FFFFFF;
+  color: #0D4D38;
+  font-size: 0.84rem;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.bu-lead-wa .ico {
+  width: 16px;
+  height: 16px;
+  color: #169C53;
+}
+
+.bu-lead-wa:hover {
+  background: #F0FAF5;
+  transform: translateY(-1px);
+  color: #0A3C2B;
+}
+
+/* Grille trombinoscope compacte : 4 colonnes PC / 3 tablette / 2 mobile */
+.bu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  align-items: stretch;
+}
+
+@media (min-width: 780px) {
+  .bu-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+}
+
+@media (min-width: 1080px) {
+  .bu-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.9rem;
+  }
+}
+
+.bu-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.6rem;
+  background: #FFFFFF;
+  border: 1px solid #DFEAE4;
+  border-radius: 18px;
+  padding: 1rem 0.85rem 0.92rem;
+  box-shadow: 0 3px 14px rgba(13, 45, 35, 0.04);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  min-width: 0;
+}
+
+.bu-card[hidden] {
+  display: none;
+}
+
+.bu-card:hover {
+  transform: translateY(-2px);
+  border-color: #BCD6C9;
+  box-shadow: 0 12px 24px rgba(13, 45, 35, 0.085);
+}
+
+.bu-card-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.bu-avatar {
+  width: 78px;
+  height: 78px;
+  border-radius: 999px;
+  overflow: hidden;
+  padding: 0;
+  border: 2px solid #D7E7DF;
+  background: #E8F2ED;
+  cursor: zoom-in;
+  display: grid;
+  place-items: center;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.bu-avatar:hover {
+  transform: scale(1.05);
+  border-color: var(--brand-green);
+}
+
+.bu-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+  display: block;
+}
+
+.bu-avatar--initials {
+  cursor: default;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--brand-green-dark);
+}
+
+.bu-role-pill {
+  display: inline-block;
+  padding: 0.18rem 0.58rem;
+  border-radius: 999px;
+  background: #EBF6F0;
+  color: #0E5C40;
+  font-size: 0.71rem;
+  font-weight: 750;
+  line-height: 1.28;
+  max-width: 100%;
+}
+
+.bu-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.24rem;
+  min-width: 0;
+  width: 100%;
+}
+
+.bu-card-body h3 {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: #0F231C;
+  line-height: 1.28;
+}
+
+.bu-bio {
+  margin: 0;
+  font-size: 0.79rem;
+  color: #5C766D;
+  line-height: 1.4;
+}
+
+.bu-card-foot {
+  margin-top: auto;
+  padding-top: 0.45rem;
+  width: 100%;
+}
+
+.bu-wa-btn {
+  width: 100%;
+  min-height: 35px;
+  padding: 0.36rem 0.7rem;
+  border-radius: 10px;
+  font-size: 0.8rem;
+}
+
+.bu-wa-btn .ico {
+  width: 14px;
+  height: 14px;
+}
+
+/* Archives des anciens mandats */
+.bu-archives-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.bu-arch-card {
+  background: #FFFFFF;
+  border: 1px solid #DFEAE4;
+  border-radius: 20px;
+  padding: 1.2rem 1.3rem;
+  box-shadow: 0 4px 16px rgba(13, 45, 35, 0.045);
+}
+
+.bu-arch-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid #ECF3EF;
+  margin-bottom: 1rem;
+}
+
+.bu-arch-head h2 {
+  margin: 0.15rem 0 0;
+  font-size: 1.18rem;
+  font-weight: 800;
+  color: #0E2B21;
+}
+
+.bu-arch-slogan {
+  margin: 0.25rem 0 0;
+  font-size: 0.86rem;
+  font-style: italic;
+  color: #546F66;
+}
+
+.bu-arch-body {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.1rem;
+  align-items: start;
+}
+
+@media (min-width: 780px) {
+  .bu-arch-body {
+    grid-template-columns: 235px minmax(0, 1fr);
+    gap: 1.35rem;
+  }
+  .bu-arch-body--no-poster {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bu-arch-poster {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 260px;
+  padding: 0;
+  border: 1px solid #D9E6DF;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #E8F1EC;
+  cursor: zoom-in;
+  box-shadow: 0 4px 14px rgba(13, 45, 35, 0.07);
+}
+
+.bu-arch-poster img {
+  width: 100%;
+  height: auto;
+  display: block;
+  transition: transform 0.3s ease;
+}
+
+.bu-arch-poster:hover img {
+  transform: scale(1.03);
+}
+
+.bu-arch-poster:hover .bu-arch-zoom {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.bu-arch-members {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.55rem;
+}
+
+@media (min-width: 560px) {
+  .bu-arch-members {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.bu-arch-members li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.62rem 0.8rem;
+  border-radius: 12px;
+  background: #F6FAF8;
+  border: 1px solid #E4EFE9;
+}
+
+.bu-arch-members strong {
+  font-size: 0.88rem;
+  font-weight: 750;
+  color: #0F231C;
+}
+
+.bu-arch-members span {
+  font-size: 0.77rem;
+  font-weight: 600;
+  color: #536F65;
+}
+
+@media (max-width: 600px) {
+  .bu-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bu-tab {
+    justify-content: center;
+    padding: 0.48rem 0.5rem;
+    font-size: 0.82rem;
+  }
+  .bu-lead-card {
+    flex-direction: column;
+    text-align: center;
+    padding: 1.05rem 1rem;
+    gap: 0.75rem;
+  }
+  .bu-lead-cta,
+  .bu-lead-wa {
+    width: 100%;
+    justify-content: center;
+  }
+  .bu-card {
+    padding: 0.82rem 0.65rem 0.78rem;
+  }
+  .bu-avatar {
+    width: 66px;
+    height: 66px;
+  }
+  .bu-card-body h3 {
+    font-size: 0.86rem;
+  }
+  .bu-role-pill {
+    font-size: 0.67rem;
+    padding: 0.14rem 0.46rem;
+  }
+  .bu-arch-poster {
+    margin-inline: auto;
+  }
+}
