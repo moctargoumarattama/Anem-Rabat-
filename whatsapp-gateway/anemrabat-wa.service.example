@@ -1,0 +1,26 @@
+# Template systemd portable pour la passerelle WhatsApp Baileys ANEM Rabat
+# Adapter User, WorkingDirectory et ExecStart selon le serveur cible (ex: Dell ou VPS Oracle ARM64).
+# NE PAS installer automatiquement : copier manuellement vers /etc/systemd/system/anemrabat-wa.service
+
+[Unit]
+Description=ANEM Rabat WhatsApp Gateway (Baileys)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/anemrabat/whatsapp-gateway
+EnvironmentFile=/opt/anemrabat/whatsapp-gateway/.env
+ExecStart=/usr/bin/node /opt/anemrabat/whatsapp-gateway/server.js
+Restart=on-failure
+RestartSec=5
+MemoryMax=300M
+NoNewPrivileges=true
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -179,6 +179,24 @@ CREATE TABLE IF NOT EXISTS members (
 CREATE INDEX IF NOT EXISTS idx_members_school ON members (school);
 CREATE INDEX IF NOT EXISTS idx_members_field ON members (field_of_study);
 
+CREATE TABLE IF NOT EXISTS whatsapp_outbox (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    member_id INTEGER NULL REFERENCES members(id) ON DELETE SET NULL,
+    dedup_key TEXT NOT NULL UNIQUE,
+    phone TEXT NOT NULL,
+    message TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'sending', 'sent', 'failed')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_retry_at TEXT NULL,
+    last_error TEXT NOT NULL DEFAULT '',
+    gateway_msg_id TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    sent_at TEXT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_wa_outbox_status_retry
+    ON whatsapp_outbox (status, next_retry_at, id);
+
 CREATE TABLE IF NOT EXISTS event_registrations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
@@ -687,6 +705,32 @@ def init_db() -> None:
             CREATE INDEX IF NOT EXISTS idx_members_email_lower
             ON members (LOWER(email))
             WHERE email != ''
+            """
+        )
+
+        # File d'attente WhatsApp decouplee (migration additive idempotente, compatible WAL)
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS whatsapp_outbox (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                member_id INTEGER NULL REFERENCES members(id) ON DELETE SET NULL,
+                dedup_key TEXT NOT NULL UNIQUE,
+                phone TEXT NOT NULL,
+                message TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'sending', 'sent', 'failed')),
+                attempts INTEGER NOT NULL DEFAULT 0,
+                next_retry_at TEXT NULL,
+                last_error TEXT NOT NULL DEFAULT '',
+                gateway_msg_id TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                sent_at TEXT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_wa_outbox_status_retry
+            ON whatsapp_outbox (status, next_retry_at, id)
             """
         )
 

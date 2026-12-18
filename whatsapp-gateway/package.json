@@ -1,0 +1,22 @@
+{
+  "name": "anemrabat-whatsapp-gateway",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Passerelle WhatsApp Baileys dediee, legere et portable pour ANEM Rabat (127.0.0.1 uniquement).",
+  "type": "module",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@hapi/boom": "10.0.1",
+    "@whiskeysockets/baileys": "6.7.16",
+    "dotenv": "16.4.7",
+    "express": "4.21.2",
+    "pino": "9.6.0",
+    "qrcode": "1.5.4"
+  }
+}

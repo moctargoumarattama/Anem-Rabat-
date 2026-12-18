@@ -45,6 +45,38 @@ HTTPS_ONLY = os.environ.get("HTTPS_ONLY", "false").lower() in ("1", "true", "yes
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
 
+
+def _env_float(name: str, default: float, minimum: float = 0.0) -> float:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        return max(minimum, float(raw))
+    except ValueError:
+        return default
+
+
+def _env_int(name: str, default: int, minimum: int = 1) -> int:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        return max(minimum, int(raw))
+    except ValueError:
+        return default
+
+
+# Passerelle WhatsApp Baileys locale (127.0.0.1 uniquement, desactivee par defaut)
+WA_ENABLED = os.environ.get("WA_ENABLED", "false").strip().lower() in ("1", "true", "yes")
+WA_GATEWAY_URL = os.environ.get("WA_GATEWAY_URL", "http://127.0.0.1:3015").strip().rstrip("/")
+WA_API_KEY = os.environ.get("WA_API_KEY", "").strip()
+WA_TIMEOUT_SEC = _env_float("WA_TIMEOUT_SEC", 10.0, minimum=1.0)
+WA_MIN_DELAY_SEC = _env_float("WA_MIN_DELAY_SEC", 5.0, minimum=0.0)
+WA_MAX_DELAY_SEC = max(WA_MIN_DELAY_SEC, _env_float("WA_MAX_DELAY_SEC", 15.0, minimum=0.0))
+WA_RATE_PER_MIN = _env_int("WA_RATE_PER_MIN", 6, minimum=1)
+WA_MAX_RETRIES = _env_int("WA_MAX_RETRIES", 5, minimum=1)
+WA_TEST_ALLOWLIST = os.environ.get("WA_TEST_ALLOWLIST", "").strip()
+
 # PBKDF2-HMAC-SHA256 — zéro dépendance native, portable Linux/ARM/Windows
 _PBKDF2_ITERATIONS = 260_000
 

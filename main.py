@@ -28,6 +28,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from config import DATABASE_PATH, HTTPS_ONLY, SECRET_KEY, STATIC_DIR
+import config as app_config
 from database import close_thread_connection, init_db
 from media import ensure_upload_dirs
 from routers import render_page
@@ -35,6 +36,7 @@ from routers.admin import router as admin_router
 from routers.finance import router as finance_router
 from routers.public import router as public_router
 from seed import seed_all
+from whatsapp_outbox import WhatsAppOutboxWorker
 
 logger = logging.getLogger("anemrabat")
 
@@ -46,9 +48,15 @@ async def lifespan(_app: FastAPI):
         seed_all()
     else:
         init_db()
+    wa_worker: WhatsAppOutboxWorker | None = None
+    if app_config.WA_ENABLED:
+        wa_worker = WhatsAppOutboxWorker()
+        wa_worker.start()
     try:
         yield
     finally:
+        if wa_worker is not None:
+            await wa_worker.stop()
         close_thread_connection()
 
 

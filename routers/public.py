@@ -67,6 +67,7 @@ from models import (
     upsert_member,
 )
 from routers import flash, get_client_ip, parse_page, push_manage_notice, render_page
+from whatsapp_outbox import enqueue_recensement_confirmation
 
 router = APIRouter()
 
@@ -1692,7 +1693,7 @@ def recensement_submit(
             if not check_and_record_submission(conn, client_ip, "recensement", max_per_hour=5):
                 flash(request, "Trop d'inscriptions envoyées récemment depuis cet appareil. Réessayez plus tard.", "warning")
                 return RedirectResponse("/recensement", status_code=303)
-            _, member_code, completed_existing = register_recensement_member(
+            member_id, member_code, completed_existing = register_recensement_member(
                 conn,
                 full_name=full_name,
                 whatsapp=whatsapp,
@@ -1703,6 +1704,17 @@ def recensement_submit(
                 profile_status=clean_status,
                 housing_type=clean_housing,
             )
+            try:
+                enqueue_recensement_confirmation(
+                    conn,
+                    member_id=member_id,
+                    full_name=full_name,
+                    member_code=member_code,
+                    whatsapp=whatsapp,
+                )
+            except Exception:
+                # La file WhatsApp ne doit jamais bloquer ni faire echouer un recensement
+                pass
     except ValueError as exc:
         flash(request, str(exc), "error")
         return RedirectResponse("/recensement", status_code=303)

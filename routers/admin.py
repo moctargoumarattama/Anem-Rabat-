@@ -93,6 +93,7 @@ from models import (
     upsert_member,
 )
 from routers import flash, get_client_ip, parse_page, render_page
+from whatsapp_outbox import check_gateway_status, get_outbox_summary, retry_outbox_item
 
 router = APIRouter(prefix="/admin")
 
@@ -2861,6 +2862,16 @@ def admin_settings(request: Request):
         counts = _admin_counts(conn)
         rows = get_settings_rows(conn)
         expired_90d_count = _count_expired_90d(conn)
+        wa_outbox = get_outbox_summary(conn, recent_limit=10)
+
+    import config as app_config
+
+    wa_enabled = bool(app_config.WA_ENABLED)
+    wa_gateway_status = (
+        check_gateway_status()
+        if wa_enabled
+        else {"reachable": False, "connected": False, "status": "disabled", "error": ""}
+    )
 
     grouped: dict[str, list[dict]] = {}
     for r in rows:
@@ -2873,10 +2884,29 @@ def admin_settings(request: Request):
             "counts": counts,
             "grouped_settings": grouped,
             "expired_90d_count": expired_90d_count,
+            "wa_enabled": wa_enabled,
+            "wa_gateway_status": wa_gateway_status,
+            "wa_outbox": wa_outbox,
         },
         active_nav="settings",
         page_title="Paramètres & Contacts — Admin ANEM Rabat",
     )
+
+
+@router.post("/settings/whatsapp-retry/{item_id}")
+def admin_whatsapp_retry(request: Request, item_id: int, csrf_token: str = Form(...)):
+    redir = _require_admin_redirect(request)
+    if redir:
+        return redir
+    _check_csrf(request, csrf_token)
+
+    with db_session() as conn:
+        ok = retry_outbox_item(conn, item_id)
+    if ok:
+        flash(request, f"Message WhatsApp #{item_id} remis en file d'attente.", "success")
+    else:
+        flash(request, f"Message #{item_id} introuvable ou déjà en cours de traitement.", "warning")
+    return RedirectResponse("/admin/settings#whatsapp-bot", status_code=303)
 
 
 @router.post("/settings")

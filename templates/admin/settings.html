@@ -193,5 +193,68 @@
       </form>
     </div>
   </section>
+
+  <section class="admin-card admin-card--compact" id="whatsapp-bot">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin-bottom:.65rem;">
+      <h2 class="admin-card-title" style="margin:0;">Confirmations WhatsApp (Recensement)</h2>
+      {% if not wa_enabled %}
+      <span class="chip chip--xs">Désactivée (WA_ENABLED=false)</span>
+      {% elif wa_gateway_status and wa_gateway_status.connected %}
+      <span class="chip chip--xs chip--ok">Passerelle connectée</span>
+      {% elif wa_gateway_status and wa_gateway_status.status == 'qr_ready' %}
+      <span class="chip chip--xs">QR code à scanner</span>
+      {% else %}
+      <span class="chip chip--xs" style="background:#FDF0EE;color:#9B1C1C;border-color:#F3C6C1;">
+        Passerelle indisponible ({{ wa_gateway_status.status if wa_gateway_status else 'inconnue' }})
+      </span>
+      {% endif %}
+    </div>
+
+    {% set wc = wa_outbox.counts if wa_outbox else {'pending': 0, 'sending': 0, 'sent': 0, 'failed': 0} %}
+    <div style="display:flex;flex-wrap:wrap;gap:.6rem;margin-bottom:.8rem;">
+      <span class="chip chip--xs">En attente : <strong>{{ wc.pending + wc.sending }}</strong></span>
+      <span class="chip chip--xs chip--ok">Envoyés : <strong>{{ wc.sent }}</strong></span>
+      <span class="chip chip--xs" {% if wc.failed %}style="background:#FDF0EE;color:#9B1C1C;border-color:#F3C6C1;"{% endif %}>
+        En échec : <strong>{{ wc.failed }}</strong>
+      </span>
+    </div>
+
+    {% if wa_outbox and wa_outbox.failed_items %}
+    <div class="table-wrapper" tabindex="0">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Membre</th>
+            <th>Numéro</th>
+            <th>Erreur</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in wa_outbox.failed_items %}
+          <tr>
+            <td data-label="Membre">
+              <strong>{{ item.member_name or item.dedup_key }}</strong>
+              {% if item.member_code %}<br><span class="muted-small">{{ item.member_code }}</span>{% endif %}
+            </td>
+            <td data-label="Numéro">+{{ item.phone }}</td>
+            <td data-label="Erreur"><span class="muted-small">{{ item.last_error or 'Échec' }}</span></td>
+            <td data-label="Action">
+              <form method="POST" action="/admin/settings/whatsapp-retry/{{ item.id }}" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn btn-outline btn-xs">Relancer</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="muted-small" style="margin:0;">
+      Aucun message en échec. Les confirmations de recensement sont mises en file automatiquement et envoyées dès que la passerelle Baileys est active.
+    </p>
+    {% endif %}
+  </section>
 </div>
 {% endblock %}
