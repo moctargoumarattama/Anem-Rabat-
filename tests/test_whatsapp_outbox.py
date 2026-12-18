@@ -303,16 +303,22 @@ def test_non_regression_routes_and_finance_triggers(isolated_env):
     assert "/admin/login" in r_unauth.headers["location"]
     r_qr_unauth = client.get("/admin/settings/whatsapp-qr.json")
     assert r_qr_unauth.status_code == 401
+    r_disc_unauth = client.post("/admin/settings/whatsapp-disconnect", data={"csrf_token": "x"})
+    assert r_disc_unauth.status_code == 401
 
-    # Verification de fetch_gateway_qr (qr_ready et connected)
+    # Verification de fetch_gateway_qr (qr_ready) et disconnect_gateway (POST /logout)
     def qr_handler(request: httpx.Request) -> httpx.Response:
         assert request.headers.get("X-API-Key") == "test-secret-key-123456"
+        if request.url.path == "/logout":
+            return httpx.Response(200, json={"ok": True, "status": "connecting"})
         return httpx.Response(200, json={"ok": True, "status": "qr_ready", "qr_data_url": "data:image/png;base64,AAA"})
 
     qr_res = wo.fetch_gateway_qr(client=_make_mock_client(qr_handler))
     assert qr_res["qr_ready"] is True
     assert qr_res["qr_data_url"].startswith("data:image/png;base64,")
     assert "test-secret-key-123456" not in str(qr_res)
+    disc_res = wo.disconnect_gateway(client=_make_mock_client(qr_handler))
+    assert disc_res["ok"] is True
 
     # Verification des 6 triggers SQLite financiers intacts
     with database.db_session() as conn:

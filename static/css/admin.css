@@ -1497,3 +1497,233 @@
   .admin-ad-thumb { width: 64px; height: 52px; }
   .admin-ad-price { margin-left: 0; }
 }
+
+/* Console Passerelle WhatsApp dans /admin/settings */
+.wa-admin-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.wa-admin-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.wa-admin-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.wa-admin-ico {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #E6F7EE;
+  color: #16834D;
+  border: 1px solid #C2E8D4;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.wa-admin-ico svg {
+  width: 22px;
+  height: 22px;
+}
+
+.wa-admin-title-wrap h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--brand-green-dark);
+}
+
+.wa-admin-title-wrap p {
+  margin: 0.15rem 0 0;
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+}
+
+.wa-admin-badges {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.wa-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.28rem 0.72rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border: 1px solid #D4E2DB;
+  background: #F4F8F6;
+  color: #355449;
+}
+
+.wa-pill::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #87A196;
+}
+
+.wa-pill--ok {
+  background: #E8F7EE;
+  border-color: #B4E0C8;
+  color: #0F5B39;
+}
+.wa-pill--ok::before { background: #18A058; }
+
+.wa-pill--warn {
+  background: #FFF4EC;
+  border-color: #F4C7A3;
+  color: #B24C06;
+}
+.wa-pill--warn::before { background: #E66D1A; }
+
+.wa-pill--err {
+  background: #FDF0EE;
+  border-color: #F3C4BE;
+  color: #9E1F1F;
+}
+.wa-pill--err::before { background: #D63B3B; }
+
+.wa-admin-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.wa-stat-tile {
+  padding: 0.75rem 0.9rem;
+  border-radius: 13px;
+  background: #F7FBF9;
+  border: 1px solid #DCE9E2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.wa-stat-tile strong {
+  font-size: 1.35rem;
+  line-height: 1.1;
+  color: var(--brand-green-dark);
+}
+
+.wa-stat-tile span {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.wa-stat-tile--ok { background: #EFFAF3; border-color: #C3E7D2; }
+.wa-stat-tile--ok strong { color: #0F6A3F; }
+.wa-stat-tile--err { background: #FFF4F3; border-color: #F4CAC5; }
+.wa-stat-tile--err strong { color: #A61D1D; }
+
+.wa-admin-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.wa-qr-panel {
+  padding: 1.15rem;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #F5FBF8 0%, #FFFFFF 100%);
+  border: 1.5px solid #CFE3D8;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.1rem;
+  align-items: center;
+}
+
+.wa-qr-panel[hidden] {
+  display: none;
+}
+
+@media (min-width: 720px) {
+  .wa-qr-panel {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+}
+
+.wa-qr-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 244px;
+  min-height: 244px;
+  padding: 0.75rem;
+  border-radius: 14px;
+  background: #FFFFFF;
+  border: 1px solid #DCE9E2;
+  box-shadow: 0 8px 22px rgba(15, 76, 58, 0.08);
+  margin: 0 auto;
+}
+
+.wa-qr-stage img {
+  display: block;
+  width: 224px;
+  height: 224px;
+  border-radius: 6px;
+}
+
+.wa-qr-spinner {
+  width: 30px;
+  height: 30px;
+  border: 3px solid #D4E6DC;
+  border-top-color: var(--brand-green);
+  border-radius: 50%;
+  animation: anemSpin 0.8s linear infinite;
+}
+
+.wa-qr-guide h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1rem;
+  color: var(--brand-green-dark);
+}
+
+.wa-qr-steps {
+  margin: 0.6rem 0 0.85rem;
+  padding-left: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.86rem;
+  color: var(--ink);
+}
+
+.wa-qr-live-msg {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #2D5A49;
+}
+
+.wa-qr-panel-actions {
+  margin-top: 0.85rem;
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 560px) {
+  .wa-admin-toolbar .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

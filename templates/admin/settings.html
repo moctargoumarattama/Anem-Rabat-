@@ -194,51 +194,96 @@
     </div>
   </section>
 
-  <section class="admin-card admin-card--compact" id="whatsapp-bot">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin-bottom:.65rem;">
-      <h2 class="admin-card-title" style="margin:0;">Confirmations WhatsApp (Recensement)</h2>
-      <div style="display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;">
-        {% if wa_gateway_status and wa_gateway_status.connected %}
-        <span class="chip chip--xs chip--ok" id="wa-status-badge">Passerelle connectée ✓</span>
-        {% elif wa_gateway_status and wa_gateway_status.status == 'qr_ready' %}
-        <span class="chip chip--xs" id="wa-status-badge" style="background:#FFF4EC;color:#B44D08;border-color:#F3C9A8;">QR code prêt à scanner</span>
-        {% elif not wa_configured %}
-        <span class="chip chip--xs" id="wa-status-badge">Non configurée (WA_API_KEY)</span>
-        {% else %}
-        <span class="chip chip--xs" id="wa-status-badge" style="background:#FDF0EE;color:#9B1C1C;border-color:#F3C6C1;">
-          Passerelle hors ligne ({{ wa_gateway_status.status if wa_gateway_status else 'inconnue' }})
+  <section class="admin-card admin-card--compact wa-admin-card" id="whatsapp-bot" data-wa-csrf="{{ csrf_token }}">
+    <div class="wa-admin-head">
+      <div class="wa-admin-title-wrap">
+        <span class="wa-admin-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+          </svg>
         </span>
+        <div>
+          <h2>Confirmations WhatsApp (Recensement)</h2>
+          <p>Envoi automatique de l'identifiant ANEM après chaque recensement.</p>
+        </div>
+      </div>
+
+      <div class="wa-admin-badges">
+        {% if wa_gateway_status and wa_gateway_status.connected %}
+        <span class="wa-pill wa-pill--ok" id="wa-status-badge">Connecté</span>
+        {% elif wa_gateway_status and wa_gateway_status.status == 'qr_ready' %}
+        <span class="wa-pill wa-pill--warn" id="wa-status-badge">QR prêt à scanner</span>
+        {% elif not wa_configured %}
+        <span class="wa-pill" id="wa-status-badge">Non configuré</span>
+        {% else %}
+        <span class="wa-pill wa-pill--err" id="wa-status-badge">Hors ligne</span>
         {% endif %}
-        {% if not wa_enabled %}
-        <span class="chip chip--xs">Envoi auto désactivé (WA_ENABLED=false)</span>
+
+        {% if wa_enabled %}
+        <span class="chip chip--xs chip--ok">Envoi auto actif</span>
+        {% else %}
+        <span class="chip chip--xs">Envoi auto en pause</span>
         {% endif %}
       </div>
     </div>
 
     {% set wc = wa_outbox.counts if wa_outbox else {'pending': 0, 'sending': 0, 'sent': 0, 'failed': 0} %}
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem;margin-bottom:.85rem;">
-      <div style="display:flex;flex-wrap:wrap;gap:.5rem;">
-        <span class="chip chip--xs">En attente : <strong>{{ wc.pending + wc.sending }}</strong></span>
-        <span class="chip chip--xs chip--ok">Envoyés : <strong>{{ wc.sent }}</strong></span>
-        <span class="chip chip--xs" {% if wc.failed %}style="background:#FDF0EE;color:#9B1C1C;border-color:#F3C6C1;"{% endif %}>
-          En échec : <strong>{{ wc.failed }}</strong>
-        </span>
+    <div class="wa-admin-stats">
+      <div class="wa-stat-tile">
+        <strong>{{ wc.pending + wc.sending }}</strong>
+        <span>En attente</span>
       </div>
-      {% if not (wa_gateway_status and wa_gateway_status.connected) %}
-      <button type="button" class="btn btn-primary btn-xs" id="wa-qr-open-btn">
-        Afficher le QR code WhatsApp
-      </button>
-      {% endif %}
+      <div class="wa-stat-tile wa-stat-tile--ok">
+        <strong>{{ wc.sent }}</strong>
+        <span>Envoyés</span>
+      </div>
+      <div class="wa-stat-tile {% if wc.failed %}wa-stat-tile--err{% endif %}">
+        <strong>{{ wc.failed }}</strong>
+        <span>En échec</span>
+      </div>
     </div>
 
-    <div id="wa-qr-box" hidden style="margin-bottom:.9rem;padding:1rem;border:1px solid #D7E6DF;border-radius:14px;background:#F7FBF9;text-align:center;">
-      <p id="wa-qr-msg" class="muted-small" style="margin:0 0 .7rem;">Chargement du QR code…</p>
-      <div id="wa-qr-img-wrap" hidden style="display:inline-block;padding:.6rem;background:#fff;border-radius:12px;border:1px solid #DCE9E2;box-shadow:0 4px 14px rgba(15,76,58,.08);">
-        <img id="wa-qr-img" src="" alt="QR code WhatsApp ANEM Rabat" width="240" height="240" style="display:block;">
+    <div class="wa-admin-toolbar">
+      <button
+        type="button"
+        class="btn btn-primary btn-sm"
+        id="wa-qr-open-btn"
+        {% if wa_gateway_status and wa_gateway_status.connected %}hidden{% endif %}
+      >
+        Scanner le QR code
+      </button>
+
+      <button type="button" class="btn btn-outline btn-sm" id="wa-status-refresh-btn">
+        Actualiser l'état
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-danger btn-sm"
+        id="wa-disconnect-btn"
+        {% if not (wa_gateway_status and (wa_gateway_status.connected or wa_gateway_status.status == 'logged_out')) %}hidden{% endif %}
+      >
+        Déconnecter / Changer de numéro
+      </button>
+    </div>
+
+    <div id="wa-qr-box" class="wa-qr-panel" hidden>
+      <div class="wa-qr-stage">
+        <span id="wa-qr-spinner" class="wa-qr-spinner" aria-hidden="true"></span>
+        <img id="wa-qr-img" src="" alt="QR code WhatsApp ANEM Rabat" width="224" height="224" hidden>
       </div>
-      <div style="margin-top:.75rem;display:flex;justify-content:center;gap:.5rem;flex-wrap:wrap;">
-        <button type="button" class="btn btn-outline btn-xs" id="wa-qr-refresh-btn">Actualiser</button>
-        <button type="button" class="btn btn-ghost-dark btn-xs" id="wa-qr-close-btn">Fermer</button>
+      <div class="wa-qr-guide">
+        <h3>Lier le numéro WhatsApp ANEM Rabat</h3>
+        <p id="wa-qr-msg" class="wa-qr-live-msg" role="status" aria-live="polite">Récupération du QR code…</p>
+        <ol class="wa-qr-steps">
+          <li>Ouvrez <strong>WhatsApp</strong> sur le téléphone de la SIM dédiée.</li>
+          <li>Allez dans <strong>Menu (⋮) → Appareils connectés → Connecter un appareil</strong>.</li>
+          <li>Scannez le QR code à gauche (il s'actualise automatiquement).</li>
+        </ol>
+        <div class="wa-qr-panel-actions">
+          <button type="button" class="btn btn-outline btn-xs" id="wa-qr-refresh-btn">Actualiser le QR</button>
+          <button type="button" class="btn btn-ghost-dark btn-xs" id="wa-qr-close-btn">Fermer</button>
+        </div>
       </div>
     </div>
 
@@ -275,7 +320,7 @@
     </div>
     {% else %}
     <p class="muted-small" style="margin:0;">
-      Aucun message en échec. Les confirmations de recensement sont mises en file automatiquement et envoyées dès que la passerelle Baileys est active.
+      Aucun message en échec. Les confirmations sont mises en file automatiquement et envoyées dès que la passerelle est connectée.
     </p>
     {% endif %}
   </section>
@@ -283,61 +328,133 @@
 
 <script>
 (() => {
+  const card = document.getElementById('whatsapp-bot');
   const openBtn = document.getElementById('wa-qr-open-btn');
+  const refreshStatusBtn = document.getElementById('wa-status-refresh-btn');
+  const disconnectBtn = document.getElementById('wa-disconnect-btn');
   const box = document.getElementById('wa-qr-box');
+  const spinner = document.getElementById('wa-qr-spinner');
   const msgEl = document.getElementById('wa-qr-msg');
-  const imgWrap = document.getElementById('wa-qr-img-wrap');
   const imgEl = document.getElementById('wa-qr-img');
-  const refreshBtn = document.getElementById('wa-qr-refresh-btn');
+  const refreshQrBtn = document.getElementById('wa-qr-refresh-btn');
   const closeBtn = document.getElementById('wa-qr-close-btn');
   const badge = document.getElementById('wa-status-badge');
-  if (!openBtn || !box) return;
+  if (!card || !box) return;
 
+  const csrfToken = card.dataset.waCsrf || '';
   let pollTimer = null;
+
   const stopPolling = () => {
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
   };
 
-  const loadQr = async () => {
+  const setBadge = (kind, text) => {
+    if (!badge) return;
+    badge.className = `wa-pill${kind ? ' wa-pill--' + kind : ''}`;
+    badge.textContent = text;
+  };
+
+  const applyStatus = (data, { showPanel = false } = {}) => {
+    if (data.connected) {
+      stopPolling();
+      setBadge('ok', 'Connecté');
+      if (openBtn) openBtn.hidden = true;
+      if (disconnectBtn) disconnectBtn.hidden = false;
+      if (spinner) spinner.hidden = true;
+      if (imgEl) imgEl.hidden = true;
+      if (msgEl) msgEl.textContent = 'WhatsApp connecté avec succès ✓';
+      if (!showPanel) box.hidden = true;
+      return;
+    }
+
+    if (openBtn) openBtn.hidden = false;
+    if (disconnectBtn) disconnectBtn.hidden = data.status !== 'logged_out';
+
+    if (data.qr_ready && data.qr_data_url) {
+      setBadge('warn', 'QR prêt à scanner');
+      if (spinner) spinner.hidden = true;
+      if (imgEl) { imgEl.src = data.qr_data_url; imgEl.hidden = false; }
+      if (msgEl) msgEl.textContent = 'QR code prêt — scannez-le maintenant (actualisation automatique).';
+    } else {
+      if (data.status === 'unconfigured') setBadge('', 'Non configuré');
+      else if (data.status === 'connecting') setBadge('warn', 'Connexion en cours…');
+      else setBadge('err', 'Hors ligne');
+      if (spinner) spinner.hidden = data.status !== 'connecting';
+      if (imgEl) imgEl.hidden = true;
+      if (msgEl) msgEl.textContent = data.message || 'QR code non disponible pour le moment.';
+    }
+  };
+
+  const fetchStatus = async ({ showPanel = false } = {}) => {
+    if (showPanel) {
+      box.hidden = false;
+      if (spinner && (!imgEl || imgEl.hidden)) spinner.hidden = false;
+    }
     try {
       const res = await fetch('/admin/settings/whatsapp-qr.json', { cache: 'no-store' });
       const data = await res.json();
-      if (data.connected) {
-        stopPolling();
-        if (imgWrap) imgWrap.hidden = true;
-        if (msgEl) msgEl.textContent = 'WhatsApp connecté avec succès ✓';
-        if (badge) {
-          badge.textContent = 'Passerelle connectée ✓';
-          badge.className = 'chip chip--xs chip--ok';
-          badge.removeAttribute('style');
-        }
-        openBtn.hidden = true;
-        return;
-      }
-      if (data.qr_ready && data.qr_data_url) {
-        if (imgEl) imgEl.src = data.qr_data_url;
-        if (imgWrap) imgWrap.hidden = false;
-        if (msgEl) msgEl.textContent = 'Ouvrez WhatsApp sur le téléphone dédié → Appareils connectés → Connecter un appareil (actualisation auto).';
-      } else {
-        if (imgWrap) imgWrap.hidden = true;
-        if (msgEl) msgEl.textContent = data.message || 'QR code non disponible pour le moment.';
-      }
+      applyStatus(data, { showPanel });
     } catch {
-      if (imgWrap) imgWrap.hidden = true;
+      setBadge('err', 'Hors ligne');
+      if (spinner) spinner.hidden = true;
+      if (imgEl) imgEl.hidden = true;
       if (msgEl) msgEl.textContent = 'Impossible de joindre le serveur.';
     }
   };
 
-  openBtn.addEventListener('click', () => {
-    box.hidden = false;
-    loadQr();
+  const startQrPolling = () => {
+    fetchStatus({ showPanel: true });
     stopPolling();
-    pollTimer = setInterval(loadQr, 4000);
-  });
-  refreshBtn?.addEventListener('click', loadQr);
+    pollTimer = setInterval(() => fetchStatus({ showPanel: true }), 4000);
+  };
+
+  openBtn?.addEventListener('click', startQrPolling);
+  refreshQrBtn?.addEventListener('click', () => fetchStatus({ showPanel: true }));
   closeBtn?.addEventListener('click', () => {
     stopPolling();
     box.hidden = true;
+  });
+
+  refreshStatusBtn?.addEventListener('click', async () => {
+    const prev = refreshStatusBtn.textContent;
+    refreshStatusBtn.disabled = true;
+    refreshStatusBtn.textContent = 'Vérification…';
+    await fetchStatus({ showPanel: !box.hidden });
+    refreshStatusBtn.disabled = false;
+    refreshStatusBtn.textContent = prev;
+  });
+
+  disconnectBtn?.addEventListener('click', async () => {
+    const ok = window.ANEM && typeof window.ANEM.confirm === 'function'
+      ? await window.ANEM.confirm('Déconnecter la session WhatsApp actuelle ? Il faudra scanner un nouveau QR code pour réactiver l’envoi.')
+      : window.confirm('Déconnecter la session WhatsApp actuelle ?');
+    if (!ok) return;
+
+    const prev = disconnectBtn.textContent;
+    disconnectBtn.disabled = true;
+    disconnectBtn.textContent = 'Déconnexion…';
+    try {
+      const body = new URLSearchParams({ csrf_token: csrfToken });
+      const res = await fetch('/admin/settings/whatsapp-disconnect', {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+        body,
+      });
+      const data = await res.json();
+      if (window.ANEM?.toast) window.ANEM.toast(data.message || 'Déconnecté.', data.ok ? 'success' : 'error');
+      if (data.ok) {
+        setBadge('warn', 'Nouveau QR…');
+        if (imgEl) imgEl.hidden = true;
+        if (spinner) spinner.hidden = false;
+        if (msgEl) msgEl.textContent = 'Déconnecté. Génération d’un nouveau QR code…';
+        startQrPolling();
+      }
+    } catch {
+      if (window.ANEM?.toast) window.ANEM.toast('Erreur lors de la déconnexion.', 'error');
+    } finally {
+      disconnectBtn.disabled = false;
+      disconnectBtn.textContent = prev;
+    }
   });
 })();
 </script>

@@ -285,6 +285,47 @@ def fetch_gateway_qr(
             http.close()
 
 
+def disconnect_gateway(
+    client: httpx.Client | None = None,
+    *,
+    timeout_sec: float | None = None,
+) -> dict[str, Any]:
+    """Deconnecte proprement la session WhatsApp locale (POST /logout) pour changer de numero."""
+    if not config.WA_GATEWAY_URL or not config.WA_API_KEY:
+        return {"ok": False, "message": "Passerelle non configurée (WA_API_KEY absente)."}
+    url = f"{config.WA_GATEWAY_URL.rstrip('/')}/logout"
+    timeout = float(timeout_sec) if timeout_sec is not None else min(float(config.WA_TIMEOUT_SEC), 8.0)
+    own_client = client is None
+    http = client or httpx.Client(timeout=timeout)
+    try:
+        resp = http.post(url, headers=_gateway_headers(), timeout=timeout)
+        try:
+            data = resp.json()
+        except Exception:
+            data = {}
+        if resp.status_code == 200 and data.get("ok"):
+            return {
+                "ok": True,
+                "status": str(data.get("status") or "connecting"),
+                "message": str(
+                    data.get("message")
+                    or "WhatsApp déconnecté. Un nouveau QR code va apparaître dans quelques secondes."
+                ),
+            }
+        return {
+            "ok": False,
+            "status": f"http_{resp.status_code}",
+            "message": str(data.get("message") or f"Passerelle HTTP {resp.status_code}."),
+        }
+    except httpx.TimeoutException:
+        return {"ok": False, "status": "timeout", "message": "La passerelle ne répond pas (timeout)."}
+    except httpx.HTTPError:
+        return {"ok": False, "status": "unreachable", "message": "Passerelle hors ligne sur 127.0.0.1:3015."}
+    finally:
+        if own_client:
+            http.close()
+
+
 def _schedule_retry_or_fail(
     conn: sqlite3.Connection,
     *,

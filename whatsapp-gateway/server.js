@@ -318,6 +318,49 @@ app.post('/send', requireApiKey, async (req, res) => {
   }
 });
 
+// Deconnexion propre de la session WhatsApp pour lier un autre numero (protege par X-API-Key)
+app.post('/logout', requireApiKey, async (_req, res) => {
+  try {
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    if (sock) {
+      try {
+        await sock.logout();
+      } catch {
+        try {
+          sock.end(undefined);
+        } catch {}
+      }
+      sock = null;
+    }
+    try {
+      fs.rmSync(WA_AUTH_DIR, { recursive: true, force: true });
+    } catch (err) {
+      logger.warn({ err: err?.message }, 'Nettoyage partiel de WA_AUTH_DIR.');
+    }
+    idempotencyCache.clear();
+    reconnectAttempts = 0;
+    setWaState('connecting', null);
+
+    setTimeout(() => {
+      startWhatsAppSocket().catch((err) => {
+        logger.error({ err: err?.message }, 'Echec redemarrage Baileys apres logout.');
+      });
+    }, 800);
+
+    return res.status(200).json({
+      ok: true,
+      status: 'connecting',
+      message: 'Session deconnectee. Un nouveau QR code va apparaitre dans quelques secondes.',
+    });
+  } catch (err) {
+    logger.error({ err: err?.message }, 'Erreur lors de la deconnexion WhatsApp.');
+    return res.status(500).json({ ok: false, error: 'logout_failed' });
+  }
+});
+
 // Gestion d'erreur JSON malforme
 app.use((err, _req, res, _next) => {
   if (err?.type === 'entity.parse.failed') {

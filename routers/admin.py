@@ -93,7 +93,13 @@ from models import (
     upsert_member,
 )
 from routers import flash, get_client_ip, parse_page, render_page
-from whatsapp_outbox import check_gateway_status, fetch_gateway_qr, get_outbox_summary, retry_outbox_item
+from whatsapp_outbox import (
+    check_gateway_status,
+    disconnect_gateway,
+    fetch_gateway_qr,
+    get_outbox_summary,
+    retry_outbox_item,
+)
 
 router = APIRouter(prefix="/admin")
 
@@ -2908,6 +2914,19 @@ def admin_whatsapp_qr_json(request: Request):
             "X-Robots-Tag": "noindex, nofollow",
         },
     )
+
+
+@router.post("/settings/whatsapp-disconnect")
+def admin_whatsapp_disconnect(request: Request, csrf_token: str = Form(...)):
+    """Déconnecte proprement la session Baileys locale (admin + CSRF requis)."""
+    if _require_admin_redirect(request):
+        return JSONResponse({"ok": False, "error": "unauthorized"}, status_code=401)
+    _check_csrf(request, csrf_token)
+    result = disconnect_gateway(timeout_sec=8.0)
+    if "application/json" in (request.headers.get("accept") or "").lower():
+        return JSONResponse(result, headers={"Cache-Control": "no-store, private"})
+    flash(request, result.get("message") or "Action effectuée.", "success" if result.get("ok") else "error")
+    return RedirectResponse("/admin/settings#whatsapp-bot", status_code=303)
 
 
 @router.post("/settings/whatsapp-retry/{item_id}")
