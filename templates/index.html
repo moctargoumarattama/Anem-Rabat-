@@ -136,13 +136,20 @@
   </div>
 </section>
 
-<!-- 3. Logements récents (carrousel horizontal auto-défilant sur mobile, grille sur PC) -->
-<section class="section section--tinted section--tight" aria-labelledby="home-housing-heading">
+<!-- 3. Logements récents (cartes éditoriales alignées, carrousel tactile sur mobile) -->
+<section class="section section--tinted section--tight home-section-housing" aria-labelledby="home-housing-heading">
   <div class="container">
-    <div class="section-head section-head--row">
-      <h2 id="home-housing-heading" style="margin:0;">Logements récents ({{ stats.housing_active }})</h2>
-      <a href="/logement" class="section-more-link">
-        <span>Tous les logements</span> {{ ico.arrow_right() }}
+    <div class="home-sec-head">
+      <div class="home-sec-title-wrap">
+        <span class="l-kicker">
+          Annonces récentes
+          <span class="l-count-pill">{{ stats.housing_active }}</span>
+        </span>
+        <h2 id="home-housing-heading">Logements récents</h2>
+      </div>
+      <a href="/logement" class="home-sec-more">
+        <span>Tous les logements</span>
+        <span class="home-sec-more-ico" aria-hidden="true">{{ ico.arrow_right() }}</span>
       </a>
     </div>
 
@@ -150,56 +157,75 @@
       {% if housing_preview %}
       {% set home_h_count = housing_preview | length %}
       <div
-        class="housing-grid home-carousel-track {% if home_h_count == 1 %}housing-grid--1{% elif home_h_count == 2 %}housing-grid--2{% elif home_h_count == 3 %}housing-grid--3{% else %}housing-grid--4{% endif %}"
+        class="home-h-grid home-carousel-track {% if home_h_count == 1 %}home-h-grid--1{% elif home_h_count == 2 %}home-h-grid--2{% elif home_h_count == 3 %}home-h-grid--3{% else %}home-h-grid--4{% endif %}"
         data-mobile-carousel="5000"
         role="region"
         aria-label="Logements récents à Rabat"
         tabindex="0"
       >
         {% for item in housing_preview %}
-        <article class="housing-card housing-card--media">
-          {% if item.media %}
-          <button
-            type="button"
-            class="housing-cover housing-cover--clickable"
-            data-open-housing-media="{{ item.id }}"
-            aria-label="Agrandir les photos et vidéos de {{ item.title }}"
-          >
-            {% if item.cover_image %}
-            <img src="{{ item.cover_image }}" alt="{{ item.title }}" width="640" height="400" loading="lazy" decoding="async">
-            {% else %}
-            <span class="housing-video-placeholder">{{ ico.video() }} Vidéo de visite disponible</span>
-            {% endif %}
-            <span class="expand-pill expand-pill--tl">{{ ico.expand() }} Agrandir</span>
-            <strong class="cover-price">{{ item.price_dh }} DH / mois</strong>
-            <span class="cover-media-badges">
-              {% if item.photo_count %}<span>{{ ico.camera() }} {{ item.photo_count }}</span>{% endif %}
-              {% if item.has_video %}<span>{{ ico.video() }} Vidéo</span>{% endif %}
-            </span>
-          </button>
-          {% else %}
-          <div class="housing-no-media-head">
-            <span class="housing-no-media-loc">
-              <span class="housing-no-media-ico" aria-hidden="true">{{ ico.home() }}</span>
-              <span>{{ item.housing_type }} • {{ item.district }}</span>
-            </span>
-            <strong class="housing-price-pill">{{ item.price_dh }} DH / mois</strong>
+        <article class="home-h-card {% if not item.media %}home-h-card--minimal{% endif %}">
+          <div class="home-h-top">
+            <div class="l-loc-wrap home-h-loc">
+              <span class="l-loc-pin" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.3-6-11a6 6 0 1 1 12 0c0 5.7-6 11-6 11Z"/><circle cx="12" cy="10" r="2.2"/></svg>
+              </span>
+              <span class="l-loc-name">{{ item.district }}</span>
+            </div>
+            <div class="home-h-price">
+              <strong>{{ item.price_formatted }} DH</strong>
+              <span>/mois</span>
+            </div>
           </div>
-          {% endif %}
-          <div class="housing-body">
-            <div class="event-badges">
-              {% if item.media %}<span class="chip">{{ item.housing_type }}</span>{% endif %}
-              <span class="chip">{{ item.public_cible or 'Mixte' }}</span>
-              {% if item.bail_legalisable %}<span class="chip chip--ok">Bail légalisable</span>{% endif %}
-            </div>
-            <h3>{{ item.title }}</h3>
-            {% if item.media or item.contact_name %}
-            <p class="meta-line">{% if item.media %}<strong>Quartier :</strong> {{ item.district }}{% if item.contact_name %} • {% endif %}{% endif %}{% if item.contact_name %}<strong>Contact :</strong> {{ item.contact_name }}{% endif %}</p>
+
+          <div class="home-h-main">
+            {% if item.media %}
+            <button
+              type="button"
+              class="home-h-thumb"
+              data-open-housing-media="{{ item.id }}"
+              aria-label="Agrandir les photos et vidéos de {{ item.title }}"
+              title="Agrandir les photos"
+            >
+              {% if item.cover_image %}
+              <img src="{{ item.cover_image }}" alt="{{ item.title }}" width="152" height="152" loading="lazy" decoding="async">
+              {% else %}
+              <span class="home-h-thumb-vid" aria-hidden="true">{{ ico.video() }}</span>
+              {% endif %}
+              <span class="home-h-thumb-badge">
+                {% if item.photo_count %}<span>{{ ico.camera() }} {{ item.photo_count }}</span>{% endif %}
+                {% if item.has_video %}<span>{{ ico.video() }}</span>{% endif %}
+              </span>
+            </button>
             {% endif %}
-            <div class="card-actions">
-              <a href="{{ item.whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-sm">{{ ico.wa() }} Contacter {{ item.contact_name or "l'annonceur" }}</a>
-              <a href="/logement#logement-{{ item.id }}" class="btn btn-outline btn-sm">Voir l'annonce</a>
+
+            <div class="home-h-copy">
+              <h3 class="home-h-title">
+                <a href="/logement#logement-{{ item.id }}">{{ item.title }}</a>
+              </h3>
+              <ul class="l-specs home-h-specs" aria-label="Caractéristiques du logement">
+                <li>{{ item.housing_type }}</li>
+                <li>{{ item.public_cible or 'Mixte' }}</li>
+                {% if item.bail_legalisable %}<li class="is-good">✓ Bail légalisable</li>{% endif %}
+              </ul>
             </div>
+          </div>
+
+          <div class="home-h-actions">
+            <a
+              href="{{ item.whatsapp_url }}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn l-wa-btn home-h-wa"
+              title="Contacter {{ item.contact_name or 'l\'annonceur' }} sur WhatsApp"
+            >
+              {{ ico.wa() }}
+              <span>{{ item.contact_name or "WhatsApp" }}</span>
+            </a>
+            <a href="/logement#logement-{{ item.id }}" class="home-h-more" aria-label="Voir l'annonce {{ item.title }}">
+              <span>Voir</span>
+              <span aria-hidden="true">&rarr;</span>
+            </a>
           </div>
         </article>
         {% endfor %}
@@ -219,16 +245,20 @@
 
 <!-- 4. Bande visuelle « Vie de la communauté » (carrousel horizontal sur mobile, 4 colonnes sur PC) -->
 {% if community_photos %}
-<section class="section section--tight" aria-labelledby="community-heading">
+<section class="section section--tight home-section-community" aria-labelledby="community-heading">
   <div class="container">
-    <div class="section-head section-head--row">
-      <h2 id="community-heading" style="margin:0;">Vie de la communauté</h2>
-      <a href="/galerie" class="section-more-link">
-        <span>Voir la galerie</span> {{ ico.arrow_right() }}
+    <div class="home-sec-head">
+      <div class="home-sec-title-wrap">
+        <span class="l-kicker">Souvenirs</span>
+        <h2 id="community-heading">Vie de la communauté</h2>
+      </div>
+      <a href="/galerie" class="home-sec-more">
+        <span>Voir la galerie</span>
+        <span class="home-sec-more-ico" aria-hidden="true">{{ ico.arrow_right() }}</span>
       </a>
     </div>
     <div
-      class="community-strip home-carousel-track home-carousel-track--photos"
+      class="community-strip home-gal-strip home-carousel-track home-carousel-track--photos"
       data-mobile-carousel="5500"
       role="region"
       aria-label="Souvenirs photo de la communauté"
@@ -237,7 +267,7 @@
       {% for photo in community_photos %}
       <button
         type="button"
-        class="community-photo media-expand-wrap"
+        class="community-photo home-gal-card media-expand-wrap"
         data-lightbox-src="{{ photo.file_path }}"
         data-lightbox-type="image"
         data-lightbox-caption="{{ photo.caption or photo.album_title }} ({{ photo.album_year }})"
@@ -252,8 +282,11 @@
           loading="eager"
           decoding="async"
         >
-        <span class="community-photo-cap">{{ photo.caption or photo.album_title }}</span>
-        <span class="expand-pill">{{ ico.expand() }}</span>
+        {% if photo.album_year %}
+        <span class="home-gal-year">{{ photo.album_year }}</span>
+        {% endif %}
+        <span class="community-photo-cap home-gal-cap">{{ photo.caption or photo.album_title }}</span>
+        <span class="home-gal-zoom" aria-hidden="true">{{ ico.expand() }}</span>
       </button>
       {% endfor %}
     </div>
