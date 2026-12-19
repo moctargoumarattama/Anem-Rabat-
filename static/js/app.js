@@ -3517,7 +3517,30 @@
       }, true);
     }
 
-    // 5u. Carte membre 3D Recto / Verso + mini-confettis légers sur /recensement?ok=1
+    // 5u. Défilement doux des photos de la galerie en arrière-plan du hero d'accueil
+    const heroSlideBox = root.querySelector('[data-hero-slides]');
+    if (heroSlideBox && heroSlideBox.dataset.slidesBound !== '1') {
+      heroSlideBox.dataset.slidesBound = '1';
+      const slides = Array.from(heroSlideBox.querySelectorAll('.hero-bg-slide'));
+      const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const saveData = Boolean(navigator.connection && navigator.connection.saveData);
+      if (slides.length > 1 && !reduceMotion && !saveData) {
+        let curIdx = 0;
+        const stepHeroSlide = () => {
+          if (!document.body.contains(heroSlideBox)) {
+            window.clearInterval(heroTimer);
+            return;
+          }
+          if (document.hidden) return;
+          slides[curIdx].classList.remove('is-active');
+          curIdx = (curIdx + 1) % slides.length;
+          slides[curIdx].classList.add('is-active');
+        };
+        const heroTimer = window.setInterval(stepHeroSlide, 4800);
+      }
+    }
+
+    // 5v. Carte membre 3D Recto / Verso + mini-confettis légers sur /recensement?ok=1
     const flipCard = root.querySelector('[data-rec-flip-card]');
     if (flipCard && flipCard.dataset.flipBound !== '1') {
       flipCard.dataset.flipBound = '1';

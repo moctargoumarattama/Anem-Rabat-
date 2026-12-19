@@ -8,13 +8,22 @@
 {% block content %}
 <!-- 1. Hero équilibré en 2 colonnes sur PC : message & actions à gauche + carte « En ce moment » à droite -->
 <section class="hero hero--compact hero--photo hero--clean">
+  <div class="hero-bg-slides" data-hero-slides aria-hidden="true">
+    <img src="/static/uploads/gallery/integration-2025.webp" alt="" class="hero-bg-slide is-active" decoding="async" fetchpriority="high">
+    {% for photo in community_photos %}
+      {% if photo.file_path and photo.file_path != '/static/uploads/gallery/integration-2025.webp' %}
+      <img src="{{ photo.file_path }}" alt="" class="hero-bg-slide" loading="lazy" decoding="async">
+      {% endif %}
+    {% endfor %}
+    <div class="hero-bg-overlay"></div>
+  </div>
   <div class="container">
     <div class="hero-split">
       <div class="hero-clean-inner">
-        <span class="badge-pill">ANEM Rabat • {{ settings.org_motto or 'Responsabilité • Entraide • Réussite' }}</span>
-        <h1>La communauté étudiante nigérienne à Rabat</h1>
+        <span class="badge-pill">{{ settings.org_motto or 'Responsabilité • Entraide • Réussite' }}</span>
+        <h1>Étudiants et stagiaires nigériens à Rabat</h1>
         <p class="hero-lead">
-          Le portail officiel d'accueil, d'entraide et de vie étudiante de l'ANEM Rabat.
+          Accueil, entraide et vie associative au quotidien.
         </p>
         <div class="hero-actions">
           <a href="/recensement" class="btn btn-hero">{{ ico.users() }} Me recenser</a>
@@ -34,10 +43,10 @@
         {% endif %}
       </div>
 
-      <aside class="hero-spotlight" aria-label="En ce moment à Rabat">
+      <aside class="hero-spotlight" aria-label="En ce moment">
         {% set next_ev = upcoming_events[0] if upcoming_events else None %}
         <div class="hero-spotlight-head">
-          <span class="hero-spotlight-kicker">En ce moment à Rabat</span>
+          <span class="hero-spotlight-kicker">En ce moment</span>
           {% if next_ev and next_ev.countdown_label %}
           <span class="hero-spotlight-jj">{{ next_ev.countdown_label }}</span>
           {% endif %}
@@ -52,7 +61,7 @@
         {% else %}
         <a href="/evenements" class="hero-spotlight-event">
           <div class="hero-spotlight-event-meta">Agenda associatif</div>
-          <strong class="hero-spotlight-event-title">Découvrez les prochaines activités ANEM Rabat</strong>
+          <strong class="hero-spotlight-event-title">Découvrez nos prochaines activités</strong>
           <span class="hero-spotlight-more">Voir l'agenda &rarr;</span>
         </a>
         {% endif %}
