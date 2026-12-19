@@ -1,5 +1,5 @@
 /* Service Worker PWA — ANEM Rabat (Zéro écran blanc, gestion réseau 4G/hors-ligne, SWR rapide) */
-const CACHE_NAME = 'anem-rabat-pwa-v89';
+const CACHE_NAME = 'anem-rabat-pwa-v90';
 const CORE_ASSETS = [
   '/offline',
   '/static/css/main.css?v=76',
@@ -8,17 +8,7 @@ const CORE_ASSETS = [
   '/static/uploads/brand/logo-anem.webp',
   '/static/uploads/brand/icon-192.png?v=2',
 ];
-const WARM_PAGES = [
-  '/',
-  '/carte-sejour',
-  '/guide',
-  '/logement',
-  '/colis',
-  '/services',
-  '/evenements',
-  '/bureau',
-  '/contact',
-];
+const WARM_PAGES = [];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -124,15 +114,20 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/static/')) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
-        const cleanReq = url.searchParams.has('_r') ? new Request(url.origin + url.pathname) : req;
-        if (!url.searchParams.has('_r')) {
+        const retryVal = url.searchParams.get('_r');
+        const cleanUrl = new URL(url.href);
+        cleanUrl.searchParams.delete('_r');
+        const cleanReq = retryVal ? new Request(cleanUrl.href) : req;
+        if (!retryVal) {
           const cached = await cache.match(cleanReq);
           if (cached && isValidImageResponse(url.pathname, cached)) {
             return cached;
           }
         }
         try {
-          const res = await fetch(req, { cache: 'reload' });
+          const isForceReload = Boolean(retryVal && Number(retryVal) >= 2);
+          const targetReq = retryVal === '1' ? cleanReq : req;
+          const res = await fetch(targetReq, isForceReload ? { cache: 'reload' } : undefined);
           if (isValidImageResponse(url.pathname, res)) {
             event.waitUntil(cache.put(cleanReq, res.clone()));
           }
@@ -176,15 +171,12 @@ self.addEventListener('fetch', (event) => {
         return exactCached;
       }
 
-      // Page jamais en cache exact : attente réseau bornée (3,5 s), puis version chemin sans filtre, puis page /offline enrichie
-      const fresh = await fetchWithTimeout(req, 3500)
-        .then((res) => {
-          if (res && res.ok && (res.headers.get('content-type') || '').includes('text/html')) {
-            event.waitUntil(cache.put(req, res.clone()));
-          }
-          return res;
-        })
-        .catch(() => null);
+      // Page jamais en cache exact : réutilise directement networkPromise (3,5 s max), puis version chemin sans filtre, puis /offline
+      event.waitUntil(networkPromise);
+      const fresh = await Promise.race([
+        networkPromise,
+        new Promise((resolve) => setTimeout(() => resolve(null), 3500)),
+      ]);
 
       if (fresh) return fresh;
       if (pathCached) return pathCached;
