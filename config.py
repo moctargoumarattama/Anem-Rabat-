@@ -7,6 +7,7 @@ import hmac
 import os
 import re
 import secrets
+import time
 from pathlib import Path
 from urllib.parse import quote
 
@@ -65,6 +66,9 @@ def _env_int(name: str, default: int, minimum: int = 1) -> int:
     except ValueError:
         return default
 
+
+# Expiration automatique des sessions Admin & Trésorerie après inactivité (2 h par défaut)
+SESSION_IDLE_TIMEOUT_SECONDS = _env_int("SESSION_IDLE_TIMEOUT_SECONDS", 2 * 60 * 60, minimum=60)
 
 # Passerelle WhatsApp Baileys locale (127.0.0.1 uniquement, desactivee par defaut)
 WA_ENABLED = os.environ.get("WA_ENABLED", "false").strip().lower() in ("1", "true", "yes")
@@ -178,3 +182,38 @@ def verify_csrf_token(session: dict, submitted: str | None) -> bool:
     if not expected or not submitted:
         return False
     return hmac.compare_digest(str(expected), str(submitted))
+
+
+def mark_session_active(session: dict, now: float | None = None) -> None:
+    """Enregistre l'horodatage de dernière activité dans la session authentifiée."""
+    ts = int(time.time() if now is None else now)
+    session["last_activity_ts"] = ts
+
+
+def check_session_idle(session: dict, now: float | None = None) -> bool:
+    """Vérifie l'expiration par inactivité (2 h par défaut) avec fenêtre glissante.
+
+    Retourne True si la session est encore valide (et la rafraîchit si besoin),
+    ou False si le délai d'inactivité est dépassé (en purgeant les clés d'authentification).
+    """
+    ts = int(time.time() if now is None else now)
+    raw_last = session.get("last_activity_ts")
+    if raw_last is None:
+        session["last_activity_ts"] = ts
+        return True
+    try:
+        last_ts = int(raw_last)
+    except (TypeError, ValueError):
+        session.pop("admin_user", None)
+        session.pop("finance_user_id", None)
+        session.pop("last_activity_ts", None)
+        return False
+    if ts - last_ts > SESSION_IDLE_TIMEOUT_SECONDS:
+        session.pop("admin_user", None)
+        session.pop("finance_user_id", None)
+        session.pop("last_activity_ts", None)
+        return False
+    # Fenêtre glissante : on ne réécrit le cookie qu'au-delà de 60 s d'écart
+    if ts - last_ts >= 60:
+        session["last_activity_ts"] = ts
+    return True

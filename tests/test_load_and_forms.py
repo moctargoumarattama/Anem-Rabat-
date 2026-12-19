@@ -285,3 +285,74 @@ def test_all_public_forms_reliability_and_validation(load_env):
         assert conn.execute("SELECT COUNT(*) FROM travel_ads WHERE title = 'Rabat vers Niamey 15 kg'").fetchone()[0] == 1
         assert conn.execute("SELECT COUNT(*) FROM community_services WHERE business_name = 'Tresses & Coiffure Rabat'").fetchone()[0] == 1
         assert conn.execute("SELECT COUNT(*) FROM feedback WHERE message LIKE '%orientation en janvier%'").fetchone()[0] == 1
+
+
+def test_session_idle_timeout_and_sliding_window():
+    """Une session active se prolonge tant qu'on travaille, mais expire après 2 h d'inactivité."""
+    t0 = 1_800_000_000
+    sess = {"admin_user": "admin"}
+    config.mark_session_active(sess, now=t0)
+    assert sess["last_activity_ts"] == t0
+
+    # 1 h 30 plus tard : toujours actif et fenêtre glissante mise à jour
+    t1 = t0 + 90 * 60
+    assert config.check_session_idle(sess, now=t1) is True
+    assert sess["admin_user"] == "admin"
+    assert sess["last_activity_ts"] == t1
+
+    # Encore 1 h 30 après t1 (3 h après t0, mais 1 h 30 depuis t1) : toujours actif
+    t2 = t1 + 90 * 60
+    assert config.check_session_idle(sess, now=t2) is True
+    assert sess["last_activity_ts"] == t2
+
+    # 2 h + 5 s d'inactivité après t2 : expiration automatique et purge de la session
+    t3 = t2 + config.SESSION_IDLE_TIMEOUT_SECONDS + 5
+    assert config.check_session_idle(sess, now=t3) is False
+    assert "admin_user" not in sess
+    assert "last_activity_ts" not in sess
+
+    # Même comportement pour un compte Trésorerie
+    fin_sess = {"finance_user_id": 7}
+    config.mark_session_active(fin_sess, now=t0)
+    assert config.check_session_idle(fin_sess, now=t0 + config.SESSION_IDLE_TIMEOUT_SECONDS + 1) is False
+    assert "finance_user_id" not in fin_sess
+
+
+def test_admin_idle_expiration_and_tresorerie_switch(load_env, monkeypatch: pytest.MonkeyPatch):
+    """Un Admin connecté peut ouvrir /tresorerie/login, et sa session expire automatiquement après 2 h d'inactivité."""
+    import re
+    import routers.admin as admin_router
+
+    now_box = [1_800_000_000.0]
+    monkeypatch.setattr(config.time, "time", lambda: now_box[0])
+    test_pw = "TestAdminPass2026!"
+    monkeypatch.setattr(admin_router, "ADMIN_PASSWORD_HASH", config.hash_password(test_pw))
+
+    with TestClient(main.app) as client:
+        r_login = client.get("/admin/login")
+        assert r_login.status_code == 200
+        m = re.search(r'name="csrf_token"\s+value="([^"]+)"', r_login.text)
+        assert m
+        r_post = client.post(
+            "/admin/login",
+            data={
+                "username": config.ADMIN_USERNAME,
+                "password": test_pw,
+                "csrf_token": m.group(1),
+            },
+            follow_redirects=False,
+        )
+        assert r_post.status_code == 303
+        assert r_post.headers.get("location") == "/admin"
+
+        # 1 h 30 plus tard : session toujours active et /tresorerie/login accessible pour changer de compte
+        now_box[0] += 90 * 60
+        assert client.get("/admin", follow_redirects=False).status_code == 200
+        r_switch = client.get("/tresorerie/login", follow_redirects=False)
+        assert r_switch.status_code == 200
+
+        # 2 h + 10 s sans activité : session expirée automatiquement -> redirection /admin/login
+        now_box[0] += config.SESSION_IDLE_TIMEOUT_SECONDS + 10
+        r_expired = client.get("/admin", follow_redirects=False)
+        assert r_expired.status_code == 303
+        assert r_expired.headers.get("location") == "/admin/login"

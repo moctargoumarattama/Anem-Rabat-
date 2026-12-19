@@ -26,8 +26,11 @@ from config import (
     GEMINI_MODEL,
     SITE_URL,
     build_whatsapp_url,
+    check_session_idle,
+    ensure_csrf_token,
     format_whatsapp_display,
     hash_password,
+    mark_session_active,
     normalize_whatsapp,
     verify_csrf_token,
     verify_password,
@@ -111,7 +114,12 @@ def _page_url(base_path: str, page: int, **extra_params) -> str:
 
 
 def _is_authenticated(request: Request) -> bool:
-    return bool(request.session.get("admin_user"))
+    if not request.session.get("admin_user"):
+        return False
+    if not check_session_idle(request.session):
+        request.state.session_expired = True
+        return False
+    return True
 
 
 def _require_admin_redirect(request: Request) -> RedirectResponse | None:
@@ -121,7 +129,14 @@ def _require_admin_redirect(request: Request) -> RedirectResponse | None:
                 status_code=403,
                 detail="Accès réservé à l'administrateur du bureau. Utilisez l'espace Trésorerie (/tresorerie).",
             )
-        flash(request, "Veuillez vous connecter pour accéder à l'espace bureau.", "info")
+        if getattr(request.state, "session_expired", False):
+            flash(
+                request,
+                "Votre session a expiré après 2 heures d'inactivité. Veuillez vous reconnecter.",
+                "warning",
+            )
+        else:
+            flash(request, "Veuillez vous connecter pour accéder à l'espace bureau.", "info")
         return RedirectResponse("/admin/login", status_code=303)
     return None
 
@@ -234,8 +249,10 @@ async def admin_login_submit(
     if valid_user and valid_pass:
         with db_session() as conn:
             clear_admin_login_failures(conn, client_ip)
-        request.session.pop("finance_user_id", None)
+        request.session.clear()
         request.session["admin_user"] = ADMIN_USERNAME
+        mark_session_active(request.session)
+        ensure_csrf_token(request.session)
         flash(request, "Bienvenue dans l'espace bureau ANEM Rabat.", "success")
         return RedirectResponse("/admin", status_code=303)
 
@@ -262,7 +279,7 @@ async def admin_login_submit(
 @router.post("/logout")
 def admin_logout(request: Request, csrf_token: str = Form(...)):
     _check_csrf(request, csrf_token)
-    request.session.pop("admin_user", None)
+    request.session.clear()
     flash(request, "Vous avez été déconnecté(e).", "info")
     return RedirectResponse("/admin/login", status_code=303)
 

@@ -14,7 +14,9 @@ from fastapi.responses import FileResponse, RedirectResponse, Response
 
 import config
 from config import (
+    check_session_idle,
     ensure_csrf_token,
+    mark_session_active,
     verify_csrf_token,
     verify_password,
 )
@@ -102,14 +104,20 @@ def _check_csrf(request: Request, csrf_token: str) -> None:
 
 
 def _resolve_finance_actor(request: Request, conn) -> dict[str, Any] | None:
-    """Résout l'utilisateur finance courant en vérifiant systématiquement son état actif en base."""
+    """Résout l'utilisateur finance courant en vérifiant l'inactivité (2 h) et son état actif en base."""
     admin_user = request.session.get("admin_user")
     if admin_user:
+        if not check_session_idle(request.session):
+            request.state.session_expired = True
+            return None
         # L'administrateur consulte la trésorerie en lecture seule ; la saisie est réservée au compte trésorière dédié
         return make_actor(0, str(admin_user), "Administrateur (Lecture seule)", "lecture")
 
     fin_uid = request.session.get("finance_user_id")
     if not fin_uid:
+        return None
+    if not check_session_idle(request.session):
+        request.state.session_expired = True
         return None
     try:
         uid_int = int(fin_uid)
@@ -127,7 +135,14 @@ def _resolve_finance_actor(request: Request, conn) -> dict[str, Any] | None:
 def _require_viewer_redirect(request: Request, conn) -> tuple[dict[str, Any] | None, RedirectResponse | None]:
     actor = _resolve_finance_actor(request, conn)
     if actor is None:
-        flash(request, "Veuillez vous connecter à l'espace Trésorerie.", "info")
+        if getattr(request.state, "session_expired", False):
+            flash(
+                request,
+                "Votre session a expiré après 2 heures d'inactivité. Veuillez vous reconnecter.",
+                "warning",
+            )
+        else:
+            flash(request, "Veuillez vous connecter à l'espace Trésorerie.", "info")
         return None, RedirectResponse("/tresorerie/login", status_code=303)
     return actor, None
 
@@ -203,10 +218,13 @@ def _year_qs(year_id: int | None) -> str:
 
 @router.get("/login")
 def finance_login_page(request: Request):
-    with db_session() as conn:
-        actor = _resolve_finance_actor(request, conn)
-    if actor is not None:
-        return RedirectResponse("/tresorerie", status_code=303)
+    # Ne redirige automatiquement que si un compte Trésorerie dédié est déjà actif ;
+    # un Admin en lecture seule peut ainsi ouvrir /tresorerie/login pour basculer sur le compte Trésorière.
+    if request.session.get("finance_user_id"):
+        with db_session() as conn:
+            actor = _resolve_finance_actor(request, conn)
+        if actor is not None:
+            return RedirectResponse("/tresorerie", status_code=303)
     return render_page(
         request,
         "tresorerie/login.html",
@@ -269,6 +287,7 @@ async def finance_login_submit(
         # Isolation stricte : un login /tresorerie/login n'hérite jamais d'une session /admin
         request.session.clear()
         request.session["finance_user_id"] = int(user["id"])
+        mark_session_active(request.session)
         ensure_csrf_token(request.session)
         flash(request, f"Bienvenue {user['full_name']} dans l'espace Trésorerie.", "success")
         return RedirectResponse("/tresorerie", status_code=303)
