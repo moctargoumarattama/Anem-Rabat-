@@ -588,7 +588,7 @@ p:last-child { margin-bottom: 0; }
   height: 16px;
 }
 
-/* Clignotement doux 10 secondes du logo IA à l'ouverture de page */
+/* Clignotement continu du bouton IA dans la barre de navigation */
 @keyframes aiBtnPulse {
   0%, 100% {
     background-color: var(--brand-green);
@@ -613,22 +613,18 @@ p:last-child { margin-bottom: 0; }
   }
 }
 
-.header-ai-btn.is-ai-pulsing {
-  animation: aiBtnPulse 1.25s ease-in-out infinite;
+.header-ai-btn {
+  animation: aiBtnPulse 1.45s ease-in-out infinite;
 }
 
-.header-ai-btn.is-ai-pulsing .ui-icon {
-  animation: aiSparkleTwinkle 1.25s ease-in-out infinite;
+.header-ai-btn .ui-icon {
+  animation: aiSparkleTwinkle 1.45s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .header-ai-btn.is-ai-pulsing,
-  .header-ai-btn.is-ai-pulsing .ui-icon {
+  .header-ai-btn,
+  .header-ai-btn .ui-icon {
     animation: none !important;
-  }
-  .header-ai-btn.is-ai-pulsing {
-    background-color: var(--brand-orange);
-    border-color: var(--brand-orange);
   }
 }
 

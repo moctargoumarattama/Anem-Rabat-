@@ -2063,7 +2063,6 @@
     let closingForNav = false;
 
     const openAiModal = () => {
-      stopAiBlink();
       closeMobileMenu({ instant: true });
       lastFocusBeforeAi = document.activeElement instanceof HTMLElement ? document.activeElement : openAiBtn;
       closingForNav = false;
@@ -2076,25 +2075,6 @@
         });
       }
     };
-
-    // Clignotement doux du logo IA pendant 10 secondes dès l'ouverture de la page (après le preloader)
-    let aiBlinkStartTimer = null;
-    let aiBlinkStopTimer = null;
-    const stopAiBlink = () => {
-      window.clearTimeout(aiBlinkStartTimer);
-      window.clearTimeout(aiBlinkStopTimer);
-      if (openAiBtn) openAiBtn.classList.remove('is-ai-pulsing');
-    };
-    if (openAiBtn) {
-      const startDelay = preloader ? Number(preloader.dataset.duration || 2500) + 180 : 120;
-      aiBlinkStartTimer = window.setTimeout(() => {
-        if (!openAiBtn || aiModal.open) return;
-        openAiBtn.classList.add('is-ai-pulsing');
-        aiBlinkStopTimer = window.setTimeout(() => {
-          openAiBtn.classList.remove('is-ai-pulsing');
-        }, 10_000);
-      }, startDelay);
-    }
 
     if (drawerAiBtn) {
       drawerAiBtn.addEventListener('click', openAiModal);
