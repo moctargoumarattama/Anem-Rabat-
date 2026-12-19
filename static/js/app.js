@@ -3541,11 +3541,24 @@
     const flipCard = root.querySelector('[data-rec-flip-card]');
     if (flipCard && flipCard.dataset.flipBound !== '1') {
       flipCard.dataset.flipBound = '1';
+      const frontFace = flipCard.querySelector('.rec-flip-front');
       const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let flipTimer = null;
       const toggleFlip = () => {
+        if (frontFace) frontFace.style.transform = '';
+        if (reduceMotion) {
+          const flipped = flipCard.classList.toggle('is-flipped');
+          flipCard.setAttribute('aria-pressed', String(flipped));
+          return;
+        }
+        clearTimeout(flipTimer);
+        flipCard.classList.add('is-flipping');
+        void flipCard.offsetWidth;
         const flipped = flipCard.classList.toggle('is-flipped');
         flipCard.setAttribute('aria-pressed', String(flipped));
-        flipCard.style.transform = '';
+        flipTimer = setTimeout(() => {
+          flipCard.classList.remove('is-flipping');
+        }, 620);
       };
       flipCard.addEventListener('click', (e) => {
         if (e.target && e.target.closest && e.target.closest('button, a')) return;
@@ -3558,20 +3571,20 @@
           toggleFlip();
         }
       });
-      if (!reduceMotion && window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      if (frontFace && !reduceMotion && window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
         flipCard.addEventListener('pointermove', (e) => {
-          if (flipCard.classList.contains('is-flipped')) return;
+          if (flipCard.classList.contains('is-flipped') || flipCard.classList.contains('is-flipping')) return;
           const r = flipCard.getBoundingClientRect();
           const px = (e.clientX - r.left) / r.width;
           const py = (e.clientY - r.top) / r.height;
-          const rx = (0.5 - py) * 9;
-          const ry = (px - 0.5) * 11;
-          flipCard.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+          const rx = (0.5 - py) * 7;
+          const ry = (px - 0.5) * 9;
+          frontFace.style.transform = `perspective(1100px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
           flipCard.style.setProperty('--mx', `${Math.round(px * 100)}%`);
           flipCard.style.setProperty('--my', `${Math.round(py * 100)}%`);
         });
         flipCard.addEventListener('pointerleave', () => {
-          flipCard.style.transform = '';
+          frontFace.style.transform = '';
         });
       }
     }

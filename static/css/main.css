@@ -9150,11 +9150,10 @@ html.is-offline .admin-body .toast-region {
   color: #537066;
 }
 
-/* Scène 3D Recto / Verso */
+/* Scène 3D Recto / Verso (netteté native au repos, 3D GPU uniquement pendant le retournement) */
 .rec-flip-stage {
   width: 100%;
   max-width: 392px;
-  perspective: 1100px;
   margin: 0 auto 1.35rem;
 }
 
@@ -9162,8 +9161,6 @@ html.is-offline .admin-body .toast-region {
   position: relative;
   width: 100%;
   min-height: 224px;
-  transform-style: preserve-3d;
-  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
   cursor: pointer;
   outline: none;
   user-select: none;
@@ -9173,10 +9170,6 @@ html.is-offline .admin-body .toast-region {
 .rec-flip-card:focus-visible {
   box-shadow: 0 0 0 3px rgba(224, 82, 6, 0.45);
   border-radius: 20px;
-}
-
-.rec-flip-card.is-flipped {
-  transform: rotateY(180deg);
 }
 
 .rec-flip-face {
@@ -9195,6 +9188,52 @@ html.is-offline .admin-body .toast-region {
 .rec-flip-front {
   background: linear-gradient(135deg, #0A3C2C 0%, #136348 58%, #092E21 100%);
   border: 1px solid rgba(255, 255, 255, 0.18);
+  transform: none;
+}
+
+.rec-flip-back {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(145deg, #0E2F24 0%, #09221A 100%);
+  border: 1px solid #2A634E;
+  transform: perspective(1100px) rotateY(180deg);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* État retourné au repos : Verso net sans couche 3D résiduelle */
+.rec-flip-card.is-flipped:not(.is-flipping) .rec-flip-front {
+  transform: perspective(1100px) rotateY(-180deg);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.rec-flip-card.is-flipped:not(.is-flipping) .rec-flip-back {
+  transform: none;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+/* Pendant le retournement 3D : les 2 faces pivotent en perspective pure */
+.rec-flip-card.is-flipping .rec-flip-face {
+  visibility: visible;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rec-flip-card.is-flipping:not(.is-flipped) .rec-flip-front {
+  transform: perspective(1100px) rotateY(0deg);
+}
+
+.rec-flip-card.is-flipping:not(.is-flipped) .rec-flip-back {
+  transform: perspective(1100px) rotateY(180deg);
+}
+
+.rec-flip-card.is-flipping.is-flipped .rec-flip-front {
+  transform: perspective(1100px) rotateY(-180deg);
+}
+
+.rec-flip-card.is-flipping.is-flipped .rec-flip-back {
+  transform: perspective(1100px) rotateY(0deg);
 }
 
 .rec-flip-front::after {
@@ -9217,14 +9256,6 @@ html.is-offline .admin-body .toast-region {
 
 .rec-flip-card:hover .rec-card-shine {
   opacity: 1;
-}
-
-.rec-flip-back {
-  position: absolute;
-  inset: 0;
-  transform: rotateY(180deg);
-  background: linear-gradient(145deg, #0E2F24 0%, #09221A 100%);
-  border: 1px solid #2A634E;
 }
 
 .rec-id-ribbon {
@@ -9487,7 +9518,7 @@ html.is-offline .admin-body .toast-region {
     animation: recStrokeDraw 0.42s 0.2s ease forwards;
   }
   .rec-flip-stage {
-    animation: recCardIn 0.52s 0.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: recCardIn 0.45s 0.06s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
   .rec-flip-front::after {
     animation: recCardSweep 4.8s 1.2s ease-in-out infinite;
@@ -9509,8 +9540,8 @@ html.is-offline .admin-body .toast-region {
 }
 
 @keyframes recCardIn {
-  0% { transform: translateY(14px) scale(0.96); opacity: 0; }
-  100% { transform: translateY(0) scale(1); opacity: 1; }
+  0% { transform: translateY(12px); opacity: 0; }
+  100% { transform: none; opacity: 1; }
 }
 
 @keyframes recCardSweep {
