@@ -1602,6 +1602,15 @@ summary.btn::-webkit-details-marker {
   max-width: 640px;
 }
 
+.hero-clean-inner h1 {
+  font-size: clamp(1.38rem, 3vw, 2.18rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  max-width: 25ch;
+  margin-bottom: 0.65rem;
+}
+
 .hero-spotlight {
   display: flex;
   flex-direction: column;
