@@ -4157,12 +4157,10 @@
 
   const syncBannerCopyForPlatform = (platform) => {
     if (!pwaBannerSub) return;
-    if (platform === 'android') {
-      pwaBannerSub.textContent = 'Application Android · Installation directe en 1 clic';
-    } else if (platform === 'desktop') {
-      pwaBannerSub.textContent = 'Application ordinateur · Installation directe en 1 clic';
+    if (platform === 'ios') {
+      pwaBannerSub.textContent = "Partager → Sur l'écran d'accueil";
     } else {
-      pwaBannerSub.textContent = "Ajouter sur l'écran d'accueil (iPhone / iPad)";
+      pwaBannerSub.textContent = 'Accès direct en 1 clic';
     }
   };
 
