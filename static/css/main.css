@@ -5378,6 +5378,32 @@ dialog[open]::backdrop {
 @media (max-width: 640px) {
   .lightbox-stage.is-zoomed img { width: 215%; }
   .mv-btn-label { display: none; }
+  .lightbox-bar {
+    flex-wrap: wrap;
+    padding: 0.55rem 0.7rem;
+    gap: 0.45rem;
+  }
+  .lightbox-meta {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .lightbox-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.32rem;
+    min-width: 0;
+  }
+  #mv-wa {
+    margin-right: auto;
+    max-width: calc(100% - 175px);
+    min-width: 0;
+  }
+  #mv-wa-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 .lightbox-nav {
@@ -10702,11 +10728,14 @@ html.is-offline .admin-body .toast-region {
   gap: 0.55rem;
   margin: 0;
   flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .gal-album-select {
   min-height: 36px;
-  max-width: 290px;
+  min-width: 0;
+  max-width: min(290px, 100%);
   padding: 0.34rem 2rem 0.34rem 0.75rem;
   border-radius: 10px;
   border: 1px solid #D1E1D9;
@@ -11003,10 +11032,13 @@ html.is-offline .admin-body .toast-region {
   }
   .gal-album-form {
     width: 100%;
+    min-width: 0;
   }
   .gal-album-select {
-    flex: 1 1 auto;
-    max-width: none;
+    flex: 1 1 0%;
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
   }
   .gal-seg {
     width: 100%;
