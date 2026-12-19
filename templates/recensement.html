@@ -129,6 +129,17 @@
           <input type="text" id="rec-website" name="website" tabindex="-1" autocomplete="off">
         </div>
 
+        <!-- Barre de progression douce (mise à jour en direct) -->
+        <div class="rec-progress" data-rec-progress aria-live="polite">
+          <div class="rec-progress-row">
+            <span class="rec-progress-label" data-rec-progress-label>0 / 7 complétés</span>
+            <span class="rec-progress-pct" data-rec-progress-pct>0 %</span>
+          </div>
+          <div class="rec-progress-track" aria-hidden="true">
+            <span class="rec-progress-fill" data-rec-progress-fill style="width: 0%"></span>
+          </div>
+        </div>
+
         <!-- Bloc 1 : Identité & Contact -->
         <div class="rec-step">
           <div class="rec-step-head">

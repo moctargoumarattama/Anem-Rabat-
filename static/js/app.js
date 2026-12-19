@@ -3425,6 +3425,54 @@
           required: false,
         },
       };
+      const progressBox = recForm.querySelector('[data-rec-progress]');
+      const progressLabel = recForm.querySelector('[data-rec-progress-label]');
+      const progressPct = recForm.querySelector('[data-rec-progress-pct]');
+      const progressFill = recForm.querySelector('[data-rec-progress-fill]');
+
+      const updateRecProgress = () => {
+        if (!progressBox) return;
+        const firstVal = (recForm.querySelector('#rec-first')?.value || '').trim();
+        const lastVal = (recForm.querySelector('#rec-last')?.value || '').trim();
+        const waVal = (recForm.querySelector('#rec-wa')?.value || '').replace(/\D+/g, '');
+        const emailEl = recForm.querySelector('#rec-email');
+        const emailVal = (emailEl?.value || '').trim();
+        const emailOk = Boolean(emailVal && emailEl && emailEl.checkValidity() && emailVal.includes('@') && emailVal.split('@')[1]?.includes('.'));
+        const statusChecked = Boolean(recForm.querySelector('input[name="profile_status"]:checked'));
+        const housingChecked = Boolean(recForm.querySelector('input[name="housing_type"]:checked'));
+        const districtVal = (recForm.querySelector('#rec-district')?.value || '').trim();
+
+        const checks = [
+          firstVal.length >= 2,
+          lastVal.length >= 2,
+          waVal.length >= 8,
+          emailOk,
+          statusChecked,
+          housingChecked,
+          districtVal.length >= 2,
+        ];
+        if (schoolInput && schoolInput.required) {
+          checks.push((schoolInput.value || '').trim().length >= 2);
+        }
+        if (fieldInput && fieldInput.required) {
+          checks.push((fieldInput.value || '').trim().length >= 2);
+        }
+
+        const total = checks.length;
+        const done = checks.filter(Boolean).length;
+        const pct = total ? Math.round((done / total) * 100) : 0;
+        const complete = done === total && total > 0;
+
+        progressBox.classList.toggle('is-complete', complete);
+        if (progressLabel) {
+          progressLabel.textContent = complete
+            ? `✓ ${done} / ${total} complétés — prêt à valider`
+            : `${done} / ${total} complétés`;
+        }
+        if (progressPct) progressPct.textContent = `${pct} %`;
+        if (progressFill) progressFill.style.width = `${pct}%`;
+      };
+
       const syncStatusFields = (status) => {
         const cfg = labelsByStatus[status] || {
           school: 'École / Faculté',
@@ -3458,6 +3506,7 @@
           fieldReq.classList.toggle('muted-small', !isReq);
           fieldReq.setAttribute('aria-hidden', isReq ? 'true' : 'false');
         }
+        updateRecProgress();
       };
       let checkedStatus = '';
       recForm.querySelectorAll('input[name="profile_status"]').forEach((radio) => {
@@ -3467,6 +3516,46 @@
         if (radio.checked) checkedStatus = radio.value;
       });
       syncStatusFields(checkedStatus);
+
+      recForm.addEventListener('input', (e) => {
+        const wrap = e.target && e.target.closest ? e.target.closest('.is-missing-focus') : null;
+        if (wrap) wrap.classList.remove('is-missing-focus');
+        updateRecProgress();
+      });
+      recForm.addEventListener('change', (e) => {
+        const wrap = e.target && e.target.closest ? e.target.closest('.is-missing-focus') : null;
+        if (wrap) wrap.classList.remove('is-missing-focus');
+        updateRecProgress();
+      });
+      // Met à jour la jauge si un brouillon local vient d'être restauré
+      window.setTimeout(updateRecProgress, 80);
+
+      // Défilement doux automatique vers le premier champ obligatoire manquant
+      let invalidCycle = false;
+      recForm.addEventListener('invalid', (e) => {
+        e.preventDefault();
+        if (invalidCycle) return;
+        invalidCycle = true;
+        window.requestAnimationFrame(() => { invalidCycle = false; });
+
+        const field = e.target;
+        const wrap = (field && field.closest) ? (field.closest('.field, .cs-fieldset') || field) : null;
+        if (wrap) {
+          wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          wrap.classList.remove('is-missing-focus');
+          void wrap.offsetWidth;
+          wrap.classList.add('is-missing-focus');
+          window.setTimeout(() => wrap.classList.remove('is-missing-focus'), 2400);
+          const lbl = wrap.querySelector('label, legend');
+          const cleanName = lbl
+            ? lbl.textContent.replace('*', '').replace('(optionnel)', '').trim()
+            : 'obligatoire';
+          showToast(`Veuillez compléter le champ « ${cleanName} ».`, 'warning', { forceImmediate: true });
+        }
+        if (field && typeof field.focus === 'function') {
+          try { field.focus({ preventScroll: true }); } catch {}
+        }
+      }, true);
     }
   }
 

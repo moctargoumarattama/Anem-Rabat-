@@ -8968,6 +8968,79 @@ html.is-offline .admin-body .toast-region {
   gap: 1.2rem;
 }
 
+/* Barre de progression douce en haut du formulaire */
+.rec-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  padding: 0.68rem 0.85rem;
+  border-radius: 13px;
+  background: #F6FAF8;
+  border: 1px solid #E1ECE6;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.rec-progress.is-complete {
+  background: #EAF7F0;
+  border-color: #B9DFCC;
+}
+
+.rec-progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.rec-progress-label {
+  color: #2B4E42;
+}
+
+.rec-progress.is-complete .rec-progress-label {
+  color: #0D6442;
+}
+
+.rec-progress-pct {
+  color: #5C786E;
+  font-variant-numeric: tabular-nums;
+}
+
+.rec-progress.is-complete .rec-progress-pct {
+  color: #0D6442;
+}
+
+.rec-progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: #DDEAE3;
+  overflow: hidden;
+}
+
+.rec-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0F6B4F 0%, #189C62 100%);
+  transition: width 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Mise en évidence douce d'un champ obligatoire manquant */
+.rec-form-card .field.is-missing-focus,
+.rec-form-card .cs-fieldset.is-missing-focus {
+  border-radius: 12px;
+  box-shadow: 0 0 0 3px rgba(224, 82, 6, 0.22);
+  background: #FFF9F5;
+  padding: 0.45rem;
+  margin: -0.45rem;
+  transition: box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.rec-form-card .field.is-missing-focus input {
+  border-color: var(--brand-orange);
+}
+
 .rec-step {
   display: flex;
   flex-direction: column;
