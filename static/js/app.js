@@ -21,30 +21,6 @@
       preloader.classList.add('is-leaving');
       window.setTimeout(() => preloader.remove(), 420);
     }, remaining);
-
-    // Pré-chauffe les pages du menu APRÈS le chargement complet des photos (séquentiel, zéro saturation réseau)
-    const conn = navigator.connection;
-    const saveData = Boolean(conn && conn.saveData);
-    const slowConn = Boolean(conn && (conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g'));
-    if (!saveData && !slowConn) {
-      const startWarmup = () => {
-        const navUrls = Array.from(document.querySelectorAll('#primary-menu a[href]'))
-          .map((a) => a.href)
-          .filter((href) => href !== window.location.href);
-        let idx = 0;
-        const step = () => {
-          if (idx >= navUrls.length) return;
-          prefetchUrl(navUrls[idx++]);
-          window.setTimeout(step, 350);
-        };
-        window.setTimeout(step, 700);
-      };
-      if (document.readyState === 'complete') {
-        startWarmup();
-      } else {
-        window.addEventListener('load', startWarmup, { once: true });
-      }
-    }
   }
 
   // =========================================================================
@@ -877,7 +853,10 @@
 
   function prefetchUrl(rawHref, { force = false } = {}) {
     if (!spaEnabled || !isEligibleUrl(rawHref)) return;
-    if (navigator.onLine === false || (!force && isSaveDataOr2g())) return;
+    if (navigator.onLine === false) return;
+    const conn = navigator.connection;
+    if (conn && (conn.saveData || conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g')) return;
+    if (!force && isSaveDataOr2g()) return;
     const url = new URL(rawHref, window.location.origin);
     const key = cacheKey(url);
     const existing = getCacheEntry(url);
