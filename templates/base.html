@@ -10,6 +10,13 @@
 
   <!-- Favicon & PWA (Android, iPhone/iPad, Ordinateur) -->
   <link rel="manifest" href="/manifest.webmanifest">
+  <script>
+    window.__anemDeferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      window.__anemDeferredInstallPrompt = e;
+    });
+  </script>
   <link rel="icon" href="/static/uploads/brand/favicon.ico?v=2" sizes="any">
   <link rel="icon" type="image/png" sizes="192x192" href="/static/uploads/brand/icon-192.png?v=2">
   <link rel="apple-touch-icon" sizes="180x180" href="/static/uploads/brand/apple-touch-icon.png?v=2">
@@ -282,7 +289,7 @@
       <img src="/static/uploads/brand/icon-192.png?v=2" alt="" width="40" height="40" loading="lazy" fetchpriority="low" decoding="async" class="pwa-banner-icon">
       <div class="pwa-banner-copy">
         <strong>Installer ANEM Rabat</strong>
-        <span>Accès direct sur votre écran d'accueil</span>
+        <span id="pwa-banner-sub">Accès direct sur votre écran d'accueil</span>
       </div>
       <div class="pwa-banner-actions">
         <button type="button" class="btn btn-hero btn-xs" id="pwa-banner-action">Installer</button>
@@ -595,7 +602,7 @@
   {% include "_ui_overlays.html" %}
 
   <script src="/static/js/checklist.js?v=12" defer></script>
-  <script src="/static/js/app.js?v=60" defer></script>
+  <script src="/static/js/app.js?v=61" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

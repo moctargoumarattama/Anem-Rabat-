@@ -4046,6 +4046,7 @@
 
   const isStandalone =
     window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia('(display-mode: window-controls-overlay)').matches ||
     window.navigator.standalone === true;
 
   if (isStandalone) {
@@ -4054,18 +4055,27 @@
 
   const detectPlatform = () => {
     const ua = (navigator.userAgent || '').toLowerCase();
-    const isIOS = /iphone|ipad|ipod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const uadPlatform = (navigator.userAgentData && navigator.userAgentData.platform || '').toLowerCase();
+    const isIOS =
+      /iphone|ipad|ipod/.test(ua) ||
+      uadPlatform === 'ios' ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     if (isIOS) return 'ios';
-    if (/android/.test(ua)) return 'android';
+    if (/android/.test(ua) || uadPlatform === 'android') return 'android';
     return 'desktop';
   };
 
-  let deferredInstallPrompt = null;
+  const currentPlatform = detectPlatform();
+  document.documentElement.dataset.platform = currentPlatform;
+
+  // Récupère l'événement natif même s'il a été émis avant le chargement différé de app.js
+  let deferredInstallPrompt = window.__anemDeferredInstallPrompt || null;
   const pwaModal = document.getElementById('pwa-install-modal');
   const pwaGuideIos = document.getElementById('pwa-guide-ios');
   const pwaGuideFallback = document.getElementById('pwa-guide-fallback');
   const pwaFallbackText = document.getElementById('pwa-fallback-text');
   const pwaBanner = document.getElementById('pwa-banner');
+  const pwaBannerSub = document.getElementById('pwa-banner-sub');
   const pwaBannerAction = document.getElementById('pwa-banner-action');
   const pwaBannerClose = document.getElementById('pwa-banner-close');
 
@@ -4088,28 +4098,39 @@
     pwaModal.showModal();
   };
 
-  // Sur Android & PC : installation native DIRECTE en 1 clic (sans modale d'instructions).
-  // Sur iPhone / iPad uniquement : ouvre la jolie affiche 3 étapes Safari.
+  // Sur Android & PC : installation native DIRECTE au clic (sans modale intermédiaire).
+  // Sur iPhone / iPad uniquement : ouvre la jolie affiche 3 étapes Safari (Apple bloque l'installation auto).
   const handleInstallClick = async () => {
     const platform = detectPlatform();
     closeMobileMenu();
 
-    if (platform === 'ios') {
-      openPwaModalForDevice('ios');
-      return;
-    }
-
-    if (deferredInstallPrompt) {
+    const promptEvent = deferredInstallPrompt || window.__anemDeferredInstallPrompt;
+    if (promptEvent) {
+      deferredInstallPrompt = null;
+      window.__anemDeferredInstallPrompt = null;
+      if (pwaBannerAction) pwaBannerAction.disabled = true;
       try {
-        deferredInstallPrompt.prompt();
-        await deferredInstallPrompt.userChoice;
+        await promptEvent.prompt();
+        const choice = await promptEvent.userChoice;
         bannerDismissed = true;
         if (pwaBanner) pwaBanner.hidden = true;
+        if (choice && choice.outcome === 'accepted') {
+          document.documentElement.classList.add('is-pwa-installed');
+          showToast("L'application ANEM Rabat s'ajoute sur votre appareil.", 'success', {
+            title: 'Installation lancée',
+            forceImmediate: true,
+          });
+        }
       } catch {
         openPwaModalForDevice(platform);
       } finally {
-        deferredInstallPrompt = null;
+        if (pwaBannerAction) pwaBannerAction.disabled = false;
       }
+      return;
+    }
+
+    if (platform === 'ios') {
+      openPwaModalForDevice('ios');
       return;
     }
 
@@ -4122,14 +4143,38 @@
   // Si l'utilisateur clique sur ×, le popup se ferme pour la navigation en cours et reviendra à la prochaine visite.
   let splashReady = false;
   let bannerDismissed = false;
+  let alreadyInstalledRelated = false;
+
+  if (typeof navigator.getInstalledRelatedApps === 'function' && !isStandalone) {
+    navigator.getInstalledRelatedApps().then((apps) => {
+      if (Array.isArray(apps) && apps.length > 0) {
+        alreadyInstalledRelated = true;
+        document.documentElement.classList.add('is-pwa-installed');
+        if (pwaBanner) pwaBanner.hidden = true;
+      }
+    }).catch(() => {});
+  }
+
+  const syncBannerCopyForPlatform = (platform) => {
+    if (!pwaBannerSub) return;
+    if (platform === 'android') {
+      pwaBannerSub.textContent = 'Application Android · Installation directe en 1 clic';
+    } else if (platform === 'desktop') {
+      pwaBannerSub.textContent = 'Application ordinateur · Installation directe en 1 clic';
+    } else {
+      pwaBannerSub.textContent = "Ajouter sur l'écran d'accueil (iPhone / iPad)";
+    }
+  };
 
   const maybeShowBanner = () => {
-    if (!pwaBanner || !splashReady || bannerDismissed || isStandalone || !isPublicScope) return;
+    if (!pwaBanner || !splashReady || bannerDismissed || isStandalone || alreadyInstalledRelated || !isPublicScope) return;
     if (document.documentElement.classList.contains('is-pwa-installed')) return;
     const platform = detectPlatform();
-    // Sur iPhone/iPad : toujours proposer (Safari bloque beforeinstallprompt)
-    // Sur Android/PC : afficher uniquement si l'installation native 1 clic est prête
-    if (platform === 'ios' || deferredInstallPrompt) {
+    const hasNativePrompt = Boolean(deferredInstallPrompt || window.__anemDeferredInstallPrompt);
+    // Sur Android & PC : afficher uniquement quand l'installation native 1 clic est prête
+    // Sur iPhone / iPad : proposer le guide Safari (Apple ne déclenche jamais beforeinstallprompt)
+    if (hasNativePrompt || platform === 'ios') {
+      syncBannerCopyForPlatform(hasNativePrompt && platform === 'ios' ? 'desktop' : platform);
       pwaBanner.hidden = false;
     }
   };
@@ -4137,11 +4182,13 @@
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
+    window.__anemDeferredInstallPrompt = e;
     maybeShowBanner();
   });
 
   window.addEventListener('appinstalled', () => {
     deferredInstallPrompt = null;
+    window.__anemDeferredInstallPrompt = null;
     document.documentElement.classList.add('is-pwa-installed');
     if (pwaBanner) pwaBanner.hidden = true;
     if (pwaModal && pwaModal.open) pwaModal.close();
