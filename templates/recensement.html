@@ -2,17 +2,17 @@
 {% import "_icons.html" as ico %}
 
 {% block content %}
-<section class="l-hero">
+<section class="l-hero rec-hero">
   <div class="container">
     <div class="l-hero-row">
       <div class="l-hero-copy">
         <div class="l-hero-kicker-row">
-          <span class="l-kicker">Communauté nigérienne à Rabat</span>
-          <span class="l-count-pill">Rapide · 20 secondes</span>
+          <span class="l-kicker">Communauté ANEM Rabat</span>
+          <span class="l-count-pill">20 secondes</span>
         </div>
-        <h1>Recensement ANEM Rabat</h1>
+        <h1>Recensement</h1>
         <p class="l-hero-lead">
-          Étudiant(e), stagiaire ou travailleur à Rabat, Salé ou Témara ? Enregistrez-vous et recevez votre identifiant membre.
+          Étudiant(e), stagiaire ou travailleur à Rabat, Salé ou Témara ? Inscrivez-vous pour obtenir votre identifiant membre.
         </p>
       </div>
     </div>
@@ -25,10 +25,7 @@
     <div class="rec-done-wrap" role="status">
       <div class="rec-done-card">
         <div class="rec-done-check" aria-hidden="true">✓</div>
-        <h2>Merci{% if member_name %} {{ member_name }}{% endif %} ! Votre inscription est enregistrée.</h2>
-        <p class="rec-done-sub">
-          Vos coordonnées ont été transmises en toute confidentialité au Bureau Exécutif ANEM Rabat.
-        </p>
+        <h2>Merci{% if member_name %} {{ member_name }}{% endif %} ! Inscription enregistrée.</h2>
 
         {% if member_code %}
         <div class="rec-id-card">
@@ -49,7 +46,8 @@
             <button
               type="button"
               class="rec-copy-btn"
-              onclick="(async(btn)=>{const code='{{ member_code }}';let ok=false;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(code);ok=true;}}catch{}if(!ok){try{const t=document.createElement('textarea');t.value=code;t.setAttribute('readonly','');t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();ok=document.execCommand('copy');t.remove();}catch{}}btn.textContent=ok?'Copié ✓':'Sélectionnez';setTimeout(()=>btn.textContent='Copier',2000);})(this)"
+              data-copy="{{ member_code }}"
+              aria-label="Copier l'identifiant {{ member_code }}"
             >Copier</button>
           </div>
           {% if member_name %}
@@ -77,44 +75,45 @@
       </div>
     </div>
     {% else %}
+    <div class="rec-mobile-strip" aria-label="Informations clés">
+      <span>20 secondes</span>
+      <span aria-hidden="true">·</span>
+      <span>Confidentiel</span>
+      <span aria-hidden="true">·</span>
+      <span>ID ANEM immédiat</span>
+    </div>
+
     <div class="rec-layout">
-      <!-- Colonne gauche : Carte de présentation rassurante + aperçu d'identifiant -->
-      <aside class="rec-aside" aria-label="Pourquoi se recenser">
+      <!-- Colonne gauche (PC uniquement) : aperçu de la carte membre sans répétition -->
+      <aside class="rec-aside" aria-label="Aperçu de la carte membre">
         <div class="rec-intro-card">
           <div class="rec-intro-head">
             <img src="/static/uploads/brand/logo-anem.webp" alt="ANEM Rabat" width="42" height="42">
             <div>
               <strong>ANEM Rabat</strong>
-              <span>Recensement officiel</span>
+              <span>Carte membre</span>
             </div>
           </div>
 
           <div class="rec-id-preview" aria-hidden="true">
-            <small>Votre identifiant personnel</small>
+            <small>Aperçu</small>
             <strong>ANEM-00XX</strong>
-            <span>Généré automatiquement après validation</span>
+            <span>Généré dès validation</span>
           </div>
 
           <ul class="rec-benefits">
             <li>
               <span class="rec-ben-num">1</span>
               <div>
-                <strong>Identifiant unique</strong>
-                <span>Utilisé pour vos cotisations, reçus et inscriptions aux activités.</span>
+                <strong>Un seul identifiant</strong>
+                <span>Cotisations, reçus et inscriptions aux activités.</span>
               </div>
             </li>
             <li>
               <span class="rec-ben-num">2</span>
               <div>
-                <strong>Entraide &amp; informations clés</strong>
-                <span>Permet au bureau d'accompagner la communauté à Rabat, Salé et Témara.</span>
-              </div>
-            </li>
-            <li>
-              <span class="rec-ben-num">3</span>
-              <div>
                 <strong>100 % confidentiel</strong>
-                <span>Données réservées au Bureau Exécutif, jamais publiées.</span>
+                <span>Réservé au Bureau Exécutif, jamais publié.</span>
               </div>
             </li>
           </ul>
@@ -242,7 +241,7 @@
           Valider mon recensement &rarr;
         </button>
         <p class="rec-privacy">
-          Confidentiel — réservé au Bureau Exécutif ANEM Rabat. Une seule inscription par personne (WhatsApp et email uniques).
+          Une seule inscription par personne (WhatsApp et email uniques).
         </p>
       </form>
     </div>

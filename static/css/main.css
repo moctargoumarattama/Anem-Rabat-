@@ -8796,8 +8796,25 @@ html.is-offline .admin-body .toast-region {
 }
 
 /* =========================================================================
-   Page /recensement — 2 colonnes équilibrées + Carte Membre ANEM digitale
+   Page /recensement — 2 colonnes équilibrées sur PC, formulaire direct sur mobile
    ========================================================================= */
+.rec-mobile-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.5rem;
+  margin-bottom: 0.85rem;
+  padding: 0.52rem 0.85rem;
+  border-radius: 12px;
+  background: #EAF5EF;
+  border: 1px solid #CBE2D5;
+  color: var(--brand-green-dark);
+  font-size: 0.8rem;
+  font-weight: 750;
+  text-align: center;
+}
+
 .rec-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -8805,9 +8822,25 @@ html.is-offline .admin-body .toast-region {
   align-items: start;
 }
 
+@media (max-width: 959px) {
+  .rec-aside {
+    display: none;
+  }
+  .rec-hero {
+    padding-block: 1.05rem 0.9rem;
+  }
+  .rec-hero .l-hero-lead {
+    margin-top: 0.25rem;
+    font-size: 0.88rem;
+  }
+}
+
 @media (min-width: 960px) {
+  .rec-mobile-strip {
+    display: none;
+  }
   .rec-layout {
-    grid-template-columns: minmax(290px, 360px) minmax(0, 1fr);
+    grid-template-columns: minmax(290px, 350px) minmax(0, 1fr);
     gap: 1.75rem;
   }
   .rec-aside {
