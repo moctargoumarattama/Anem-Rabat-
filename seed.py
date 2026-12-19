@@ -576,6 +576,35 @@ def seed_all() -> None:
                 seed_housing,
             )
 
+        # Photos d'exemple pour les logements de démonstration (uniquement si l'annonce existe sans média)
+        demo_housing_photos = [
+            ("Chambre en colocation calme proche Tramway", "demo-coloc-agdal.webp"),
+            ("Place en colocation étudiante (filles uniquement)", "demo-coloc-hassan.webp"),
+            ("Studio meublé proche Faculté des Sciences & Madinat Al Irfane", "demo-studio-irfane.webp"),
+        ]
+        for h_title, fname in demo_housing_photos:
+            photo_url = _existing_upload("housing", fname)
+            if not photo_url:
+                continue
+            row_h = conn.execute(
+                "SELECT id FROM housing_listings WHERE title = ? ORDER BY id ASC LIMIT 1",
+                (h_title,),
+            ).fetchone()
+            if not row_h:
+                continue
+            has_media = conn.execute(
+                "SELECT 1 FROM housing_media WHERE listing_id = ? LIMIT 1",
+                (row_h["id"],),
+            ).fetchone()
+            if not has_media:
+                conn.execute(
+                    """
+                    INSERT INTO housing_media (listing_id, media_type, file_path, width, height)
+                    VALUES (?, 'image', ?, 1200, 675)
+                    """,
+                    (row_h["id"], photo_url),
+                )
+
         # 6. Galerie classée par année (2025 & 2024)
         if conn.execute("SELECT COUNT(*) FROM gallery_albums").fetchone()[0] == 0:
             cur_2025 = conn.execute(
@@ -706,7 +735,7 @@ def seed_all() -> None:
                     "Agdal",
                     "Dès 35 DH / plat",
                     "Dambou, riz gras, massa, jus de bissap et gingembre faits maison sur commande le week-end. Livraison possible à Agdal et Al Irfane.",
-                    "",
+                    _existing_upload("services", "demo-plats-nigeriens.webp"),
                     "212611000021",
                     "approved",
                 ),
@@ -716,7 +745,7 @@ def seed_all() -> None:
                     "Al Irfane",
                     "À partir de 100 DH",
                     "Tresses collées, box braids, vanilles et entretien cheveux naturels sur rendez-vous près de la Cité Internationale.",
-                    "",
+                    _existing_upload("services", "demo-coiffure-afro.webp"),
                     "212611000022",
                     "approved",
                 ),
@@ -726,7 +755,7 @@ def seed_all() -> None:
                     "Hassan",
                     "À partir de 80 DH",
                     "Installation Windows/Linux, nettoyage PC lent, récupération de fichiers, pack Office et outils d'ingénierie pour étudiants.",
-                    "",
+                    _existing_upload("services", "demo-depannage-pc.webp"),
                     "212611000023",
                     "approved",
                 ),
@@ -740,6 +769,24 @@ def seed_all() -> None:
                 """,
                 demo_services,
             )
+
+        # Complète les photos des services de démonstration si existants sans image
+        demo_service_photos = [
+            ("Saveurs du Niger à Rabat", "demo-plats-nigeriens.webp"),
+            ("Tresses & Coiffure Afro Étudiante", "demo-coiffure-afro.webp"),
+            ("Dépannage PC & Installation Logiciels", "demo-depannage-pc.webp"),
+        ]
+        for s_name, fname in demo_service_photos:
+            photo_url = _existing_upload("services", fname)
+            if photo_url:
+                conn.execute(
+                    """
+                    UPDATE community_services
+                    SET image_path = ?
+                    WHERE business_name = ? AND COALESCE(TRIM(image_path), '') = ''
+                    """,
+                    (photo_url, s_name),
+                )
 
 
 if __name__ == "__main__":

@@ -19,8 +19,10 @@ data/finance_receipts/
 
 # Médias uploadés dynamiquement par les utilisateurs / tests locaux
 static/uploads/housing/*
+!static/uploads/housing/demo-*.webp
 static/uploads/events/*
 static/uploads/services/*
+!static/uploads/services/demo-*.webp
 static/uploads/videos/*
 !static/uploads/.gitkeep
 !static/uploads/videos/aes.mp4
