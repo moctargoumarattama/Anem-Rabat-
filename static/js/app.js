@@ -3536,6 +3536,66 @@
         }
       }, true);
     }
+
+    // 5u. Carte membre 3D Recto / Verso + mini-confettis légers sur /recensement?ok=1
+    const flipCard = root.querySelector('[data-rec-flip-card]');
+    if (flipCard && flipCard.dataset.flipBound !== '1') {
+      flipCard.dataset.flipBound = '1';
+      const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const toggleFlip = () => {
+        const flipped = flipCard.classList.toggle('is-flipped');
+        flipCard.setAttribute('aria-pressed', String(flipped));
+        flipCard.style.transform = '';
+      };
+      flipCard.addEventListener('click', (e) => {
+        if (e.target && e.target.closest && e.target.closest('button, a')) return;
+        toggleFlip();
+      });
+      flipCard.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          if (e.target && e.target.closest && e.target.closest('button, a')) return;
+          e.preventDefault();
+          toggleFlip();
+        }
+      });
+      if (!reduceMotion && window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+        flipCard.addEventListener('pointermove', (e) => {
+          if (flipCard.classList.contains('is-flipped')) return;
+          const r = flipCard.getBoundingClientRect();
+          const px = (e.clientX - r.left) / r.width;
+          const py = (e.clientY - r.top) / r.height;
+          const rx = (0.5 - py) * 9;
+          const ry = (px - 0.5) * 11;
+          flipCard.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+          flipCard.style.setProperty('--mx', `${Math.round(px * 100)}%`);
+          flipCard.style.setProperty('--my', `${Math.round(py * 100)}%`);
+        });
+        flipCard.addEventListener('pointerleave', () => {
+          flipCard.style.transform = '';
+        });
+      }
+    }
+
+    const confettiAnchor = root.querySelector('[data-rec-confetti]');
+    if (confettiAnchor && confettiAnchor.dataset.burstDone !== '1') {
+      confettiAnchor.dataset.burstDone = '1';
+      const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!reduceMotion) {
+        const colors = ['#E05206', '#15803D', '#F59E0B', '#34D399', '#FFFFFF'];
+        for (let i = 0; i < 14; i += 1) {
+          const dot = document.createElement('span');
+          dot.className = 'rec-confetti-dot';
+          const angle = (Math.PI * 2 * i) / 14 + (i % 2 ? 0.14 : -0.1);
+          const dist = 36 + (i % 4) * 12;
+          dot.style.setProperty('--tx', `${Math.round(Math.cos(angle) * dist)}px`);
+          dot.style.setProperty('--ty', `${Math.round(Math.sin(angle) * dist - 6)}px`);
+          dot.style.setProperty('--rot', `${(i % 2 ? 1 : -1) * (90 + i * 15)}deg`);
+          dot.style.background = colors[i % colors.length];
+          confettiAnchor.appendChild(dot);
+          window.setTimeout(() => dot.remove(), 1050);
+        }
+      }
+    }
   }
 
   // =========================================================================

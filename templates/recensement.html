@@ -2,6 +2,7 @@
 {% import "_icons.html" as ico %}
 
 {% block content %}
+{% if not done %}
 <section class="l-hero rec-hero">
   <div class="container">
     <div class="l-hero-row">
@@ -18,42 +19,102 @@
     </div>
   </div>
 </section>
+{% endif %}
 
-<section class="section section--tight l-listing-section">
+<section class="section section--tight l-listing-section {% if done %}rec-done-section{% endif %}">
   <div class="container">
     {% if done %}
     <div class="rec-done-wrap" role="status">
       <div class="rec-done-card">
-        <div class="rec-done-check" aria-hidden="true">✓</div>
-        <h2>Merci{% if member_name %} {{ member_name }}{% endif %} ! Inscription enregistrée.</h2>
+        <div class="rec-done-badge-wrap" data-rec-confetti>
+          <span class="rec-done-check" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+              <path class="rec-check-path" d="M5 13l4 4L19 7"/>
+            </svg>
+          </span>
+        </div>
+
+        <h1 class="rec-done-title">Bienvenue{% if member_name %} {{ member_name }}{% endif %} !</h1>
+        <p class="rec-done-sub">
+          Inscription confirmée{% if member_code %} · Touchez la carte pour la retourner{% endif %}
+        </p>
 
         {% if member_code %}
-        <div class="rec-id-card">
-          <div class="rec-id-ribbon" aria-hidden="true">
-            <span class="ribbon-orange"></span>
-            <span class="ribbon-white"></span>
-            <span class="ribbon-green"></span>
-          </div>
-          <div class="rec-id-head">
-            <img src="/static/uploads/brand/logo-anem.webp" alt="" width="34" height="34">
-            <div>
-              <strong>ANEM Rabat</strong>
-              <span>Identifiant membre officiel</span>
+        <div class="rec-flip-stage">
+          <div
+            class="rec-flip-card"
+            data-rec-flip-card
+            role="button"
+            tabindex="0"
+            aria-pressed="false"
+            aria-label="Carte membre {{ member_code }} — toucher pour retourner"
+          >
+            <!-- FACE RECTO -->
+            <div class="rec-flip-face rec-flip-front">
+              <div class="rec-card-shine" aria-hidden="true"></div>
+              <div class="rec-id-ribbon" aria-hidden="true">
+                <span class="ribbon-orange"></span>
+                <span class="ribbon-white"></span>
+                <span class="ribbon-green"></span>
+              </div>
+
+              <div class="rec-front-body">
+                <div class="rec-id-head">
+                  <div class="rec-id-brand">
+                    <img src="/static/uploads/brand/logo-anem.webp" alt="" width="36" height="36" decoding="async">
+                    <div>
+                      <strong>ANEM Rabat</strong>
+                      <span>Membre officiel</span>
+                    </div>
+                  </div>
+                  <span class="rec-flip-cue" aria-hidden="true">&#8635; Retourner</span>
+                </div>
+
+                <div class="rec-id-code-row">
+                  <div>
+                    <small class="rec-id-label">Identifiant membre</small>
+                    <strong id="rec-member-code">{{ member_code }}</strong>
+                  </div>
+                  <button
+                    type="button"
+                    class="rec-copy-btn"
+                    data-copy="{{ member_code }}"
+                    aria-label="Copier l'identifiant {{ member_code }}"
+                  >Copier</button>
+                </div>
+
+                <div class="rec-id-meta">
+                  <span class="rec-id-holder">{% if member_name %}{{ member_name }} · {% endif %}Rabat</span>
+                  <span class="rec-id-verified">&#10003; Vérifié</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- FACE VERSO -->
+            <div class="rec-flip-face rec-flip-back">
+              <div class="rec-id-ribbon" aria-hidden="true">
+                <span class="ribbon-orange"></span>
+                <span class="ribbon-white"></span>
+                <span class="ribbon-green"></span>
+              </div>
+
+              <div class="rec-back-body">
+                <div class="rec-back-head">
+                  <span>À quoi sert votre ID ?</span>
+                  <span class="rec-flip-cue" aria-hidden="true">&#8635; Recto</span>
+                </div>
+                <ul class="rec-back-list">
+                  <li>Suivi rapide de vos <strong>cotisations &amp; reçus</strong></li>
+                  <li>Inscriptions simplifiées aux <strong>activités ANEM Rabat</strong></li>
+                  <li>Données <strong>100 % confidentielles</strong> (Bureau uniquement)</li>
+                </ul>
+                <div class="rec-back-foot">
+                  <span>{{ member_code }}</span>
+                  <span>anemrabat.site</span>
+                </div>
+              </div>
             </div>
           </div>
-          <div class="rec-id-code-row">
-            <strong id="rec-member-code">{{ member_code }}</strong>
-            <button
-              type="button"
-              class="rec-copy-btn"
-              data-copy="{{ member_code }}"
-              aria-label="Copier l'identifiant {{ member_code }}"
-            >Copier</button>
-          </div>
-          {% if member_name %}
-          <div class="rec-id-holder">{{ member_name }} · Rabat</div>
-          {% endif %}
-          <p class="rec-id-foot">Conservez ce numéro pour vos cotisations, reçus et événements.</p>
         </div>
         {% endif %}
 
@@ -64,12 +125,12 @@
             rel="noopener noreferrer"
             class="btn l-wa-btn"
           >
-            {{ ico.wa() }} <span>Partager le lien sur WhatsApp</span>
+            {{ ico.wa() }} <span>Partager sur WhatsApp</span>
           </a>
-          <a href="/" class="btn btn-outline btn-sm">{{ ico.home() }} Retour à l'accueil</a>
+          <a href="/" class="btn btn-outline btn-sm rec-home-btn">{{ ico.home() }} <span>Accueil</span></a>
         </div>
 
-        <p class="muted-small" style="margin-top:1rem;">
+        <p class="rec-again-line">
           <a href="/recensement" class="inline-link">Inscrire une autre personne</a>
         </p>
       </div>
