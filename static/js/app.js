@@ -693,7 +693,7 @@
         if (!file || !file.name) return;
         count += 1;
         totalBytes += Number(file.size || 0);
-        if ((file.type || '').startsWith('video/') || /\.(mp4|webm|mov)$/i.test(file.name)) {
+        if ((file.type || '').startsWith('video/') || /\.(mp4|m4v|mov|webm|mkv|avi|3gp|3g2|ogv|ogg|mpeg|mpg|wmv|flv|ts|mts|m2ts)$/i.test(file.name)) {
           videoCount += 1;
         } else {
           photoCount += 1;
@@ -823,7 +823,7 @@
     }
     if (url.origin !== window.location.origin) return false;
     if (url.pathname.startsWith('/static/') || url.pathname.startsWith('/api/') || url.pathname.startsWith('/tresorerie')) return false;
-    if (/\.(ics|csv|xlsx|db|pdf|webp|jpg|jpeg|png|mp4|webm)$/i.test(url.pathname)) return false;
+    if (/\.(ics|csv|xlsx|db|pdf|webp|jpg|jpeg|png|mp4|m4v|mov|webm|mkv|avi|3gp|ogv)$/i.test(url.pathname)) return false;
 
     if (isAdminScope) {
       if (!url.pathname.startsWith('/admin')) return false;
@@ -2490,7 +2490,7 @@
     const isImageFile = (f) =>
       Boolean(f && ((f.type || '').startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(f.name || '')));
     const isVideoFile = (f) =>
-      Boolean(f && ((f.type || '').startsWith('video/') || /\.(mp4|webm|mov)$/i.test(f.name || '')));
+      Boolean(f && ((f.type || '').startsWith('video/') || /\.(mp4|m4v|mov|webm|mkv|avi|3gp|3g2|ogv|ogg|mpeg|mpg|wmv|flv|ts|mts|m2ts)$/i.test(f.name || '')));
 
     root.querySelectorAll('input[type="file"]:not([data-no-auto-preview])').forEach((input) => {
       if (input.dataset.previewBound === '1') return;

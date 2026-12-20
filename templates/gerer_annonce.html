@@ -267,11 +267,11 @@
               </label>
 
               <label class="upload-dropzone" for="mg-h-video">
-                <input type="file" id="mg-h-video" name="video" accept="video/mp4,video/webm" class="visually-hidden" data-preview-target="mg-video-preview" data-upload-status="mg-video-status" data-upload-kind="video">
+                <input type="file" id="mg-h-video" name="video" accept="video/*" class="visually-hidden" data-preview-target="mg-video-preview" data-upload-status="mg-video-status" data-upload-kind="video">
                 <span class="upload-dropzone-ico" aria-hidden="true">{{ ico.video() }}</span>
                 <span class="upload-dropzone-text">
                   <strong>{% if ad.media | selectattr('media_type', 'equalto', 'video') | list %}Remplacer la vidéo{% else %}Ajouter une vidéo{% endif %}</strong>
-                  <small id="mg-video-status">1 courte vidéo (facultatif)</small>
+                  <small id="mg-video-status">1 courte vidéo, tous formats (facultatif)</small>
                 </span>
               </label>
             </div>

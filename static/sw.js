@@ -1,9 +1,9 @@
 /* Service Worker PWA — ANEM Rabat (Zéro écran blanc, gestion réseau 4G/hors-ligne, SWR rapide) */
-const CACHE_NAME = 'anem-rabat-pwa-v98';
+const CACHE_NAME = 'anem-rabat-pwa-v99';
 const CORE_ASSETS = [
   '/offline',
   '/static/css/main.css?v=81',
-  '/static/js/app.js?v=64',
+  '/static/js/app.js?v=65',
   '/static/js/checklist.js?v=12',
   '/static/uploads/brand/logo-anem.webp',
   '/static/uploads/brand/icon-192.png?v=2',
@@ -84,7 +84,7 @@ self.addEventListener('fetch', (event) => {
 
   // API, vidéos lourdes, exports : jamais mis en cache
   if (url.pathname.startsWith('/api/')) return;
-  if (url.pathname.startsWith('/static/uploads/videos/') && /\.(mp4|webm)$/i.test(url.pathname)) return;
+  if (url.pathname.startsWith('/static/uploads/videos/') && /\.(mp4|m4v|mov|webm|ogv)$/i.test(url.pathname)) return;
   if (url.pathname.endsWith('.ics') || url.pathname.endsWith('.csv') || url.pathname.endsWith('.xlsx')) return;
 
   // CSS & JS versionnés (?v=...) : Cache-First immédiat (0 ms, invalidé au changement de version)

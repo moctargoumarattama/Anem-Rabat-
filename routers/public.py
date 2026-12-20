@@ -441,10 +441,10 @@ async def submit_housing(
         except ValueError as exc:
             media_warnings.append(f"{photo.filename} : {exc}")
 
-    # 1 courte vidéo de visite optionnelle (max 20 Mo)
+    # 1 courte vidéo de visite optionnelle (tous formats -> MP4 H.264, max 40 Mo brut)
     if video and video.filename:
         try:
-            v_url, vw, vh, vdur, vposter = await save_uploaded_video(video, max_bytes=20 * 1024 * 1024)
+            v_url, vw, vh, vdur, vposter = await save_uploaded_video(video, max_bytes=40 * 1024 * 1024)
             saved_media.append(("video", v_url, vw, vh, vposter, vdur))
         except ValueError as exc:
             media_warnings.append(f"{video.filename} : {exc}")
@@ -1018,7 +1018,7 @@ async def manage_ad_update(
 
         if has_new_video:
             try:
-                v_url, vw, vh, vdur, vposter = await save_uploaded_video(raw_video, max_bytes=20 * 1024 * 1024)
+                v_url, vw, vh, vdur, vposter = await save_uploaded_video(raw_video, max_bytes=40 * 1024 * 1024)
                 saved_media.append(("video", v_url, vw, vh, vposter, vdur))
                 # Si une nouvelle vidéo remplace une ancienne vidéo non cochée, on retire l'ancienne
                 for m in existing_media:

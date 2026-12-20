@@ -20,9 +20,44 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from config import STATIC_DIR, UPLOADS_DIR
 
 ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}
-ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".webm"}
+ALLOWED_VIDEO_EXTENSIONS = {
+    ".mp4",
+    ".m4v",
+    ".mov",
+    ".webm",
+    ".mkv",
+    ".avi",
+    ".3gp",
+    ".3g2",
+    ".ogv",
+    ".ogg",
+    ".mpeg",
+    ".mpg",
+    ".wmv",
+    ".flv",
+    ".ts",
+    ".mts",
+    ".m2ts",
+}
+NATIVE_WEB_VIDEO_EXTENSIONS = {".mp4", ".webm"}
+_VIDEO_MIME_TO_EXT = {
+    "video/mp4": ".mp4",
+    "video/x-m4v": ".m4v",
+    "video/quicktime": ".mov",
+    "video/webm": ".webm",
+    "video/x-matroska": ".mkv",
+    "video/x-msvideo": ".avi",
+    "video/avi": ".avi",
+    "video/3gpp": ".3gp",
+    "video/3gpp2": ".3g2",
+    "video/ogg": ".ogv",
+    "video/mpeg": ".mpeg",
+    "video/x-ms-wmv": ".wmv",
+    "video/x-flv": ".flv",
+    "video/mp2t": ".ts",
+}
 MAX_IMAGE_UPLOAD_BYTES = 12 * 1024 * 1024  # 12 Mo brut avant compression WebP
-MAX_VIDEO_UPLOAD_BYTES = 40 * 1024 * 1024  # 40 Mo
+MAX_VIDEO_UPLOAD_BYTES = 50 * 1024 * 1024  # 50 Mo brut avant compression H.264 720p
 _UPLOAD_CHUNK_BYTES = 256 * 1024  # Lecture bornée par morceaux de 256 Ko
 
 # Protection contre les images piégées (decompression bombs) sur petits serveurs Linux/ARM
@@ -56,17 +91,63 @@ async def read_upload_limited(upload: UploadFile, max_bytes: int, too_large_msg:
     return bytes(chunks)
 
 
+def resolve_video_extension(filename: str, content_type: str = "") -> str:
+    """Retourne une extension vidéo autorisée depuis le nom du fichier ou son MIME type."""
+    ext = Path(filename or "").suffix.lower()
+    if ext in ALLOWED_VIDEO_EXTENSIONS:
+        return ext
+    ct = (content_type or "").split(";", 1)[0].strip().lower()
+    if ct in _VIDEO_MIME_TO_EXT:
+        return _VIDEO_MIME_TO_EXT[ct]
+    if ct.startswith("video/"):
+        return ".mp4"
+    return ""
+
+
+def is_video_upload(filename: str, content_type: str = "") -> bool:
+    """Indique si un fichier uploadé est une vidéo supportée (extension ou MIME video/*)."""
+    return bool(resolve_video_extension(filename, content_type))
+
+
 def _is_valid_video_header(ext: str, raw: bytes) -> bool:
-    """Vérifie la signature binaire réelle MP4 (ISO BMFF) ou WebM (EBML)."""
+    """Vérifie la signature binaire réelle du conteneur vidéo (MP4/MOV/3GP, WebM/MKV, AVI, Ogg, WMV, FLV, MPEG/TS)."""
     if len(raw) < 12:
         return False
-    if ext == ".webm":
+    # EBML : WebM / Matroska (MKV)
+    if ext in (".webm", ".mkv"):
         return raw[:4] == b"\x1a\x45\xdf\xa3"
-    if ext == ".mp4":
-        # Les MP4/MOV standards commencent par un atome ISO BMFF (ftyp, wide, free, moov, mdat)
+    # ISO BMFF : MP4 / M4V / MOV (iPhone) / 3GP / 3G2
+    if ext in (".mp4", ".m4v", ".mov", ".3gp", ".3g2"):
         box_type = raw[4:8]
-        return box_type in (b"ftyp", b"wide", b"free", b"moov", b"mdat", b"skip") or b"ftyp" in raw[:64]
-    return False
+        return box_type in (b"ftyp", b"wide", b"free", b"moov", b"mdat", b"skip", b"pnot") or b"ftyp" in raw[:64]
+    # RIFF AVI
+    if ext == ".avi":
+        return raw[:4] == b"RIFF" and raw[8:12] == b"AVI "
+    # Ogg / OGV
+    if ext in (".ogv", ".ogg"):
+        return raw[:4] == b"OggS"
+    # ASF / WMV
+    if ext == ".wmv":
+        return raw[:8] == b"\x30\x26\xb2\x75\x8e\x66\xcf\x11"
+    # FLV
+    if ext == ".flv":
+        return raw[:3] == b"FLV"
+    # MPEG-PS / MPEG-TS
+    if ext in (".mpeg", ".mpg", ".ts", ".mts", ".m2ts"):
+        if raw[:4] in (b"\x00\x00\x01\xba", b"\x00\x00\x01\xb3"):
+            return True
+        if len(raw) >= 196 and ((raw[0] == 0x47 and raw[188] == 0x47) or (raw[4] == 0x47 and raw[196] == 0x47)):
+            return True
+        return b"\x00\x00\x01\xba" in raw[:64] or raw[0] == 0x47
+    # Autre conteneur video/* reconnu par signature connue
+    return (
+        raw[:4] == b"\x1a\x45\xdf\xa3"
+        or raw[4:8] in (b"ftyp", b"wide", b"free", b"moov", b"mdat", b"skip", b"pnot")
+        or b"ftyp" in raw[:64]
+        or (raw[:4] == b"RIFF" and raw[8:12] == b"AVI ")
+        or raw[:4] == b"OggS"
+        or raw[:3] == b"FLV"
+    )
 
 
 def slugify_filename(name: str) -> str:
@@ -257,22 +338,43 @@ def optimize_video_file(
     video_path: Path,
     *,
     rotate_ccw_90: bool = False,
-) -> tuple[int, int, int, str]:
-    """Optimise une vidéo pour le web (H.264 720p + faststart + débit adapté 4G) et génère sa miniature WebP."""
+    target_mp4_path: Path | None = None,
+) -> tuple[Path, int, int, int, str, bool]:
+    """Convertit/optimise tout format vidéo en MP4 H.264 + AAC faststart universel et génère sa miniature WebP.
+
+    Retourne (chemin_final, width, height, duration_sec, poster_url, converted_ok).
+    """
     ffmpeg = shutil.which("ffmpeg")
-    if ffmpeg and video_path.is_file() and video_path.suffix.lower() == ".mp4":
-        tmp_path = video_path.with_name(f"{video_path.stem}.opt.mp4")
-        scale_filter = "scale='min(1280,iw)':'min(1280,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2"
+    final_path = video_path
+    converted_ok = False
+    if ffmpeg and video_path.is_file():
+        out_path = target_mp4_path or video_path.with_suffix(".mp4")
+        tmp_path = out_path.with_name(f"{out_path.stem}.opt.mp4")
+        # Dimensions paires garanties pour libx264/yuv420p (même sur captures d'écran ou vidéos iPhone rognées)
+        scale_filter = (
+            "scale=w='min(1280,iw)':h='min(1280,ih)':force_original_aspect_ratio=decrease,"
+            "pad=ceil(iw/2)*2:ceil(ih/2)*2"
+        )
         vf = f"transpose=2,{scale_filter}" if rotate_ccw_90 else scale_filter
         cmd = [
             ffmpeg,
             "-y",
             "-i",
             str(video_path),
+            "-map",
+            "0:v:0",
+            "-map",
+            "0:a:0?",
+            "-sn",
+            "-dn",
             "-vf",
             vf,
             "-c:v",
             "libx264",
+            "-profile:v",
+            "main",
+            "-level:v",
+            "4.0",
             "-preset",
             "fast",
             "-crf",
@@ -285,6 +387,8 @@ def optimize_video_file(
             "yuv420p",
             "-c:a",
             "aac",
+            "-ac",
+            "2",
             "-b:a",
             "96k",
             "-movflags",
@@ -292,43 +396,72 @@ def optimize_video_file(
             str(tmp_path),
         ]
         try:
-            proc = subprocess.run(cmd, capture_output=True, timeout=180, check=False)
-            if proc.returncode == 0 and tmp_path.is_file() and tmp_path.stat().st_size > 10_000:
-                shutil.move(str(tmp_path), str(video_path))
+            proc = subprocess.run(cmd, capture_output=True, timeout=240, check=False)
+            if proc.returncode == 0 and tmp_path.is_file() and tmp_path.stat().st_size > 1_024:
+                shutil.move(str(tmp_path), str(out_path))
+                if video_path.resolve() != out_path.resolve() and video_path.is_file():
+                    video_path.unlink(missing_ok=True)
+                final_path = out_path
+                converted_ok = True
             elif tmp_path.is_file():
                 tmp_path.unlink(missing_ok=True)
         except Exception:
             if tmp_path.is_file():
                 tmp_path.unlink(missing_ok=True)
 
-    w, h, dur = probe_video_metadata(video_path)
-    poster_url = generate_video_poster(video_path, duration_sec=dur)
-    return w or 1280, h or 720, dur, poster_url
+    w, h, dur = probe_video_metadata(final_path)
+    poster_url = generate_video_poster(final_path, duration_sec=dur)
+    return final_path, (w or 1280), (h or 720), dur, poster_url, converted_ok
 
 
 async def save_uploaded_video(
     upload: UploadFile,
     max_bytes: int = MAX_VIDEO_UPLOAD_BYTES,
 ) -> tuple[str, int, int, int, str]:
-    """Enregistre, optimise (H.264 faststart) et génère la miniature WebP sans bloquer asyncio."""
+    """Accepte tout format vidéo courant, convertit automatiquement en MP4 H.264 universel et génère la miniature."""
     ensure_upload_dirs()
     filename = upload.filename or "video.mp4"
-    ext = Path(filename).suffix.lower()
-    if ext not in ALLOWED_VIDEO_EXTENSIONS:
-        raise ValueError("Format vidéo non supporté (MP4 ou WebM uniquement).")
+    content_type = getattr(upload, "content_type", "") or ""
+    ext = resolve_video_extension(filename, content_type)
+    if not ext:
+        raise ValueError(
+            "Format vidéo non supporté (MP4, MOV, WebM, MKV, AVI, 3GP, M4V, OGV, MPEG, WMV, FLV, TS)."
+        )
     mb = max(1, max_bytes // (1024 * 1024))
     raw = await read_upload_limited(upload, max_bytes, f"Vidéo trop lourde (maximum {mb} Mo).")
     if not raw:
         raise ValueError("Le fichier vidéo est vide.")
+    ffmpeg_available = bool(shutil.which("ffmpeg"))
     if not _is_valid_video_header(ext, raw):
-        raise ValueError("Fichier vidéo invalide ou corrompu (MP4 ou WebM réel requis).")
+        # Si ffmpeg n'est pas disponible ou si le fichier ne ressemble à aucune vidéo connue, on rejette
+        if not ffmpeg_available or not content_type.lower().startswith("video/"):
+            raise ValueError("Fichier vidéo invalide ou corrompu.")
+    if ext not in NATIVE_WEB_VIDEO_EXTENSIONS and not ffmpeg_available:
+        raise ValueError(
+            "Conversion vidéo indisponible sur ce serveur : utilisez un fichier MP4 ou WebM."
+        )
+
     slug = slugify_filename(filename)
-    out_name = f"{slug}-{uuid.uuid4().hex[:8]}{ext}"
-    dest = UPLOADS_DIR / "videos" / out_name
-    await asyncio.to_thread(dest.write_bytes, raw)
+    token = uuid.uuid4().hex[:8]
+    src_name = f"{slug}-{token}{ext}"
+    dest_src = UPLOADS_DIR / "videos" / src_name
+    target_mp4 = UPLOADS_DIR / "videos" / f"{slug}-{token}.mp4"
+    await asyncio.to_thread(dest_src.write_bytes, raw)
     async with _get_video_semaphore():
-        w, h, dur, poster_url = await asyncio.to_thread(optimize_video_file, dest)
-    return f"/static/uploads/videos/{out_name}", w, h, dur, poster_url
+        final_path, w, h, dur, poster_url, converted_ok = await asyncio.to_thread(
+            optimize_video_file,
+            dest_src,
+            target_mp4_path=target_mp4,
+        )
+    if ext not in NATIVE_WEB_VIDEO_EXTENSIONS and not converted_ok:
+        # Nettoie les fichiers temporaires si la conversion d'un format non-web a échoué
+        dest_src.unlink(missing_ok=True)
+        if final_path.is_file():
+            final_path.unlink(missing_ok=True)
+        if poster_url:
+            delete_upload_file(poster_url)
+        raise ValueError("Impossible de convertir cette vidéo (fichier corrompu ou codec non lisible).")
+    return f"/static/uploads/videos/{final_path.name}", w, h, dur, poster_url
 
 
 def delete_upload_file(url_path: str) -> None:

@@ -356,3 +356,74 @@ def test_admin_idle_expiration_and_tresorerie_switch(load_env, monkeypatch: pyte
         r_expired = client.get("/admin", follow_redirects=False)
         assert r_expired.status_code == 303
         assert r_expired.headers.get("location") == "/admin/login"
+
+
+def test_universal_video_upload_conversion(monkeypatch: pytest.MonkeyPatch):
+    """Tous les formats vidéo courants (.mov, .mkv, .avi, .webm) sont acceptés et convertis en MP4 H.264 + poster."""
+    import asyncio
+    import io
+    import shutil
+    import subprocess
+    from starlette.datastructures import Headers, UploadFile
+    import media
+
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        pytest.skip("ffmpeg non installé")
+
+    with tempfile.TemporaryDirectory(prefix="anem_vid_test_", ignore_cleanup_errors=True) as tmp_dir:
+        tmp_path = Path(tmp_dir)
+        monkeypatch.setattr(media, "UPLOADS_DIR", tmp_path / "uploads")
+        monkeypatch.setattr(media, "STATIC_DIR", tmp_path)
+
+        samples = [
+            ("iphone_clip.mov", "video/quicktime", ["-f", "mov", "-c:v", "mpeg4"]),
+            ("film_matroska.mkv", "video/x-matroska", ["-f", "matroska", "-c:v", "mpeg4"]),
+            ("camera_pc.avi", "video/x-msvideo", ["-f", "avi", "-c:v", "mpeg4"]),
+            ("clip_web.webm", "video/webm", ["-f", "webm", "-c:v", "libvpx"]),
+        ]
+
+        converted_count = 0
+        for fname, ctype, enc_args in samples:
+            src = tmp_path / fname
+            # Dimensions volontairement impaires (321x241) pour tester le filtre pad pair libx264
+            proc = subprocess.run(
+                [
+                    ffmpeg, "-y",
+                    "-f", "lavfi", "-i", "color=c=green:s=320x240:d=1",
+                    "-vf", "scale=321:241",
+                    *enc_args,
+                    str(src),
+                ],
+                capture_output=True,
+                timeout=30,
+                check=False,
+            )
+            if proc.returncode != 0 or not src.is_file():
+                continue
+
+            assert media.is_video_upload(fname, ctype) is True
+            up = UploadFile(
+                file=io.BytesIO(src.read_bytes()),
+                filename=fname,
+                headers=Headers({"content-type": ctype}),
+            )
+            url, w, h, dur, poster_url = asyncio.run(media.save_uploaded_video(up))
+            assert url.endswith(".mp4"), f"{fname} devait être converti en .mp4, obtenu {url}"
+            assert w > 0 and h > 0
+            assert (w % 2 == 0) and (h % 2 == 0)
+            assert poster_url.endswith(".poster.webp")
+            saved_mp4 = tmp_path / "uploads" / "videos" / Path(url).name
+            assert saved_mp4.is_file() and saved_mp4.stat().st_size > 1_024
+            converted_count += 1
+
+        assert converted_count >= 3
+
+        # Vérifie qu'un faux fichier renommé en .mkv est bien rejeté proprement
+        fake = UploadFile(
+            file=io.BytesIO(b"ceci-nest-pas-une-video-du-tout-1234567890"),
+            filename="faux.mkv",
+            headers=Headers({"content-type": "application/octet-stream"}),
+        )
+        with pytest.raises(ValueError):
+            asyncio.run(media.save_uploaded_video(fake))

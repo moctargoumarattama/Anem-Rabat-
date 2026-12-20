@@ -44,7 +44,7 @@
       </div>
       <div class="form-row-2">
         <div class="field"><label>Photos (jusqu'à 5)</label><input type="file" name="photos" multiple accept="image/*"></div>
-        <div class="field"><label>Vidéo de visite (max 20 Mo)</label><input type="file" name="video" accept="video/mp4,video/webm"></div>
+        <div class="field"><label>Vidéo de visite (tous formats · max 40 Mo)</label><input type="file" name="video" accept="video/*"></div>
       </div>
       <div class="form-row-2">
         <div class="field"><label>Nom de l'annonceur *</label><input type="text" name="contact_name" required></div>
@@ -258,7 +258,7 @@
               {% endif %}
               <div class="form-row-2">
                 <div class="field"><label>Ajouter des photos (max 5 au total)</label><input type="file" name="photos" multiple accept="image/*"></div>
-                <div class="field"><label>Ajouter une vidéo</label><input type="file" name="video" accept="video/mp4,video/webm"></div>
+                <div class="field"><label>Ajouter une vidéo (tous formats)</label><input type="file" name="video" accept="video/*"></div>
               </div>
               <div class="field"><label>Description *</label><textarea name="description" rows="2" required>{{ item.description }}</textarea></div>
               <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>

@@ -50,6 +50,7 @@ from finance import (
 )
 from media import (
     delete_upload_file,
+    is_video_upload,
     save_uploaded_image,
     save_uploaded_video,
 )
@@ -1022,7 +1023,7 @@ async def admin_housing_create(
 
     if video and video.filename:
         try:
-            v_url, vw, vh, vdur, vposter = await save_uploaded_video(video, max_bytes=20 * 1024 * 1024)
+            v_url, vw, vh, vdur, vposter = await save_uploaded_video(video, max_bytes=40 * 1024 * 1024)
             saved_media.append(("video", v_url, vw, vh, vposter, vdur))
         except ValueError as exc:
             flash(request, f"{video.filename} : {exc}", "warning")
@@ -1152,7 +1153,7 @@ async def admin_housing_update(
 
     if video and video.filename:
         try:
-            v_url, vw, vh, vdur, vposter = await save_uploaded_video(video, max_bytes=20 * 1024 * 1024)
+            v_url, vw, vh, vdur, vposter = await save_uploaded_video(video, max_bytes=40 * 1024 * 1024)
             saved_media.append(("video", v_url, vw, vh, vposter, vdur))
         except ValueError as exc:
             flash(request, f"{video.filename} : {exc}", "warning")
@@ -1365,9 +1366,8 @@ async def admin_album_upload(
         for upload in files:
             if not upload.filename:
                 continue
-            low = upload.filename.lower()
             try:
-                if low.endswith((".mp4", ".webm")):
+                if is_video_upload(upload.filename, upload.content_type or ""):
                     url, w, h, dur, poster_path = await save_uploaded_video(upload)
                     mtype = "video"
                 else:
