@@ -1578,6 +1578,7 @@ def contact_page(request: Request):
         ("Chargé Académique Scientifique", "Orientation, inscriptions et tutorat", settings.get("whatsapp_academique", ""), "Bonjour ANEM Rabat, je souhaite des informations académiques."),
         ("Chargé Communication", "Annonces, événements et démarches", settings.get("whatsapp_communication", ""), "Bonjour ANEM Rabat, je contacte la cellule communication."),
         ("Chargé Sportif", "Tournois universitaires et activités sportives", settings.get("whatsapp_sportif", ""), "Bonjour ANEM Rabat, je contacte le Chargé Sportif."),
+        ("Support technique & Aide", "Problème sur le site, recensement, annonce ou autre demande", settings.get("whatsapp_support", "+212 770 010 264"), "Bonjour, j'ai besoin d'aide / support technique sur le site ANEM Rabat."),
     ]
 
     contacts = []

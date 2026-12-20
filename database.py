@@ -806,6 +806,25 @@ def init_db() -> None:
             """
         )
 
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO settings (key, value, label, category)
+            VALUES (
+                'whatsapp_support',
+                '+212 770 010 264',
+                'WhatsApp — Support technique & Aide',
+                'contacts'
+            )
+            """
+        )
+        conn.execute(
+            """
+            UPDATE settings
+            SET value = '+212 770 010 264'
+            WHERE key = 'whatsapp_support' AND COALESCE(TRIM(value), '') = ''
+            """
+        )
+
         # Catégories financières par défaut (idempotent)
         conn.executemany(
             """

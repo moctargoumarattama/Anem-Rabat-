@@ -44,7 +44,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"></noscript>
-  <link rel="stylesheet" href="/static/css/main.css?v=81">
+  <link rel="stylesheet" href="/static/css/main.css?v=82">
   <noscript><style>#anem-preloader{display:none!important}</style></noscript>
   {% block head_extra %}{% endblock %}
 </head>
@@ -497,6 +497,7 @@
           <button type="button" class="ai-suggestion-chip" data-ai-query="Tarif tramway et bus à Rabat">Tramway &amp; bus</button>
           <button type="button" class="ai-suggestion-chip" data-ai-query="Urgences et Ambassade du Niger">Urgences &amp; Ambassade</button>
           <button type="button" class="ai-suggestion-chip" data-ai-query="Contacter le bureau ANEM Rabat">Contacter le bureau</button>
+          <button type="button" class="ai-suggestion-chip" data-ai-query="Support technique et aide">Support &amp; Aide</button>
         </div>
       </div>
 
@@ -522,6 +523,17 @@
           <button type="button" class="ai-clear-btn" data-ai-clear>Effacer</button>
         </div>
         <div class="home-ai-cards ai-spot-cards" data-ai-cards></div>
+      </div>
+
+      {% set ai_support_wa = settings.whatsapp_support or '+212 770 010 264' %}
+      <div class="ai-support-bar">
+        <span>Besoin d'aide technique ou autre ?</span>
+        <a
+          href="{{ wa_url(ai_support_wa, 'Bonjour, j\'ai besoin d\'aide / support technique sur le site ANEM Rabat.') }}"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="ai-support-link"
+        >{{ ico.wa() }} Support {{ ai_support_wa }}</a>
       </div>
 
       <div class="ai-kbd-footer" aria-hidden="true">

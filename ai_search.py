@@ -10,7 +10,7 @@ import time
 import unicodedata
 from typing import Any
 
-from config import GEMINI_API_KEY, GEMINI_MODEL, build_whatsapp_url
+from config import GEMINI_API_KEY, GEMINI_MODEL, build_whatsapp_url, format_whatsapp_display
 from models import (
     TRAVEL_AD_TYPES,
     check_and_record_submission,
@@ -76,6 +76,15 @@ STATIC_GUIDE_PAGES: list[dict[str, Any]] = [
         "excerpt": "Consultez le trombinoscope du bureau en cours ou écrivez directement au responsable concerné.",
         "url": "/bureau",
         "keywords": "bureau sg secretaire general responsable contact whatsapp equipe membres president comite",
+    },
+    {
+        "id": "support-technique",
+        "title": "Support technique & Aide — Portail ANEM Rabat",
+        "badge": "Support & Aide",
+        "meta": "Bug, formulaire bloqué, annonce, recensement, vidéo ou question technique • WhatsApp direct",
+        "excerpt": "Besoin d'aide sur le site, un problème technique ou une autre demande ? Écrivez directement au support sur WhatsApp.",
+        "url": "/contact",
+        "keywords": "support technique aide assistance bug erreur probleme panne bloque recensement connexion mot de passe formulaire photo video annonce question contact admin depannage sos help autre",
     },
 ]
 
@@ -356,8 +365,21 @@ def hydrate_matches(conn: sqlite3.Connection, matches: list[dict[str, Any]]) -> 
     for mod, raw_id in ordered:
         if mod == "page" and raw_id in page_map:
             p = dict(page_map[raw_id])
+            wa_url = ""
+            wa_label = ""
+            url_label = "Ouvrir la page"
             if raw_id == "carte-sejour-prive" and settings.get("homologation_horaires"):
                 p["meta"] = f"Guichet homologation : {settings['homologation_horaires']}"
+            elif raw_id == "support-technique":
+                support_wa = (settings.get("whatsapp_support") or "+212 770 010 264").strip()
+                disp = format_whatsapp_display(support_wa)
+                p["meta"] = f"Assistance technique & autres demandes • {disp}"
+                wa_url = build_whatsapp_url(
+                    support_wa,
+                    "Bonjour, j'ai besoin d'aide / support technique sur le site ANEM Rabat.",
+                )
+                wa_label = f"Support {disp}"
+                url_label = "Page Contact"
             cards.append(
                 {
                     "module": "page",
@@ -366,9 +388,9 @@ def hydrate_matches(conn: sqlite3.Connection, matches: list[dict[str, Any]]) -> 
                     "meta": p["meta"],
                     "excerpt": p["excerpt"],
                     "url": p["url"],
-                    "url_label": "Ouvrir la page",
-                    "whatsapp_url": "",
-                    "whatsapp_label": "",
+                    "url_label": url_label,
+                    "whatsapp_url": wa_url,
+                    "whatsapp_label": wa_label,
                 }
             )
         elif (mod, raw_id) in by_key:
@@ -488,7 +510,8 @@ def local_sqlite_search(conn: sqlite3.Connection, query: str) -> dict[str, Any]:
     if cards:
         answer = f"Voici {len(cards)} résultat{'s' if len(cards) > 1 else ''} trouvé{'s' if len(cards) > 1 else ''} sur le site ANEM Rabat."
     else:
-        answer = "Aucun résultat exact pour cette recherche. Essayez un quartier (Agdal, Al Irfane), un service ou une démarche (carte de séjour, urgence)."
+        cards = hydrate_matches(conn, [{"module": "page", "id": "support-technique"}])
+        answer = "Aucun résultat exact pour cette recherche. Essayez un autre mot-clé ou contactez directement le support technique ci-dessous."
 
     return {"answer": answer, "cards": cards, "source": "local"}
 
@@ -577,7 +600,7 @@ def search_site_with_ai(
                 answer = (
                     f"Voici {len(cards)} résultat{'s' if len(cards) > 1 else ''} sur ANEM Rabat."
                     if cards
-                    else "Aucun résultat exact pour le moment sur le site."
+                    else "Aucun résultat exact pour le moment. Contactez le support technique si besoin."
                 )
             result = {"answer": answer, "cards": cards, "source": "ai"}
         except Exception:
