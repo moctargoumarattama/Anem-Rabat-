@@ -837,7 +837,17 @@
 
   const cacheKey = (urlObj) => `${urlObj.pathname}${urlObj.search}`;
 
+  // Ne jamais mettre en cache (ni servir depuis le cache) les pages de confirmation (?ok=, ?sent=, ?registered=)
+  const isNonCacheableUrl = (urlObj) =>
+    Boolean(
+      urlObj &&
+        (urlObj.searchParams.has('ok') ||
+          urlObj.searchParams.has('sent') ||
+          urlObj.searchParams.has('registered')),
+    );
+
   const getCacheEntry = (urlObj) => {
+    if (isNonCacheableUrl(urlObj)) return null;
     const key = cacheKey(urlObj);
     const entry = pageCache.get(key);
     if (!entry) return null;
@@ -858,6 +868,7 @@
     if (conn && (conn.saveData || conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g')) return;
     if (!force && isSaveDataOr2g()) return;
     const url = new URL(rawHref, window.location.origin);
+    if (isNonCacheableUrl(url)) return;
     const key = cacheKey(url);
     const existing = getCacheEntry(url);
     if (!force && existing && !existing.stale) return;
@@ -880,6 +891,7 @@
   if (isPublicScope) {
     const seedInitialPage = () => {
       const initialUrl = new URL(window.location.href);
+      if (isNonCacheableUrl(initialUrl)) return;
       const key = cacheKey(initialUrl);
       if (!pageCache.has(key) && document.documentElement) {
         pageCache.set(key, { html: document.documentElement.outerHTML, ts: Date.now() });
@@ -1043,9 +1055,11 @@
     // Surlignage optimiste immédiat du lien cliqué (réaction visuelle en 0 ms avant la réponse réseau)
     syncActiveNav(targetUrl.pathname);
 
+    const noCacheTarget = isNonCacheableUrl(targetUrl);
+
     // Si hors connexion : sert immédiatement depuis le cache Service Worker (0 ms, zéro écran blanc)
     if (navigator.onLine === false) {
-      const swHtml = !isAdminScope ? await readSwCachedHtml(targetUrl.href) : null;
+      const swHtml = !isAdminScope && !noCacheTarget ? await readSwCachedHtml(targetUrl.href) : null;
       if (swHtml) {
         pageCache.set(cacheKey(targetUrl), { html: swHtml, ts: Date.now() });
         applyHtmlSwap(swHtml, targetUrl, { pushHistory, scrollTop, preserveInputId, useTransition });
@@ -1066,7 +1080,7 @@
     let swappedFromSw = false;
 
     // Course anti-écran-figé : si le réseau dépasse 500 ms sur une page publique déjà en cache SW, on l'affiche tout de suite
-    if (!isAdminScope && !bypassCache) {
+    if (!isAdminScope && !bypassCache && !noCacheTarget) {
       swFallbackTimer = window.setTimeout(async () => {
         if (myController.signal.aborted || swappedFromSw) return;
         const swHtml = await readSwCachedHtml(targetUrl.href);
@@ -1099,7 +1113,7 @@
       }
       const html = await res.text();
       if (targetUrl.hash && !finalUrl.hash) finalUrl.hash = targetUrl.hash;
-      if (!isAdminScope) {
+      if (!isAdminScope && !isNonCacheableUrl(finalUrl)) {
         pageCache.set(cacheKey(finalUrl), { html, ts: Date.now() });
       }
       // Si on avait déjà affiché la version SW pendant la 4G lente, on met simplement à jour en douceur sans re-scroller
@@ -2303,6 +2317,8 @@
           }
           imgWrap.hidden = false;
         } else {
+          imgEl.removeAttribute('src');
+          imgEl.alt = '';
           imgWrap.hidden = true;
         }
 
@@ -2321,6 +2337,17 @@
         }
         eventModal.showModal();
       };
+
+      if (eventModal.dataset.closeImgBound !== '1') {
+        eventModal.dataset.closeImgBound = '1';
+        eventModal.addEventListener('close', () => {
+          const modalImg = document.getElementById('event-modal-img');
+          if (modalImg) {
+            modalImg.removeAttribute('src');
+            modalImg.alt = '';
+          }
+        });
+      }
 
       if (regForm) {
         regForm.addEventListener('submit', () => {
@@ -3761,6 +3788,7 @@
 
       if (isVideo) {
         mvImg.hidden = true;
+        mvImg.removeAttribute('src');
         if (item.poster) {
           mvVideo.poster = item.poster;
         } else {
@@ -4003,6 +4031,10 @@
     mvDialog.addEventListener('close', () => {
       stopVideo();
       resetZoom();
+      if (mvImg) {
+        mvImg.hidden = true;
+        mvImg.removeAttribute('src');
+      }
       if (document.fullscreenElement === mvDialog) {
         document.exitFullscreen?.().catch(() => {});
       }

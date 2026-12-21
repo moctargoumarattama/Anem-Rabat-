@@ -1,9 +1,9 @@
 /* Service Worker PWA — ANEM Rabat (Zéro écran blanc, gestion réseau 4G/hors-ligne, SWR rapide) */
-const CACHE_NAME = 'anem-rabat-pwa-v102';
+const CACHE_NAME = 'anem-rabat-pwa-v103';
 const CORE_ASSETS = [
   '/offline',
   '/static/css/main.css?v=83',
-  '/static/js/app.js?v=65',
+  '/static/js/app.js?v=66',
   '/static/js/checklist.js?v=12',
   '/static/uploads/brand/logo-anem.webp',
   '/static/uploads/brand/icon-192.png?v=2',
@@ -68,11 +68,17 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Routes sensibles (/admin, /tresorerie, /annonce/) : jamais mises en cache (zéro fuite de données ou justificatifs privés)
+  // Routes sensibles (/admin, /tresorerie, /annonce/) et pages de confirmation (?ok=, ?sent=, ?registered=) :
+  // jamais mises en cache (évite toute fuite de données ou réaffichage d'une ancienne carte / confirmation)
+  const hasTransientQuery =
+    url.searchParams.has('ok') ||
+    url.searchParams.has('sent') ||
+    url.searchParams.has('registered');
   if (
     url.pathname.startsWith('/admin') ||
     url.pathname.startsWith('/tresorerie') ||
-    url.pathname.startsWith('/annonce/')
+    url.pathname.startsWith('/annonce/') ||
+    hasTransientQuery
   ) {
     if (req.mode === 'navigate' && !url.pathname.startsWith('/tresorerie/justificatifs/')) {
       event.respondWith(

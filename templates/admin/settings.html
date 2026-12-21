@@ -270,7 +270,7 @@
     <div id="wa-qr-box" class="wa-qr-panel" hidden>
       <div class="wa-qr-stage">
         <span id="wa-qr-spinner" class="wa-qr-spinner" aria-hidden="true"></span>
-        <img id="wa-qr-img" src="" alt="QR code WhatsApp ANEM Rabat" width="224" height="224" hidden>
+        <img id="wa-qr-img" alt="QR code WhatsApp ANEM Rabat" width="224" height="224" hidden>
       </div>
       <div class="wa-qr-guide">
         <h3>Lier le numéro WhatsApp ANEM Rabat</h3>
@@ -361,7 +361,7 @@
       if (openBtn) openBtn.hidden = true;
       if (disconnectBtn) disconnectBtn.hidden = false;
       if (spinner) spinner.hidden = true;
-      if (imgEl) imgEl.hidden = true;
+      if (imgEl) { imgEl.hidden = true; imgEl.removeAttribute('src'); }
       if (msgEl) msgEl.textContent = 'WhatsApp connecté avec succès ✓';
       if (!showPanel) box.hidden = true;
       return;
@@ -380,7 +380,7 @@
       else if (data.status === 'connecting') setBadge('warn', 'Connexion en cours…');
       else setBadge('err', 'Hors ligne');
       if (spinner) spinner.hidden = data.status !== 'connecting';
-      if (imgEl) imgEl.hidden = true;
+      if (imgEl) { imgEl.hidden = true; imgEl.removeAttribute('src'); }
       if (msgEl) msgEl.textContent = data.message || 'QR code non disponible pour le moment.';
     }
   };
@@ -397,7 +397,7 @@
     } catch {
       setBadge('err', 'Hors ligne');
       if (spinner) spinner.hidden = true;
-      if (imgEl) imgEl.hidden = true;
+      if (imgEl) { imgEl.hidden = true; imgEl.removeAttribute('src'); }
       if (msgEl) msgEl.textContent = 'Impossible de joindre le serveur.';
     }
   };
@@ -412,6 +412,7 @@
   refreshQrBtn?.addEventListener('click', () => fetchStatus({ showPanel: true }));
   closeBtn?.addEventListener('click', () => {
     stopPolling();
+    if (imgEl) { imgEl.hidden = true; imgEl.removeAttribute('src'); }
     box.hidden = true;
   });
 
@@ -444,7 +445,7 @@
       if (window.ANEM?.toast) window.ANEM.toast(data.message || 'Déconnecté.', data.ok ? 'success' : 'error');
       if (data.ok) {
         setBadge('warn', 'Nouveau QR…');
-        if (imgEl) imgEl.hidden = true;
+        if (imgEl) { imgEl.hidden = true; imgEl.removeAttribute('src'); }
         if (spinner) spinner.hidden = false;
         if (msgEl) msgEl.textContent = 'Déconnecté. Génération d’un nouveau QR code…';
         startQrPolling();
