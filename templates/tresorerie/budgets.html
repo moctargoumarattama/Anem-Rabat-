@@ -63,6 +63,19 @@
     </div>
   </form>
 </section>
+{% elif active_year and active_year.status == 'closed' %}
+{% set open_years = years | selectattr('status', 'equalto', 'open') | list %}
+<div class="fin-banner fin-banner--muted">
+  <span><strong>Année {{ active_year.label }} clôturée</strong> — consultation seule.</span>
+  <div class="fin-row-actions">
+    <a href="/tresorerie/bilan?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Voir le bilan</a>
+    {% if open_years %}
+    <a href="/tresorerie/budgets?year_id={{ open_years[0].id }}" class="btn btn-primary btn-sm">Revenir à {{ open_years[0].label }}</a>
+    {% elif can_write %}
+    <button type="button" class="btn btn-primary btn-sm" data-fin-open="modal-create-year">+ Ouvrir une nouvelle année</button>
+    {% endif %}
+  </div>
+</div>
 {% elif not active_year %}
 <section class="fin-card">
   <div class="fin-empty-state">
@@ -391,5 +404,19 @@ window.prefillRenameCat = function (dlg, btn) {
     setTimeout(() => inp.select(), 40);
   }
 };
+
+// Ouvre directement la modale « Nouvelle année » si on arrive depuis un raccourci (?new_year=1)
+(() => {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('new_year') !== '1') return;
+  const dlg = document.getElementById('modal-create-year');
+  if (dlg && typeof dlg.showModal === 'function' && !dlg.open) {
+    dlg.showModal();
+  }
+  params.delete('new_year');
+  const qs = params.toString();
+  const cleanUrl = window.location.pathname + (qs ? '?' + qs : '') + window.location.hash;
+  window.history.replaceState({}, '', cleanUrl);
+})();
 </script>
 {% endblock %}

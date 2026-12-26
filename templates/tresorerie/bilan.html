@@ -39,7 +39,7 @@
 
 {% if not active_year or not report %}
 <div class="fin-card">
-  <p>Aucune année ouverte pour afficher un bilan. {% if can_write %}<a href="/tresorerie/budgets">Créer la première année &rarr;</a>{% endif %}</p>
+  <p>Aucune année ouverte pour afficher un bilan. {% if can_write %}<a href="/tresorerie/budgets?new_year=1">Créer la première année &rarr;</a>{% endif %}</p>
 </div>
 {% else %}
 

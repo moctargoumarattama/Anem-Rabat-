@@ -28,13 +28,22 @@
 
 {% if not active_year %}
 <div class="fin-card">
-  <p>Aucune année ouverte. {% if can_write %}<a href="/tresorerie/budgets">Créer la première année &rarr;</a>{% endif %}</p>
+  <p>Aucune année ouverte. {% if can_write %}<a href="/tresorerie/budgets?new_year=1">Créer la première année &rarr;</a>{% endif %}</p>
 </div>
 {% else %}
 
 {% if active_year.status == 'closed' %}
+{% set open_years = years | selectattr('status', 'equalto', 'open') | list %}
 <div class="fin-banner fin-banner--muted">
-  <span>Année <strong>{{ active_year.label }}</strong> clôturée — consultation seule.</span>
+  <span><strong>Année {{ active_year.label }} clôturée</strong> — consultation seule.</span>
+  <div class="fin-row-actions">
+    <a href="/tresorerie/bilan?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Voir le bilan</a>
+    {% if open_years %}
+    <a href="/tresorerie/cotisations?year_id={{ open_years[0].id }}" class="btn btn-primary btn-sm">Revenir à {{ open_years[0].label }}</a>
+    {% elif can_write %}
+    <a href="/tresorerie/budgets?new_year=1" class="btn btn-primary btn-sm">+ Ouvrir une nouvelle année</a>
+    {% endif %}
+  </div>
 </div>
 {% endif %}
 
