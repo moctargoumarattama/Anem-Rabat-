@@ -7,9 +7,9 @@
 {% block content %}
 <section class="page-hero">
   <div class="container">
-    <span class="hero-pill">Synthèse financière</span>
-    <h1>Transparence financière — ANEM Rabat</h1>
-    <p>Vue agrégée des recettes et dépenses par catégorie. Par respect de la vie privée, aucune donnée personnelle ni aucun nom de membre n'est publié ici.</p>
+    <span class="hero-pill">Transparence</span>
+    <h1>Comptes de l'ANEM Rabat</h1>
+    <p>Résumé global des entrées et sorties d'argent par catégorie. Aucun nom ni donnée personnelle de membre n'est affiché ici.</p>
   </div>
 </section>
 
@@ -19,16 +19,16 @@
     <div class="fin-head">
       <div>
         {% if summary %}
-        <h2>Exercice {{ summary.year_label }}</h2>
-        <p>Période : {{ summary.start_date }} au {{ summary.end_date }} · {{ 'Clôturé' if summary.status == 'closed' else 'En cours' }}</p>
+        <h2>Année {{ summary.year_label }}</h2>
+        <p class="fin-page-sub">Du {{ summary.start_date }} au {{ summary.end_date }} · {{ 'Clôturée' if summary.status == 'closed' else 'En cours' }}</p>
         {% endif %}
       </div>
       <form method="GET" action="/transparence" class="fin-year-form">
-        <label for="pub-year">Exercice</label>
+        <label for="pub-year">Année</label>
         <select id="pub-year" name="year_id" onchange="this.form.submit()">
           {% for y in years %}
           <option value="{{ y.id }}" {% if active_year_id == y.id %}selected{% endif %}>
-            {{ y.label }}{% if y.status == 'closed' %} (Clôturé){% endif %}
+            {{ y.label }}{% if y.status == 'closed' %} (Clôturée){% endif %}
           </option>
           {% endfor %}
         </select>
@@ -38,39 +38,42 @@
 
     {% if not summary %}
     <div class="fin-card">
-      <p class="muted">Aucun exercice financier n'est encore publié.</p>
+      <p class="muted">Aucune année n'est encore publiée.</p>
     </div>
     {% else %}
     <div class="fin-kpi-grid fin-kpi-grid--4">
+      <article class="fin-kpi fin-kpi--primary">
+        <span class="fin-kpi-label">Argent en caisse</span>
+        <span class="fin-kpi-value">{{ format_dh(summary.closing_balance_cents) }}</span>
+      </article>
       <article class="fin-kpi">
-        <span class="fin-kpi-label">Solde initial</span>
+        <span class="fin-kpi-label">Argent au départ</span>
         <span class="fin-kpi-value">{{ format_dh(summary.opening_balance_cents) }}</span>
       </article>
       <article class="fin-kpi">
-        <span class="fin-kpi-label">Total recettes</span>
-        <span class="fin-kpi-value fin-kpi-value--in">{{ format_dh(summary.total_income_cents) }}</span>
+        <span class="fin-kpi-label">Total entré</span>
+        <span class="fin-kpi-value fin-kpi-value--in">+{{ format_dh(summary.total_income_cents) }}</span>
       </article>
       <article class="fin-kpi">
-        <span class="fin-kpi-label">Total dépenses</span>
-        <span class="fin-kpi-value fin-kpi-value--out">{{ format_dh(summary.total_expense_cents) }}</span>
-      </article>
-      <article class="fin-kpi fin-kpi--primary">
-        <span class="fin-kpi-label">Solde actuel</span>
-        <span class="fin-kpi-value">{{ format_dh(summary.closing_balance_cents) }}</span>
+        <span class="fin-kpi-label">Total sorti</span>
+        <span class="fin-kpi-value fin-kpi-value--out">-{{ format_dh(summary.total_expense_cents) }}</span>
       </article>
     </div>
 
+    {% set active_in = summary.income_lines | selectattr('actual_cents', 'ne', 0) | list %}
+    {% set active_out = summary.expense_lines | selectattr('actual_cents', 'ne', 0) | list %}
     <div class="fin-grid-2">
       <section class="fin-card">
         <div class="fin-card-head">
-          <h2>Recettes par catégorie</h2>
+          <h2>D'où vient l'argent</h2>
         </div>
+        {% if active_in %}
         <div class="fin-bar-list">
-          {% for line in summary.income_lines %}
+          {% for line in active_in %}
           <div>
             <div class="fin-bar-item-top">
               <span class="fin-bar-name">{{ line.name }}</span>
-              <span class="fin-bar-nums"><strong>{{ format_dh(line.actual_cents) }}</strong>{% if line.planned_cents > 0 %} / {{ format_dh(line.planned_cents) }}{% endif %}</span>
+              <span class="fin-bar-nums"><strong>{{ format_dh(line.actual_cents) }}</strong></span>
             </div>
             <div class="fin-bar-track">
               <div class="fin-bar-fill" style="width: {{ line.bar_pct }}%;"></div>
@@ -78,18 +81,22 @@
           </div>
           {% endfor %}
         </div>
+        {% else %}
+        <p class="muted" style="margin:0;">Aucune entrée enregistrée pour le moment.</p>
+        {% endif %}
       </section>
 
       <section class="fin-card">
         <div class="fin-card-head">
-          <h2>Dépenses par catégorie</h2>
+          <h2>Où est parti l'argent</h2>
         </div>
+        {% if active_out %}
         <div class="fin-bar-list">
-          {% for line in summary.expense_lines %}
+          {% for line in active_out %}
           <div>
             <div class="fin-bar-item-top">
               <span class="fin-bar-name">{{ line.name }}</span>
-              <span class="fin-bar-nums"><strong>{{ format_dh(line.actual_cents) }}</strong>{% if line.planned_cents > 0 %} / {{ format_dh(line.planned_cents) }}{% endif %}</span>
+              <span class="fin-bar-nums"><strong>{{ format_dh(line.actual_cents) }}</strong></span>
             </div>
             <div class="fin-bar-track">
               <div class="fin-bar-fill fin-bar-fill--expense" style="width: {{ line.bar_pct }}%;"></div>
@@ -97,6 +104,9 @@
           </div>
           {% endfor %}
         </div>
+        {% else %}
+        <p class="muted" style="margin:0;">Aucune sortie enregistrée pour le moment.</p>
+        {% endif %}
       </section>
     </div>
     {% endif %}

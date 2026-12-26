@@ -357,8 +357,6 @@ def finance_logout(request: Request, csrf_token: str = Form(...)):
 
 def _journal_redirect(return_to: str, year_id: int | None) -> str:
     rt = (return_to or "").strip()
-    if rt == "journal":
-        return f"/tresorerie/journal{_year_qs(year_id)}"
     params: dict[str, Any] = {}
     if year_id:
         params["year_id"] = int(year_id)
@@ -567,93 +565,25 @@ def finance_journal(
     request: Request,
     year_id: int | None = Query(default=None),
     entry_type: str = Query(default=""),
-    category_id: int = Query(default=0),
-    payment_method: str = Query(default=""),
     has_receipt: str = Query(default=""),
-    date_from: str = Query(default=""),
-    date_to: str = Query(default=""),
     q: str = Query(default=""),
     show_cancelled: str = Query(default="0"),
-    page: str = Query(default="1"),
     open_modal: str = Query(default=""),
 ):
-    page_num = parse_page(page)
-    include_cancelled = show_cancelled in ("1", "true", "oui") or entry_type == "reversal"
-    with db_session() as conn:
-        actor, redir = _require_viewer_redirect(request, conn)
-        if redir:
-            return redir
-        years, active_year = _select_year(conn, year_id)
-        categories = list_finance_categories(conn)
-        income_categories = [c for c in categories if c["kind"] == "income"]
-        expense_categories = [c for c in categories if c["kind"] == "expense"]
-
-        entries: list[dict[str, Any]] = []
-        pagination: dict[str, Any] | None = None
-        totals: dict[str, Any] | None = None
-        if active_year:
-            totals = compute_year_totals(conn, active_year)
-            entries, pagination = list_ledger_paginated(
-                conn,
-                year_id=int(active_year["id"]),
-                entry_type=entry_type,
-                category_id=category_id,
-                payment_method=payment_method,
-                has_receipt=has_receipt,
-                date_from=date_from,
-                date_to=date_to,
-                q=q,
-                include_cancelled=include_cancelled,
-                page=page_num,
-                per_page=20,
-            )
-
-    selected_year_id = int(active_year["id"]) if active_year else None
-    return _render_finance(
-        request,
-        "tresorerie/journal.html",
-        {
-            "years": years,
-            "active_year": active_year,
-            "totals": totals,
-            "categories": categories,
-            "income_categories": income_categories,
-            "expense_categories": expense_categories,
-            "payment_methods": PAYMENT_METHODS,
-            "entries": entries,
-            "pagination": pagination,
-            "show_cancelled": include_cancelled,
-            "cancelled_count": totals["reversals_count"] if totals else 0,
-            "filters": {
-                "entry_type": entry_type,
-                "category_id": category_id,
-                "payment_method": payment_method,
-                "has_receipt": has_receipt,
-                "date_from": date_from,
-                "date_to": date_to,
-                "q": q.strip(),
-            },
-            "open_modal": open_modal if open_modal in ("income", "expense") else "",
-            "today_iso": date.today().isoformat(),
-            "form_return_to": "journal",
-            "page_url": lambda p: _page_url(
-                "/tresorerie/journal",
-                p,
-                year_id=selected_year_id,
-                entry_type=entry_type,
-                category_id=category_id or None,
-                payment_method=payment_method,
-                has_receipt=has_receipt,
-                date_from=date_from,
-                date_to=date_to,
-                q=q.strip(),
-                show_cancelled="1" if include_cancelled else None,
-            ),
-        },
-        actor=actor,
-        active_nav="journal",
-        page_title="Opérations — Trésorerie ANEM Rabat",
-    )
+    params: dict[str, Any] = {"tab": "operations"}
+    if year_id:
+        params["year_id"] = int(year_id)
+    if entry_type:
+        params["entry_type"] = entry_type
+    if has_receipt:
+        params["has_receipt"] = has_receipt
+    if q.strip():
+        params["q"] = q.strip()
+    if show_cancelled in ("1", "true", "oui"):
+        params["show_cancelled"] = "1"
+    if open_modal in ("income", "expense"):
+        params["open_modal"] = open_modal
+    return RedirectResponse("/tresorerie?" + urlencode(params), status_code=303)
 
 
 @router.post("/journal")
