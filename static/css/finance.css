@@ -1096,6 +1096,14 @@ dialog.fin-dialog[open] {
   flex-direction: column;
 }
 
+dialog.fin-dialog > form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
 dialog.fin-dialog:modal {
   overscroll-behavior: contain;
 }
@@ -1115,6 +1123,7 @@ dialog.fin-dialog::backdrop {
   padding: 1rem 1.25rem;
   border-bottom: 1px solid #E5EEE9;
   background: #F7FBF9;
+  flex-shrink: 0;
 }
 
 .fin-dialog-head h1,
@@ -1138,7 +1147,10 @@ dialog.fin-dialog::backdrop {
 
 .fin-dialog-body {
   padding: 1.15rem 1.25rem;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
@@ -1152,6 +1164,7 @@ dialog.fin-dialog::backdrop {
   padding: 0.9rem 1.25rem;
   border-top: 1px solid #E5EEE9;
   background: #FAFDFB;
+  flex-shrink: 0;
 }
 
 .fin-form-grid {
@@ -2006,6 +2019,5 @@ dialog.fin-dialog::backdrop {
   font-weight: 800;
   color: #0F4C3A;
   text-decoration: underline;
-  margin-left: 0.25rem;
   white-space: nowrap;
 }
