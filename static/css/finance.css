@@ -1872,3 +1872,140 @@ dialog.fin-dialog::backdrop {
     justify-content: center;
   }
 }
+
+/* Guide rapide Trésorerie, sous-titres courts & garde-fou anti-erreur */
+.fin-subnav-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.fin-help-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.34rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid #C8DDD2;
+  background: #F4F9F6;
+  color: #0F4C3A;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 750;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.fin-help-btn:hover {
+  background: #E4F2EB;
+  border-color: #9CC7B3;
+}
+
+.fin-help-ico {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #0F4C3A;
+  color: #FFFFFF;
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.74rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.fin-page-sub {
+  margin: 0.22rem 0 0;
+  font-size: 0.86rem;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}
+
+.fin-welcome-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 0.9rem;
+  padding: 0.72rem 0.95rem;
+  margin-bottom: 1rem;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #EEF8F2 0%, #F7FCF9 100%);
+  border: 1px solid #C7E3D4;
+  color: #103226;
+  font-size: 0.87rem;
+}
+
+.fin-welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.fin-guide-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.68rem;
+}
+
+.fin-guide-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 12px;
+  background: #F6FAF8;
+  border: 1px solid #DFECE5;
+}
+
+.fin-guide-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #0F4C3A;
+  color: #FFFFFF;
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.8rem;
+  font-weight: 800;
+  flex-shrink: 0;
+  margin-top: 0.05rem;
+}
+
+.fin-guide-step strong {
+  display: block;
+  font-size: 0.92rem;
+  color: #0E2B21;
+  margin-bottom: 0.16rem;
+}
+
+.fin-guide-step p {
+  margin: 0;
+  font-size: 0.83rem;
+  color: #466258;
+  line-height: 1.44;
+}
+
+.fin-dues-guard {
+  padding: 0.58rem 0.78rem;
+  border-radius: 10px;
+  background: #FFF7ED;
+  border: 1px solid #FED7AA;
+  color: #9A3412;
+  font-size: 0.81rem;
+  line-height: 1.4;
+}
+
+.fin-dues-guard a {
+  font-weight: 800;
+  color: #0F4C3A;
+  text-decoration: underline;
+  margin-left: 0.25rem;
+  white-space: nowrap;
+}

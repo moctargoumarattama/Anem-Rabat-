@@ -1,7 +1,7 @@
 {% extends "admin/base_admin.html" if is_site_admin else "tresorerie/_standalone_base.html" %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="/static/css/finance.css?v=10">
+<link rel="stylesheet" href="/static/css/finance.css?v=11">
 {% endblock %}
 
 {% block admin_content %}
@@ -11,12 +11,68 @@
     <a href="/tresorerie/cotisations{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav == 'cotisations' %}aria-current="page"{% endif %}>Cotisations</a>
     <a href="/tresorerie/bilan{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav in ('bilan', 'budgets', 'integrite') %}aria-current="page"{% endif %}>Bilan &amp; Réglages</a>
   </div>
-  {% if is_site_admin %}
-  <span class="fin-role-chip fin-role-chip--lecture">Lecture seule (Admin)</span>
-  {% endif %}
+  <div class="fin-subnav-right">
+    {% if is_site_admin %}
+    <span class="fin-role-chip fin-role-chip--lecture">Lecture seule (Admin)</span>
+    {% endif %}
+    <button type="button" class="fin-help-btn" data-fin-open="modal-finance-guide" aria-label="Ouvrir le guide rapide Trésorerie">
+      <span class="fin-help-ico" aria-hidden="true">?</span>
+      <span>Guide</span>
+    </button>
+  </div>
 </nav>
 
 {% block finance_content %}{% endblock %}
+
+<!-- Modale Guide rapide Trésorerie (1 minute, accessible depuis toutes les pages) -->
+<dialog id="modal-finance-guide" class="fin-dialog fin-dialog--wide fin-no-print" closedby="any" aria-labelledby="dlg-fin-guide-title">
+  <div class="fin-dialog-head">
+    <h1 id="dlg-fin-guide-title">Guide rapide Trésorerie (1 min)</h1>
+    <button type="button" class="fin-dialog-close" data-fin-close aria-label="Fermer">&times;</button>
+  </div>
+  <div class="fin-dialog-body">
+    <ol class="fin-guide-steps">
+      <li class="fin-guide-step">
+        <span class="fin-guide-num">1</span>
+        <div>
+          <strong>Un membre paie sa cotisation</strong>
+          <p>Allez dans <strong>Cotisations</strong> puis cliquez sur <strong>Encaisser</strong>. Le reçu officiel est créé automatiquement (prêt à envoyer sur WhatsApp) et l'argent s'ajoute tout seul dans la caisse.</p>
+        </div>
+      </li>
+      <li class="fin-guide-step">
+        <span class="fin-guide-num">2</span>
+        <div>
+          <strong>Une autre entrée ou une dépense</strong>
+          <p>Dans <strong>Caisse</strong>, cliquez sur <strong>+ Entrée d'argent</strong> (don, subvention…) ou <strong>+ Sortie d'argent</strong> (achat, événement…). Ajoutez la photo de la facture dès que possible.</p>
+        </div>
+      </li>
+      <li class="fin-guide-step">
+        <span class="fin-guide-num">3</span>
+        <div>
+          <strong>Relancer ceux qui n'ont pas encore payé</strong>
+          <p>Dans <strong>Cotisations</strong>, cliquez sur <strong>Rappel</strong> sur une ligne ou sur <strong>Rappel WhatsApp</strong> en haut pour envoyer un rappel automatique personnalisé.</p>
+        </div>
+      </li>
+      <li class="fin-guide-step">
+        <span class="fin-guide-num">4</span>
+        <div>
+          <strong>Erreur de saisie ou cas social</strong>
+          <p>Utilisez <strong>Corriger</strong> (montant, date, catégorie) ou <strong>Annuler</strong> (avec motif) — rien n'est effacé en cachette. <strong>Dispenser</strong> sert uniquement pour exonérer un membre (ex. cas social).</p>
+        </div>
+      </li>
+      <li class="fin-guide-step">
+        <span class="fin-guide-num">5</span>
+        <div>
+          <strong>Assemblée Générale &amp; fin de mandat</strong>
+          <p>Ouvrez <strong>Bilan &amp; Réglages</strong> pour imprimer le bilan en <strong>PDF</strong> ou télécharger le fichier <strong>Excel</strong>. N'utilisez <strong>Clôturer l'année</strong> qu'à la toute fin du mandat.</p>
+        </div>
+      </li>
+    </ol>
+  </div>
+  <div class="fin-dialog-foot">
+    <button type="button" class="btn btn-primary btn-sm" data-fin-close>J'ai compris</button>
+  </div>
+</dialog>
 
 <script>
 (() => {
@@ -109,6 +165,21 @@
       }
     }
   });
+
+  // Bandeau « Première visite » sur Caisse (masqué définitivement dès qu'on clique sur Compris)
+  const welcomeBanner = document.getElementById('fin-welcome-banner');
+  if (welcomeBanner) {
+    let seen = false;
+    try { seen = localStorage.getItem('anem_fin_welcome_v1') === '1'; } catch {}
+    if (!seen) welcomeBanner.hidden = false;
+    const dismissBtn = welcomeBanner.querySelector('[data-dismiss-fin-welcome]');
+    if (dismissBtn) {
+      dismissBtn.addEventListener('click', () => {
+        welcomeBanner.hidden = true;
+        try { localStorage.setItem('anem_fin_welcome_v1', '1'); } catch {}
+      });
+    }
+  }
 
   // Réinitialise les boutons et la barre si retour arrière via cache navigateur (bfcache)
   window.addEventListener('pageshow', () => {

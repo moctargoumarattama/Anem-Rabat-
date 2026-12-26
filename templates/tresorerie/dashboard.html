@@ -4,6 +4,7 @@
 <div class="fin-head">
   <div>
     <h1>Caisse</h1>
+    <p class="fin-page-sub">Suivez tout l'argent qui entre et qui sort (pour un membre, utilisez l'onglet Cotisations).</p>
   </div>
   {% if years %}
   <div class="fin-head-controls">
@@ -41,6 +42,15 @@
   <a href="/admin/tresorerie-comptes" class="btn btn-outline btn-sm" data-no-spa>Gérer son accès</a>
 </div>
 {% endif %}
+
+<!-- Bandeau « Première visite » fermable définitivement -->
+<div class="fin-welcome-banner fin-no-print" id="fin-welcome-banner" hidden role="region" aria-label="Aide au démarrage">
+  <span><strong>Nouveau sur la Trésorerie ?</strong> Consultez le guide en 1 minute pour bien démarrer.</span>
+  <div class="fin-welcome-actions">
+    <button type="button" class="btn btn-primary btn-sm" data-fin-open="modal-finance-guide">Ouvrir le guide</button>
+    <button type="button" class="btn btn-outline btn-sm" data-dismiss-fin-welcome>Compris &times;</button>
+  </div>
+</div>
 
 {% if active_year.status == 'closed' %}
 <div class="fin-banner fin-banner--muted">

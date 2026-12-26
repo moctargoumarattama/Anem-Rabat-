@@ -60,6 +60,17 @@ window.prefillCorrectEntry = function (dlg, btn) {
       expWarn.hidden = Boolean(expFile.files && expFile.files.length > 0);
     });
   }
+  const incCat = document.getElementById('inc-cat');
+  const incTip = document.getElementById('inc-dues-tip');
+  if (incCat && incTip) {
+    const syncDuesTip = () => {
+      const opt = incCat.options[incCat.selectedIndex];
+      const name = ((opt && (opt.dataset.catName || opt.textContent)) || '').trim().toLowerCase();
+      incTip.hidden = !name.includes('cotisation');
+    };
+    incCat.addEventListener('change', syncDuesTip);
+    syncDuesTip();
+  }
   const openModal = {{ (open_modal or '')|tojson }};
   if (openModal === 'income') {
     document.getElementById('modal-add-income')?.showModal();

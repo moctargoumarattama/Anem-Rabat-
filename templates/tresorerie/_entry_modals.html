@@ -20,10 +20,14 @@
           <label for="inc-cat">Catégorie *</label>
           <select id="inc-cat" name="category_id" required>
             {% for c in income_categories %}
-            <option value="{{ c.id }}">{{ c.name }}</option>
+            <option value="{{ c.id }}" data-cat-name="{{ c.name }}">{{ c.name }}</option>
             {% endfor %}
           </select>
         </div>
+      </div>
+      <div class="fin-dues-guard" id="inc-dues-tip" hidden role="note">
+        <span><strong>Astuce :</strong> pour relier une cotisation à un membre et créer son reçu officiel, passez plutôt par</span>
+        <a href="/tresorerie/cotisations?year_id={{ active_year.id }}">Cotisations &rarr;</a>
       </div>
       <div class="field">
         <label for="inc-label">Pour quoi ? *</label>
