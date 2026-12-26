@@ -2021,3 +2021,52 @@ dialog.fin-dialog::backdrop {
   text-decoration: underline;
   white-space: nowrap;
 }
+
+/* Page unique Trésorerie : 2 boutons d'action, bande tarifs, barre Bilan imprimable et chargement fluide */
+@media (min-width: 680px) {
+  .fin-quick-actions--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.fin-workspace {
+  transition: opacity 0.14s ease;
+}
+
+.fin-workspace.is-loading {
+  opacity: 0.58;
+  pointer-events: none;
+}
+
+.fin-workspace-head {
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+.fin-tariffs-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem 0.9rem;
+  padding: 0.55rem 0.85rem;
+  margin-bottom: 0.85rem;
+  border-radius: 12px;
+  background: #F4F9F6;
+  border: 1px solid #DFECE5;
+  font-size: 0.82rem;
+  color: #365248;
+}
+
+.fin-tariffs-strip strong {
+  color: #0E2B21;
+}
+
+.fin-bilan-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  margin-bottom: 1rem;
+}

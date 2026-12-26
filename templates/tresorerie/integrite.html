@@ -14,10 +14,9 @@
   </div>
 </div>
 
-<!-- Switch simple entre Bilan, Réglages et Historique -->
+<!-- Switch simple entre Réglages et Historique -->
 <div class="fin-segmented-row">
-  <div class="fin-segmented" role="tablist" aria-label="Bilan et réglages">
-    <a href="/tresorerie/bilan{% if active_year %}?year_id={{ active_year.id }}{% endif %}">Bilan</a>
+  <div class="fin-segmented" role="tablist" aria-label="Réglages et historique">
     <a href="/tresorerie/budgets{% if active_year %}?year_id={{ active_year.id }}{% endif %}">Réglages</a>
     <a href="/tresorerie/integrite{% if active_year %}?year_id={{ active_year.id }}{% endif %}" class="is-active">Historique</a>
   </div>

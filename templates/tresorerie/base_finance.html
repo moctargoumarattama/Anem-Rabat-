@@ -1,15 +1,14 @@
 {% extends "admin/base_admin.html" if is_site_admin else "tresorerie/_standalone_base.html" %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="/static/css/finance.css?v=12">
+<link rel="stylesheet" href="/static/css/finance.css?v=13">
 {% endblock %}
 
 {% block admin_content %}
 <nav class="fin-subnav fin-no-print" aria-label="Navigation trésorerie">
   <div class="fin-subnav-links">
-    <a href="/tresorerie{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav in ('dashboard', 'journal') %}aria-current="page"{% endif %}>Caisse</a>
-    <a href="/tresorerie/cotisations{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav == 'cotisations' %}aria-current="page"{% endif %}>Cotisations</a>
-    <a href="/tresorerie/bilan{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav in ('bilan', 'budgets', 'integrite') %}aria-current="page"{% endif %}>Bilan &amp; Réglages</a>
+    <a href="/tresorerie{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav in ('dashboard', 'cotisations', 'journal', 'bilan') %}aria-current="page"{% endif %}>Trésorerie</a>
+    <a href="/tresorerie/budgets{% if active_year %}?year_id={{ active_year.id }}{% endif %}" {% if active_nav in ('budgets', 'integrite') %}aria-current="page"{% endif %}>Réglages</a>
   </div>
   <div class="fin-subnav-right">
     {% if is_site_admin %}
@@ -35,36 +34,22 @@
       <li class="fin-guide-step">
         <span class="fin-guide-num">1</span>
         <div>
-          <strong>Un membre paie sa cotisation</strong>
-          <p>Allez dans <strong>Cotisations</strong> puis cliquez sur <strong>Encaisser</strong>. Le reçu officiel est créé automatiquement (prêt à envoyer sur WhatsApp) et l'argent s'ajoute tout seul dans la caisse.</p>
+          <strong>Encaisser une cotisation ou envoyer un rappel</strong>
+          <p>Dans l'onglet <strong>Cotisations</strong>, cliquez sur <strong>Encaisser</strong> (le reçu officiel est créé automatiquement et la caisse se met à jour toute seule) ou sur <strong>Rappel</strong> pour relancer sur WhatsApp.</p>
         </div>
       </li>
       <li class="fin-guide-step">
         <span class="fin-guide-num">2</span>
         <div>
-          <strong>Une autre entrée ou une dépense</strong>
-          <p>Dans <strong>Caisse</strong>, cliquez sur <strong>+ Entrée d'argent</strong> (don, subvention…) ou <strong>+ Sortie d'argent</strong> (achat, événement…). Ajoutez la photo de la facture dès que possible.</p>
+          <strong>Noter une autre entrée ou une dépense</strong>
+          <p>Cliquez sur <strong>+ Entrée d'argent</strong> (don, subvention, cotisation hors liste…) ou <strong>+ Sortie d'argent</strong> (achat, événement…). Retrouvez ensuite toutes les écritures dans l'onglet <strong>Opérations</strong> pour ajouter un reçu, <strong>Corriger</strong> ou <strong>Annuler</strong>.</p>
         </div>
       </li>
       <li class="fin-guide-step">
         <span class="fin-guide-num">3</span>
         <div>
-          <strong>Relancer ceux qui n'ont pas encore payé</strong>
-          <p>Dans <strong>Cotisations</strong>, cliquez sur <strong>Rappel</strong> sur une ligne ou sur <strong>Rappel WhatsApp</strong> en haut pour envoyer un rappel automatique personnalisé.</p>
-        </div>
-      </li>
-      <li class="fin-guide-step">
-        <span class="fin-guide-num">4</span>
-        <div>
-          <strong>Erreur de saisie ou cas social</strong>
-          <p>Utilisez <strong>Corriger</strong> (montant, date, catégorie) ou <strong>Annuler</strong> (avec motif) — rien n'est effacé en cachette. <strong>Dispenser</strong> sert uniquement pour exonérer un membre (ex. cas social).</p>
-        </div>
-      </li>
-      <li class="fin-guide-step">
-        <span class="fin-guide-num">5</span>
-        <div>
-          <strong>Assemblée Générale &amp; fin de mandat</strong>
-          <p>Ouvrez <strong>Bilan &amp; Réglages</strong> pour imprimer le bilan en <strong>PDF</strong> ou télécharger le fichier <strong>Excel</strong>. N'utilisez <strong>Clôturer l'année</strong> qu'à la toute fin du mandat.</p>
+          <strong>Bilan AG &amp; changement d'année</strong>
+          <p>Cliquez sur <strong>Bilan PDF</strong> ou <strong>Excel</strong> en haut à droite pour partager les comptes au bureau ou à l'AG. Utilisez <strong>Réglages</strong> uniquement pour gérer les catégories ou clôturer l'année en fin de mandat.</p>
         </div>
       </li>
     </ol>
@@ -143,7 +128,7 @@
   document.addEventListener('click', (e) => {
     const link = e.target.closest('a[href]');
     if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-    if (link.target === '_blank' || link.hasAttribute('download')) return;
+    if (link.target === '_blank' || link.hasAttribute('download') || link.hasAttribute('data-fin-ajax')) return;
     const href = link.getAttribute('href') || '';
     if (href.startsWith('/tresorerie') && !href.includes('/export.') && !href.includes('/justificatifs/')) {
       showTopProgress();

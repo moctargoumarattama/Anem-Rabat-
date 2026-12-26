@@ -1,12 +1,9 @@
 {% extends "tresorerie/base_finance.html" %}
 
 {% block finance_content %}
-<div class="fin-head fin-no-print">
-  <div>
-    <h1>Bilan de l'année</h1>
-    <p class="fin-page-sub">Résumé prêt à imprimer en PDF ou à télécharger en Excel pour le bureau et l'AG.</p>
-  </div>
-  <div class="fin-head-controls">
+<div class="fin-bilan-toolbar fin-no-print">
+  <div class="fin-row-actions">
+    <a href="/tresorerie{% if active_year %}?year_id={{ active_year.id }}{% endif %}" class="btn btn-outline btn-sm">&larr; Retour à la trésorerie</a>
     {% if years %}
     <form method="GET" action="/tresorerie/bilan" class="fin-year-form">
       <label for="b-year">Année</label>
@@ -19,15 +16,6 @@
       </select>
     </form>
     {% endif %}
-  </div>
-</div>
-
-<!-- Switch simple entre Bilan, Réglages et Historique -->
-<div class="fin-segmented-row fin-no-print">
-  <div class="fin-segmented" role="tablist" aria-label="Bilan et réglages">
-    <a href="/tresorerie/bilan{% if active_year %}?year_id={{ active_year.id }}{% endif %}" class="is-active">Bilan</a>
-    <a href="/tresorerie/budgets{% if active_year %}?year_id={{ active_year.id }}{% endif %}">Réglages</a>
-    <a href="/tresorerie/integrite{% if active_year %}?year_id={{ active_year.id }}{% endif %}">Historique</a>
   </div>
   {% if active_year and report %}
   <div class="fin-row-actions">

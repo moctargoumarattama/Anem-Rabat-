@@ -2,7 +2,7 @@
 
 {% block finance_content %}
 <div class="fin-receipt-toolbar fin-no-print">
-  <a href="/tresorerie/cotisations?year_id={{ receipt.year_id }}" class="btn btn-outline btn-sm">&larr; Cotisations</a>
+  <a href="/tresorerie?year_id={{ receipt.year_id }}&tab=cotisations" class="btn btn-outline btn-sm">&larr; Retour à la trésorerie</a>
   <div class="fin-row-actions">
     <button type="button" class="btn btn-primary btn-sm" id="btn-print-recu">Imprimer / PDF</button>
     {% if receipt.whatsapp_url %}

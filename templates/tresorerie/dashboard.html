@@ -3,12 +3,13 @@
 {% block finance_content %}
 <div class="fin-head">
   <div>
-    <h1>Caisse</h1>
-    <p class="fin-page-sub">Suivez tout l'argent qui entre et qui sort (pour un membre, utilisez l'onglet Cotisations).</p>
+    <h1>Trésorerie</h1>
+    <p class="fin-page-sub">Suivez la caisse, encaissez les cotisations et éditez les reçus au même endroit.</p>
   </div>
   {% if years %}
   <div class="fin-head-controls">
     <form method="GET" action="/tresorerie" class="fin-year-form">
+      <input type="hidden" name="tab" value="{{ active_tab }}">
       <label for="dash-year">Année</label>
       <select id="dash-year" name="year_id" data-auto-submit>
         {% for y in years %}
@@ -18,6 +19,10 @@
         {% endfor %}
       </select>
     </form>
+    {% if active_year %}
+    <a href="/tresorerie/bilan?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Bilan PDF</a>
+    <a href="/tresorerie/bilan/export.xlsx?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Excel</a>
+    {% endif %}
   </div>
   {% endif %}
 </div>
@@ -67,23 +72,15 @@
 </div>
 {% endif %}
 
-{% if report.totals.expenses_without_receipt_count > 0 and filters.has_receipt != 'no' %}
+{% if report.totals.expenses_without_receipt_count > 0 and not (active_tab == 'operations' and filters.has_receipt == 'no') %}
 <div class="fin-banner fin-banner--warn">
   <span><strong>{{ report.totals.expenses_without_receipt_count }} sortie(s)</strong> sans photo de reçu.</span>
-  <a href="/tresorerie?year_id={{ active_year.id }}&entry_type=expense&has_receipt=no#liste-operations" class="btn btn-outline btn-sm">Ajouter les reçus</a>
+  <a href="/tresorerie?year_id={{ active_year.id }}&tab=operations&entry_type=expense&has_receipt=no" class="btn btn-outline btn-sm" data-fin-ajax>Ajouter les reçus</a>
 </div>
 {% endif %}
 
-<!-- 3 actions principales en 1 clic -->
-{% if can_write and active_year.status == 'open' %}
-<div class="fin-quick-actions">
-  <button type="button" class="fin-quick-btn fin-quick-btn--in" data-fin-open="modal-add-income">+ Entrée d'argent</button>
-  <button type="button" class="fin-quick-btn fin-quick-btn--out" data-fin-open="modal-add-expense">+ Sortie d'argent</button>
-  <a href="/tresorerie/cotisations?year_id={{ active_year.id }}" class="fin-quick-btn fin-quick-btn--dues">Encaisser une cotisation</a>
-</div>
-{% endif %}
-
-<!-- 4 chiffres clés -->
+<!-- 4 compteurs unifiés (zéro doublon) -->
+{% set ds = report.dues_summary %}
 <section class="fin-kpi-grid fin-kpi-grid--4" aria-label="Résumé de la caisse">
   <article class="fin-kpi fin-kpi--primary">
     <span class="fin-kpi-label">Argent en caisse</span>
@@ -104,229 +101,849 @@
   </article>
 
   <article class="fin-kpi">
-    <span class="fin-kpi-label">Cotisations reçues</span>
-    <span class="fin-kpi-value fin-kpi-value--in">{{ format_dh(report.dues_summary.total_collected_cents) }}</span>
+    <span class="fin-kpi-label">Cotisations ({{ ds.recovery_rate_pct|round|int }} %)</span>
+    <span class="fin-kpi-value fin-kpi-value--in">{{ format_dh(ds.total_collected_cents) }}</span>
     <span class="fin-kpi-sub">
-      {{ report.dues_summary.paid_count }} payés · {{ report.dues_summary.unpaid_count }} non payés
+      {{ ds.paid_count }} payé(s) · {{ ds.unpaid_count }} non payé(s){% if ds.partial_count %} · {{ ds.partial_count }} partiel(s){% endif %}
     </span>
   </article>
 </section>
 
-<!-- Liste directe des opérations + filtres en 1 clic -->
-<section class="fin-card" id="liste-operations">
-  <div class="fin-card-head">
-    <h2>Opérations ({{ pagination.total if pagination else 0 }})</h2>
-    <form method="GET" action="/tresorerie#liste-operations" class="fin-inline-search">
-      <input type="hidden" name="year_id" value="{{ active_year.id }}">
-      {% if filters.entry_type %}<input type="hidden" name="entry_type" value="{{ filters.entry_type }}">{% endif %}
-      {% if filters.has_receipt %}<input type="hidden" name="has_receipt" value="{{ filters.has_receipt }}">{% endif %}
-      {% if show_cancelled %}<input type="hidden" name="show_cancelled" value="1">{% endif %}
-      {% if hide_dues %}<input type="hidden" name="hide_dues" value="1">{% endif %}
-      <input type="search" name="q" value="{{ filters.q }}" placeholder="Rechercher opération ou ID ANEM-..." aria-label="Rechercher une opération">
-      {% if filters.q %}
-      <a href="/tresorerie?year_id={{ active_year.id }}#liste-operations" class="btn btn-outline btn-sm">Effacer</a>
-      {% endif %}
-    </form>
-  </div>
-
-  <!-- Pastilles de filtre rapides (1 clic, zéro menu déroulant) -->
-  <div class="fin-pills" role="navigation" aria-label="Filtrer les opérations">
-    <a href="/tresorerie?year_id={{ active_year.id }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}#liste-operations"
-       class="fin-pill {% if not filters.entry_type and not filters.has_receipt and not show_cancelled and not hide_dues %}is-active{% endif %}">Tout</a>
-    <a href="/tresorerie?year_id={{ active_year.id }}&hide_dues=1{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}#liste-operations"
-       class="fin-pill {% if hide_dues and not filters.entry_type and not filters.has_receipt and not show_cancelled %}is-active{% endif %}">Hors cotisations</a>
-    <a href="/tresorerie?year_id={{ active_year.id }}&entry_type=income{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}#liste-operations"
-       class="fin-pill {% if filters.entry_type == 'income' and not filters.has_receipt %}is-active{% endif %}">Entrées</a>
-    <a href="/tresorerie?year_id={{ active_year.id }}&entry_type=expense{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}#liste-operations"
-       class="fin-pill {% if filters.entry_type == 'expense' and not filters.has_receipt %}is-active{% endif %}">Sorties</a>
-    {% if report.totals.expenses_without_receipt_count > 0 or filters.has_receipt == 'no' %}
-    <a href="/tresorerie?year_id={{ active_year.id }}&entry_type=expense&has_receipt=no{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}#liste-operations"
-       class="fin-pill {% if filters.has_receipt == 'no' %}is-active{% endif %}">Sans reçu ({{ report.totals.expenses_without_receipt_count }})</a>
-    {% endif %}
-    {% if cancelled_count > 0 %}
-    <a href="/tresorerie?year_id={{ active_year.id }}&show_cancelled=1{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}#liste-operations"
-       class="fin-pill {% if show_cancelled %}is-active{% endif %}">Annulées ({{ cancelled_count }})</a>
-    {% endif %}
-  </div>
-
-  {% if entries %}
-  <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Liste des opérations">
-    <table class="fin-table fin-table--stack">
-      <thead>
-        <tr>
-          <th>Date</th>
-          <th>Opération</th>
-          <th class="fin-num">Montant</th>
-          <th>Reçu &amp; Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for e in entries %}
-        <tr class="{% if e.is_reversed %}is-reversed{% elif e.entry_type == 'reversal' %}is-reversal{% endif %}">
-          <td data-label="Date">
-            <div class="fin-cell-val">
-              <strong>{{ e.entry_date }}</strong>
-              <span style="font-size:.76rem;color:var(--ink-muted);">{{ e.payment_method_label }}</span>
-            </div>
-          </td>
-          <td data-label="Opération">
-            <div class="fin-cell-val">
-              <div class="fin-row-title">
-                <strong>{{ e.label }}</strong>
-                <span class="fin-badge fin-badge--muted">{{ e.category_name }}</span>
-                {% if e.member_code %}
-                <span class="fin-id-badge">{{ e.member_code }}</span>
-                {% endif %}
-                {% if e.dues_receipt_number %}
-                <a href="/tresorerie/recus/{{ e.dues_receipt_number }}" class="fin-badge fin-badge--info">{{ e.dues_receipt_number }}</a>
-                {% endif %}
-              </div>
-              {% if e.counterparty or e.notes %}
-              <div style="font-size:.78rem;color:var(--ink-muted);">
-                {{ e.counterparty }}{% if e.counterparty and e.notes %} · {% endif %}{{ e.notes }}
-              </div>
-              {% endif %}
-              {% if e.is_reversed %}
-              <div><span class="fin-badge fin-badge--muted">Annulée / Corrigée</span></div>
-              {% elif e.entry_type == 'reversal' %}
-              <div><span class="fin-badge fin-badge--reversal">Annulation{% if e.reversal_reason %} · {{ e.reversal_reason }}{% endif %}</span></div>
-              {% endif %}
-            </div>
-          </td>
-          <td data-label="Montant" class="fin-num">
-            {% if e.direction == 'in' %}
-            <span class="fin-kpi-value--in">+{{ format_dh(e.amount_cents) }}</span>
-            {% else %}
-            <span class="fin-kpi-value--out">-{{ format_dh(e.amount_cents) }}</span>
-            {% endif %}
-          </td>
-          <td data-label="Reçu & Actions">
-            <div class="fin-row-actions">
-              {% if e.receipt_filename %}
-              <a href="/tresorerie/justificatifs/{{ e.id }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Voir reçu</a>
-              {% elif can_write and active_year.status == 'open' and e.can_correct %}
-              <button
-                type="button"
-                class="btn btn-outline btn-sm"
-                data-fin-open="modal-attach-receipt"
-                data-entry-id="{{ e.id }}"
-                data-entry-label="{{ e.label }}"
-              >+ Reçu</button>
-              {% elif e.entry_type == 'expense' and not e.is_reversed %}
-              <span class="fin-badge fin-badge--warn">Sans reçu</span>
-              {% endif %}
-
-              {% if can_write and active_year.status == 'open' and e.can_correct %}
-              <button
-                type="button"
-                class="btn btn-outline btn-sm"
-                data-fin-open="modal-correct-entry"
-                data-entry-id="{{ e.id }}"
-                data-entry-type="{{ e.entry_type }}"
-                data-entry-date="{{ e.entry_date }}"
-                data-entry-amount="{{ cents_to_input(e.amount_cents) }}"
-                data-entry-cat="{{ e.category_id }}"
-                data-entry-pm="{{ e.payment_method }}"
-                data-entry-label="{{ e.label }}"
-                data-entry-cp="{{ e.counterparty or '' }}"
-                data-entry-ref="{{ e.reference_code or '' }}"
-                data-entry-notes="{{ e.notes or '' }}"
-              >Corriger</button>
-              {% endif %}
-
-              {% if can_write and active_year.status == 'open' and e.can_reverse %}
-              <button
-                type="button"
-                class="btn btn-ghost-dark btn-sm"
-                data-fin-open="modal-reverse-entry"
-                data-entry-id="{{ e.id }}"
-                data-entry-uid="{{ e.entry_uid }}"
-                data-entry-label="{{ e.label }}"
-                data-entry-amount="{{ format_dh(e.amount_cents) }}"
-              >Annuler</button>
-              {% endif %}
-            </div>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-
-  {% if pagination and pagination.total_pages > 1 %}
-  <nav class="fin-pagination" aria-label="Pagination caisse">
-    <span>Page {{ pagination.page }} / {{ pagination.total_pages }} ({{ pagination.total }} opérations)</span>
-    <div class="fin-pagination-links">
-      {% if pagination.has_prev %}<a href="{{ page_url(pagination.prev_page) }}#liste-operations">&larr;</a>{% endif %}
-      {% if pagination.show_first %}<a href="{{ page_url(1) }}#liste-operations">1</a>{% endif %}
-      {% if pagination.show_first_ellipsis %}<span>&hellip;</span>{% endif %}
-      {% for p in pagination.pages %}
-      <a href="{{ page_url(p) }}#liste-operations" {% if p == pagination.page %}aria-current="page"{% endif %}>{{ p }}</a>
-      {% endfor %}
-      {% if pagination.show_last_ellipsis %}<span>&hellip;</span>{% endif %}
-      {% if pagination.show_last %}<a href="{{ page_url(pagination.total_pages) }}#liste-operations">{{ pagination.total_pages }}</a>{% endif %}
-      {% if pagination.has_next %}<a href="{{ page_url(pagination.next_page) }}#liste-operations">&rarr;</a>{% endif %}
-    </div>
-  </nav>
-  {% endif %}
-  {% else %}
-  <div class="fin-empty-state">Aucune opération pour le moment. Cliquez sur « + Entrée d'argent » ou « + Sortie d'argent » pour commencer.</div>
-  {% endif %}
-</section>
-
-<!-- Répartition par catégorie (affichée uniquement s'il y a au moins une opération) -->
-{% if report.active_income_lines or report.active_expense_lines %}
-<div class="fin-grid-2">
-  {% if report.active_income_lines %}
-  <section class="fin-card">
-    <div class="fin-card-head">
-      <h2>D'où vient l'argent</h2>
-    </div>
-    <div class="fin-bar-list">
-      {% for line in report.active_income_lines %}
-      <div>
-        <div class="fin-bar-item-top">
-          <span class="fin-bar-name">{{ line.name }}</span>
-          <span class="fin-bar-nums"><strong>{{ format_dh(line.actual_cents) }}</strong> ({{ line.share_pct|round|int }} %)</span>
-        </div>
-        <div class="fin-bar-track" role="img" aria-label="{{ line.name }} : {{ line.share_pct }} %">
-          <div class="fin-bar-fill" style="width: {{ line.share_pct }}%;"></div>
-        </div>
-      </div>
-      {% endfor %}
-    </div>
-  </section>
-  {% endif %}
-
-  {% if report.active_expense_lines %}
-  <section class="fin-card">
-    <div class="fin-card-head">
-      <h2>Où est parti l'argent</h2>
-    </div>
-    <div class="fin-bar-list">
-      {% for line in report.active_expense_lines %}
-      <div>
-        <div class="fin-bar-item-top">
-          <span class="fin-bar-name">{{ line.name }}</span>
-          <span class="fin-bar-nums"><strong>{{ format_dh(line.actual_cents) }}</strong> ({{ line.share_pct|round|int }} %)</span>
-        </div>
-        <div class="fin-bar-track" role="img" aria-label="{{ line.name }} : {{ line.share_pct }} %">
-          <div class="fin-bar-fill fin-bar-fill--expense" style="width: {{ line.share_pct }}%;"></div>
-        </div>
-      </div>
-      {% endfor %}
-    </div>
-  </section>
-  {% endif %}
+<!-- 2 gros boutons d'action simples (Entrée / Sortie) -->
+{% if can_write and active_year.status == 'open' %}
+<div class="fin-quick-actions fin-quick-actions--2">
+  <button type="button" class="fin-quick-btn fin-quick-btn--in" data-fin-open="modal-add-income">+ Entrée d'argent</button>
+  <button type="button" class="fin-quick-btn fin-quick-btn--out" data-fin-open="modal-add-expense">+ Sortie d'argent</button>
 </div>
 {% endif %}
 
+<!-- Espace de travail unifié (mis à jour sans recharger toute la page) -->
+<div
+  id="fin-workspace"
+  class="fin-workspace"
+  data-active-tab="{{ active_tab }}"
+  data-return-status="{{ filters.status or '' }}"
+  data-return-q="{{ filters.q or '' }}"
+  data-return-page="{{ overview.pagination.page if overview and overview.pagination else (pagination.page if pagination else 1) }}"
+>
+  <section class="fin-card" id="liste-operations">
+    <div class="fin-card-head fin-workspace-head">
+      <div class="fin-segmented" role="tablist" aria-label="Vue trésorerie">
+        <a
+          href="/tresorerie?year_id={{ active_year.id }}&tab=cotisations"
+          role="tab"
+          aria-selected="{{ 'true' if active_tab == 'cotisations' else 'false' }}"
+          class="{% if active_tab == 'cotisations' %}is-active{% endif %}"
+          data-fin-ajax
+        >Cotisations ({{ ds.total_members }})</a>
+        <a
+          href="/tresorerie?year_id={{ active_year.id }}&tab=operations"
+          role="tab"
+          aria-selected="{{ 'true' if active_tab == 'operations' else 'false' }}"
+          class="{% if active_tab == 'operations' %}is-active{% endif %}"
+          data-fin-ajax
+        >Opérations ({{ operations_count }})</a>
+      </div>
+
+      {% if active_tab == 'cotisations' %}
+      <form method="GET" action="/tresorerie" class="fin-inline-search" data-fin-ajax>
+        <input type="hidden" name="year_id" value="{{ active_year.id }}">
+        <input type="hidden" name="tab" value="cotisations">
+        {% if filters.status %}<input type="hidden" name="status" value="{{ filters.status }}">{% endif %}
+        <input
+          type="search"
+          name="q"
+          value="{{ filters.q }}"
+          placeholder="Chercher nom, ID ANEM, école, WhatsApp..."
+          aria-label="Rechercher un membre"
+          data-fin-live-search
+        >
+        {% if filters.q %}
+        <a href="/tresorerie?year_id={{ active_year.id }}&tab=cotisations{% if filters.status %}&status={{ filters.status|urlencode }}{% endif %}" class="btn btn-outline btn-sm" data-fin-ajax>Effacer</a>
+        {% endif %}
+      </form>
+      {% else %}
+      <form method="GET" action="/tresorerie" class="fin-inline-search" data-fin-ajax>
+        <input type="hidden" name="year_id" value="{{ active_year.id }}">
+        <input type="hidden" name="tab" value="operations">
+        {% if filters.entry_type %}<input type="hidden" name="entry_type" value="{{ filters.entry_type }}">{% endif %}
+        {% if filters.has_receipt %}<input type="hidden" name="has_receipt" value="{{ filters.has_receipt }}">{% endif %}
+        {% if show_cancelled %}<input type="hidden" name="show_cancelled" value="1">{% endif %}
+        {% if hide_dues %}<input type="hidden" name="hide_dues" value="1">{% endif %}
+        <input
+          type="search"
+          name="q"
+          value="{{ filters.q }}"
+          placeholder="Rechercher opération ou ID ANEM-..."
+          aria-label="Rechercher une opération"
+          data-fin-live-search
+        >
+        {% if filters.q %}
+        <a href="/tresorerie?year_id={{ active_year.id }}&tab=operations" class="btn btn-outline btn-sm" data-fin-ajax>Effacer</a>
+        {% endif %}
+      </form>
+      {% endif %}
+    </div>
+
+    {% if active_tab == 'cotisations' and overview %}
+    {% set s = overview.summary %}
+    <!-- Ligne discrète des tarifs + actions Cotisations -->
+    <div class="fin-tariffs-strip">
+      <span>
+        <strong>Tarifs {{ active_year.label }} :</strong>
+        Étudiant {{ format_dh(active_year.default_dues_etudiant_cents) }} ·
+        Stagiaire {{ format_dh(active_year.default_dues_stagiaire_cents) }} ·
+        Travailleur {{ format_dh(active_year.default_dues_travailleur_cents) }}
+      </span>
+      <div class="fin-row-actions">
+        {% if can_write and active_year.status == 'open' %}
+        <button type="button" class="btn btn-outline btn-sm" data-fin-open="modal-tarifs">Modifier tarifs</button>
+        {% endif %}
+        <a href="/recensement" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">+ Recenser &nearr;</a>
+      </div>
+    </div>
+
+    <!-- Pastilles 1 clic + Rappel WhatsApp -->
+    <div class="fin-pills-row">
+      <div class="fin-pills" role="navigation" aria-label="Filtrer les membres">
+        <a href="/tresorerie?year_id={{ active_year.id }}&tab=cotisations{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
+           class="fin-pill {% if not filters.status %}is-active{% endif %}" data-fin-ajax>Tous ({{ s.total_members }})</a>
+        <a href="/tresorerie?year_id={{ active_year.id }}&tab=cotisations&status=Non+pay%C3%A9{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
+           class="fin-pill {% if filters.status == 'Non payé' %}is-active{% endif %}" data-fin-ajax>Non payés ({{ s.unpaid_count }})</a>
+        {% if s.partial_count > 0 or filters.status == 'Partiel' %}
+        <a href="/tresorerie?year_id={{ active_year.id }}&tab=cotisations&status=Partiel{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
+           class="fin-pill {% if filters.status == 'Partiel' %}is-active{% endif %}" data-fin-ajax>Partiels ({{ s.partial_count }})</a>
+        {% endif %}
+        <a href="/tresorerie?year_id={{ active_year.id }}&tab=cotisations&status=Pay%C3%A9{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
+           class="fin-pill {% if filters.status == 'Payé' %}is-active{% endif %}" data-fin-ajax>Payés ({{ s.paid_count }})</a>
+        {% if s.exempt_count > 0 or filters.status == 'Exonéré' %}
+        <a href="/tresorerie?year_id={{ active_year.id }}&tab=cotisations&status=Exon%C3%A9r%C3%A9{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
+           class="fin-pill {% if filters.status == 'Exonéré' %}is-active{% endif %}" data-fin-ajax>Dispensés ({{ s.exempt_count }})</a>
+        {% endif %}
+      </div>
+
+      {% if can_write and active_year.status == 'open' and page_eligible_count > 0 %}
+      <div class="fin-row-actions">
+        <button type="button" class="fin-select-unpaid-btn" id="btn-select-unpaid-page">
+          &#9745; Tout cocher ({{ page_eligible_count }})
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary btn-sm"
+          id="btn-quick-remind-top"
+          data-fin-open="modal-dues-remind"
+          data-remind-all-if-empty="1"
+        >
+          Rappel WhatsApp ({{ page_eligible_count }})
+        </button>
+      </div>
+      {% endif %}
+    </div>
+
+    {% if can_write and active_year.status == 'open' and page_eligible_count > 0 %}
+    <div class="fin-remind-bar" id="fin-remind-bar" hidden role="status" aria-live="polite">
+      <div class="fin-remind-bar-info">
+        <strong id="fin-remind-count">0 membre sélectionné</strong>
+        <span id="fin-remind-today-note" class="fin-remind-bar-note" hidden></span>
+      </div>
+    </div>
+    {% endif %}
+
+    {% set show_remind_col = can_write and active_year.status == 'open' and page_eligible_count > 0 %}
+    {% if overview.rows %}
+    <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Cotisations des membres">
+      <table class="fin-table fin-table--stack">
+        <thead>
+          <tr>
+            {% if show_remind_col %}
+            <th class="fin-col-check">
+              <input type="checkbox" id="dues-select-all" class="fin-check-input" aria-label="Tout cocher sur cette page" title="Tout cocher sur cette page">
+            </th>
+            {% endif %}
+            <th>Membre</th>
+            <th>Situation</th>
+            <th>Reçu</th>
+            {% if can_write and active_year.status == 'open' %}<th>Action</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in overview.rows %}
+          {% set is_remindable = m.dues_status in ('Non payé', 'Partiel') and m.whatsapp %}
+          {% set reminded_today = m.last_reminder and m.last_reminder.is_today and m.last_reminder.status != 'failed' %}
+          <tr {% if is_remindable %}data-remind-row{% endif %}>
+            {% if show_remind_col %}
+            <td class="fin-col-check" data-label="Rappel">
+              {% if is_remindable %}
+              <label class="fin-check-wrap">
+                <input
+                  type="checkbox"
+                  class="fin-check-input fin-remind-cb"
+                  value="{{ m.id }}"
+                  data-name="{{ m.full_name }}"
+                  data-code="{{ m.member_code }}"
+                  data-status="{{ m.dues_status }}"
+                  data-reminded-today="{{ '1' if reminded_today else '0' }}"
+                  data-amount="{{ format_dh(m.remaining_cents if m.dues_status == 'Partiel' else m.expected_cents) }}"
+                  data-paid="{{ format_dh(m.paid_cents) }}"
+                  data-expected="{{ format_dh(m.expected_cents) }}"
+                  aria-label="Sélectionner {{ m.full_name }} pour un rappel"
+                >
+                <span class="fin-check-mobile-lbl">Cocher pour rappel</span>
+              </label>
+              {% else %}
+              <span class="muted" aria-hidden="true">—</span>
+              {% endif %}
+            </td>
+            {% endif %}
+            <td data-label="Membre">
+              <div class="fin-cell-val">
+                <div class="fin-row-title">
+                  <span class="fin-id-badge">{{ m.member_code }}</span>
+                  <strong>{{ m.full_name }}</strong>
+                </div>
+                <div style="font-size:.78rem;color:var(--ink-muted);">
+                  {{ m.profile_status }}{% if m.school %} · {{ m.school }}{% endif %}{% if m.whatsapp %} · <a href="{{ wa_url(m.whatsapp, 'Salam ' ~ m.full_name ~ ', ') }}" target="_blank" rel="noopener noreferrer" class="fin-wa-link" title="Contacter sur WhatsApp">{{ m.whatsapp_display }}</a>{% endif %}
+                </div>
+              </div>
+            </td>
+            <td data-label="Situation">
+              <div class="fin-cell-val">
+                {% if m.dues_status == 'Payé' %}
+                  <span class="fin-badge fin-badge--paid">Payé &check;</span>
+                  <span style="font-size:.78rem;color:var(--ink-muted);">{{ format_dh(m.paid_cents) }}</span>
+                {% elif m.dues_status == 'Partiel' %}
+                  <span class="fin-badge fin-badge--partial">Reste {{ format_dh(m.remaining_cents) }}</span>
+                  <span style="font-size:.78rem;color:var(--ink-muted);">Payé {{ format_dh(m.paid_cents) }} / {{ format_dh(m.expected_cents) }}</span>
+                {% elif m.dues_status == 'Exonéré' %}
+                  <span class="fin-badge fin-badge--exempt">Dispensé</span>
+                  {% if m.active_exemption %}
+                  <span style="font-size:.76rem;color:var(--ink-muted);">{{ m.active_exemption.reason }}</span>
+                  {% endif %}
+                {% else %}
+                  <span class="fin-badge fin-badge--unpaid">Non payé</span>
+                  <span style="font-size:.78rem;color:var(--ink-muted);">Tarif : {{ format_dh(m.expected_cents) }}</span>
+                {% endif %}
+                {% if m.last_reminder and m.dues_status in ('Non payé', 'Partiel') %}
+                  {% if m.last_reminder.status == 'sent' %}
+                  <span class="fin-remind-tag fin-remind-tag--sent">Rappel envoyé{% if m.last_reminder.date_short %} le {{ m.last_reminder.date_short }}{% endif %}</span>
+                  {% elif m.last_reminder.status in ('pending', 'sending') %}
+                  <span class="fin-remind-tag fin-remind-tag--pending">Rappel en attente</span>
+                  {% elif m.last_reminder.status == 'failed' %}
+                  <span class="fin-remind-tag fin-remind-tag--failed">Échec rappel</span>
+                  {% endif %}
+                {% endif %}
+              </div>
+            </td>
+            <td data-label="Reçu">
+              {% if m.active_payments %}
+              <div class="fin-row-actions">
+                {% for pay in m.active_payments %}
+                <a href="/tresorerie/recus/{{ pay.receipt_number }}" class="fin-badge fin-badge--info" title="Voir / imprimer / envoyer sur WhatsApp">
+                  {{ pay.receipt_number }}
+                </a>
+                {% endfor %}
+              </div>
+              {% else %}
+              <span class="muted">—</span>
+              {% endif %}
+            </td>
+            {% if can_write and active_year.status == 'open' %}
+            <td data-label="Action">
+              <div class="fin-row-actions">
+                {% if m.dues_status == 'Payé' and m.active_payments %}
+                  {% set last_pay = m.active_payments[-1] %}
+                  <a href="/tresorerie/recus/{{ last_pay.receipt_number }}" class="btn btn-outline btn-sm">Reçu / WhatsApp</a>
+                  <button
+                    type="button"
+                    class="btn btn-ghost-dark btn-sm"
+                    data-fin-open="modal-dues-reverse"
+                    data-event-id="{{ last_pay.id }}"
+                    data-event-desc="Paiement {{ last_pay.receipt_number }} ({{ format_dh(last_pay.amount_cents) }}) — {{ m.full_name }}"
+                  >Annuler</button>
+                {% else %}
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    data-fin-open="modal-dues-pay"
+                    data-member-id="{{ m.id }}"
+                    data-member-code="{{ m.member_code }}"
+                    data-member-name="{{ m.full_name }}"
+                    data-remaining="{{ cents_to_input(m.remaining_cents if m.remaining_cents > 0 else m.expected_cents) }}"
+                  >Encaisser</button>
+                  {% if is_remindable %}
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm"
+                    data-fin-open="modal-dues-remind"
+                    data-single-member-id="{{ m.id }}"
+                  >Rappel</button>
+                  {% endif %}
+                  {% if not m.active_exemption %}
+                  <button
+                    type="button"
+                    class="btn btn-ghost-dark btn-sm"
+                    data-fin-open="modal-dues-exempt"
+                    data-member-id="{{ m.id }}"
+                    data-member-code="{{ m.member_code }}"
+                    data-member-name="{{ m.full_name }}"
+                  >Dispenser</button>
+                  {% endif %}
+                  {% if m.active_payments %}
+                    {% set last_pay = m.active_payments[-1] %}
+                    <button
+                      type="button"
+                      class="btn btn-ghost-dark btn-sm"
+                      data-fin-open="modal-dues-reverse"
+                      data-event-id="{{ last_pay.id }}"
+                      data-event-desc="Paiement {{ last_pay.receipt_number }} ({{ format_dh(last_pay.amount_cents) }}) — {{ m.full_name }}"
+                    >Annuler</button>
+                  {% elif m.active_exemption %}
+                    <button
+                      type="button"
+                      class="btn btn-ghost-dark btn-sm"
+                      data-fin-open="modal-dues-reverse"
+                      data-event-id="{{ m.active_exemption.id }}"
+                      data-event-desc="Dispense de {{ m.full_name }}"
+                    >Annuler</button>
+                  {% endif %}
+                {% endif %}
+              </div>
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if overview.pagination.total_pages > 1 %}
+    <nav class="fin-pagination" aria-label="Pagination cotisations">
+      <span>Page {{ overview.pagination.page }} / {{ overview.pagination.total_pages }} ({{ overview.pagination.total }} membres)</span>
+      <div class="fin-pagination-links">
+        {% if overview.pagination.has_prev %}<a href="{{ page_url(overview.pagination.prev_page) }}" data-fin-ajax>&larr;</a>{% endif %}
+        {% if overview.pagination.show_first %}<a href="{{ page_url(1) }}" data-fin-ajax>1</a>{% endif %}
+        {% if overview.pagination.show_first_ellipsis %}<span>&hellip;</span>{% endif %}
+        {% for p in overview.pagination.pages %}
+        <a href="{{ page_url(p) }}" {% if p == overview.pagination.page %}aria-current="page"{% endif %} data-fin-ajax>{{ p }}</a>
+        {% endfor %}
+        {% if overview.pagination.show_last_ellipsis %}<span>&hellip;</span>{% endif %}
+        {% if overview.pagination.show_last %}<a href="{{ page_url(overview.pagination.total_pages) }}" data-fin-ajax>{{ overview.pagination.total_pages }}</a>{% endif %}
+        {% if overview.pagination.has_next %}<a href="{{ page_url(overview.pagination.next_page) }}" data-fin-ajax>&rarr;</a>{% endif %}
+      </div>
+    </nav>
+    {% endif %}
+    {% else %}
+    <div class="fin-empty-state">Aucun membre trouvé. <a href="/recensement" target="_blank" rel="noopener noreferrer">Inscrire un membre ici</a>.</div>
+    {% endif %}
+
+    {% else %}
+    <!-- ONGLET OPÉRATIONS (Entrées & Sorties) -->
+    <div class="fin-pills" role="navigation" aria-label="Filtrer les opérations">
+      <a href="/tresorerie?year_id={{ active_year.id }}&tab=operations{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
+         class="fin-pill {% if not filters.entry_type and not filters.has_receipt and not show_cancelled and not hide_dues %}is-active{% endif %}" data-fin-ajax>Tout</a>
+      <a href="/tresorerie?year_id={{ active_year.id }}&tab=operations&hide_dues=1{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
+         class="fin-pill {% if hide_dues and not filters.entry_type and not filters.has_receipt and not show_cancelled %}is-active{% endif %}" data-fin-ajax>Hors cotisations</a>
+      <a href="/tresorerie?year_id={{ active_year.id }}&tab=operations&entry_type=income{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
+         class="fin-pill {% if filters.entry_type == 'income' and not hide_dues %}is-active{% endif %}" data-fin-ajax>Entrées</a>
+      <a href="/tresorerie?year_id={{ active_year.id }}&tab=operations&entry_type=expense{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
+         class="fin-pill {% if filters.entry_type == 'expense' and filters.has_receipt != 'no' %}is-active{% endif %}" data-fin-ajax>Sorties</a>
+      {% if report.totals.expenses_without_receipt_count > 0 or filters.has_receipt == 'no' %}
+      <a href="/tresorerie?year_id={{ active_year.id }}&tab=operations&entry_type=expense&has_receipt=no{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
+         class="fin-pill {% if filters.has_receipt == 'no' %}is-active{% endif %}" data-fin-ajax>Sans reçu ({{ report.totals.expenses_without_receipt_count }})</a>
+      {% endif %}
+      {% if cancelled_count > 0 %}
+      <a href="/tresorerie?year_id={{ active_year.id }}&tab=operations&show_cancelled=1{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}"
+         class="fin-pill {% if show_cancelled %}is-active{% endif %}" data-fin-ajax>Annulées ({{ cancelled_count }})</a>
+      {% endif %}
+    </div>
+
+    {% if entries %}
+    <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Opérations de la caisse">
+      <table class="fin-table fin-table--stack">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Opération</th>
+            <th class="fin-num">Montant</th>
+            <th>Reçu &amp; Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for e in entries %}
+          <tr class="{% if e.is_reversed %}is-reversed{% elif e.entry_type == 'reversal' %}is-reversal{% endif %}">
+            <td data-label="Date">
+              <strong style="white-space:nowrap;">{{ e.entry_date }}</strong>
+              <span style="font-size:.76rem;color:var(--ink-muted);white-space:nowrap;">{{ e.payment_method_label }}</span>
+            </td>
+            <td data-label="Opération">
+              <div class="fin-cell-val">
+                <div class="fin-row-title">
+                  <strong>{{ e.label }}</strong>
+                  <span class="fin-badge fin-badge--muted">{{ e.category_name }}</span>
+                  {% if e.member_code %}
+                  <span class="fin-id-badge">{{ e.member_code }}</span>
+                  {% endif %}
+                  {% if e.dues_receipt_number %}
+                  <a href="/tresorerie/recus/{{ e.dues_receipt_number }}" class="fin-badge fin-badge--info" title="Voir le reçu officiel">{{ e.dues_receipt_number }}</a>
+                  {% endif %}
+                  {% if e.is_reversed %}<span class="fin-badge fin-badge--warn">Annulée</span>{% endif %}
+                  {% if e.entry_type == 'reversal' %}<span class="fin-badge fin-badge--rev">Annulation</span>{% endif %}
+                </div>
+                {% if e.counterparty or e.reference_code or e.notes %}
+                <div style="font-size:.78rem;color:var(--ink-muted);">
+                  {{ e.counterparty }}{% if e.counterparty and e.reference_code %} · {% endif %}{{ e.reference_code }}{% if (e.counterparty or e.reference_code) and e.notes %} · {% endif %}{{ e.notes }}
+                </div>
+                {% endif %}
+              </div>
+            </td>
+            <td data-label="Montant" class="fin-num">
+              {% if e.direction == 'in' %}
+              <span class="fin-kpi-value--in">+{{ format_dh(e.amount_cents) }}</span>
+              {% else %}
+              <span class="fin-kpi-value--out">-{{ format_dh(e.amount_cents) }}</span>
+              {% endif %}
+            </td>
+            <td data-label="Reçu &amp; Actions">
+              <div class="fin-row-actions">
+                {% if e.receipt_filename %}
+                <a href="/tresorerie/justificatifs/{{ e.id }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Voir reçu</a>
+                {% elif can_write and active_year.status == 'open' and e.can_correct %}
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  data-fin-open="modal-attach-receipt"
+                  data-entry-id="{{ e.id }}"
+                  data-entry-label="{{ e.label }}"
+                >+ Reçu</button>
+                {% elif e.entry_type == 'expense' and not e.is_reversed %}
+                <span class="fin-badge fin-badge--warn">Sans reçu</span>
+                {% endif %}
+
+                {% if can_write and active_year.status == 'open' and e.can_correct %}
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  data-fin-open="modal-correct-entry"
+                  data-entry-id="{{ e.id }}"
+                  data-entry-type="{{ e.entry_type }}"
+                  data-entry-date="{{ e.entry_date }}"
+                  data-entry-amount="{{ cents_to_input(e.amount_cents) }}"
+                  data-entry-cat="{{ e.category_id }}"
+                  data-entry-pm="{{ e.payment_method }}"
+                  data-entry-label="{{ e.label }}"
+                  data-entry-cp="{{ e.counterparty or '' }}"
+                  data-entry-ref="{{ e.reference_code or '' }}"
+                  data-entry-notes="{{ e.notes or '' }}"
+                >Corriger</button>
+                {% endif %}
+
+                {% if can_write and active_year.status == 'open' and e.can_reverse %}
+                <button
+                  type="button"
+                  class="btn btn-ghost-dark btn-sm"
+                  data-fin-open="modal-reverse-entry"
+                  data-entry-id="{{ e.id }}"
+                  data-entry-uid="{{ e.entry_uid }}"
+                  data-entry-label="{{ e.label }}"
+                  data-entry-amount="{{ format_dh(e.amount_cents) }}"
+                >Annuler</button>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if pagination and pagination.total_pages > 1 %}
+    <nav class="fin-pagination" aria-label="Pagination opérations">
+      <span>Page {{ pagination.page }} / {{ pagination.total_pages }} ({{ pagination.total }} opérations)</span>
+      <div class="fin-pagination-links">
+        {% if pagination.has_prev %}<a href="{{ page_url(pagination.prev_page) }}" data-fin-ajax>&larr;</a>{% endif %}
+        {% if pagination.show_first %}<a href="{{ page_url(1) }}" data-fin-ajax>1</a>{% endif %}
+        {% if pagination.show_first_ellipsis %}<span>&hellip;</span>{% endif %}
+        {% for p in pagination.pages %}
+        <a href="{{ page_url(p) }}" {% if p == pagination.page %}aria-current="page"{% endif %} data-fin-ajax>{{ p }}</a>
+        {% endfor %}
+        {% if pagination.show_last_ellipsis %}<span>&hellip;</span>{% endif %}
+        {% if pagination.show_last %}<a href="{{ page_url(pagination.total_pages) }}" data-fin-ajax>{{ pagination.total_pages }}</a>{% endif %}
+        {% if pagination.has_next %}<a href="{{ page_url(pagination.next_page) }}" data-fin-ajax>&rarr;</a>{% endif %}
+      </div>
+    </nav>
+    {% endif %}
+    {% else %}
+    <div class="fin-empty-state">Aucune opération trouvée. Cliquez sur « + Entrée d'argent » ou « + Sortie d'argent » ci-dessus pour en ajouter une.</div>
+    {% endif %}
+    {% endif %}
+  </section>
+
+  <!-- Répartition par catégorie (affichée dans l'onglet Opérations s'il y a au moins une écriture) -->
+  {% if active_tab == 'operations' and (report.active_income_lines or report.active_expense_lines) %}
+  <div class="fin-grid-2">
+    {% if report.active_income_lines %}
+    <section class="fin-card">
+      <div class="fin-card-head">
+        <h2>D'où vient l'argent</h2>
+      </div>
+      <div class="fin-bar-list">
+        {% for line in report.active_income_lines %}
+        <div>
+          <div class="fin-bar-item-top">
+            <span class="fin-bar-name">{{ line.name }}</span>
+            <span class="fin-bar-nums"><strong>{{ format_dh(line.actual_cents) }}</strong> ({{ line.share_pct|round|int }} %)</span>
+          </div>
+          <div class="fin-bar-track" role="img" aria-label="{{ line.name }} : {{ line.share_pct }} %">
+            <div class="fin-bar-fill" style="width: {{ line.share_pct }}%;"></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+    {% if report.active_expense_lines %}
+    <section class="fin-card">
+      <div class="fin-card-head">
+        <h2>Où est parti l'argent</h2>
+      </div>
+      <div class="fin-bar-list">
+        {% for line in report.active_expense_lines %}
+        <div>
+          <div class="fin-bar-item-top">
+            <span class="fin-bar-name">{{ line.name }}</span>
+            <span class="fin-bar-nums"><strong>{{ format_dh(line.actual_cents) }}</strong> ({{ line.share_pct|round|int }} %)</span>
+          </div>
+          <div class="fin-bar-track" role="img" aria-label="{{ line.name }} : {{ line.share_pct }} %">
+            <div class="fin-bar-fill fin-bar-fill--expense" style="width: {{ line.share_pct }}%;"></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
 {% include "tresorerie/_entry_modals.html" %}
+{% include "tresorerie/_dues_modals.html" %}
 {% endif %}
 {% endblock %}
 
 {% block scripts_extra %}
 {% if active_year %}
 {% include "tresorerie/_entry_modals_js.html" %}
+<script>
+window.prefillDuesPay = function (dlg, btn) {
+  document.getElementById('pay-member-id').value = btn.dataset.memberId || '';
+  const code = btn.dataset.memberCode ? btn.dataset.memberCode + ' · ' : '';
+  document.getElementById('pay-member-name').textContent = code + (btn.dataset.memberName || '');
+  const amt = document.getElementById('pay-amount');
+  if (amt) amt.value = (btn.dataset.remaining && Number(btn.dataset.remaining) > 0) ? btn.dataset.remaining : '';
+};
+window.prefillDuesExempt = function (dlg, btn) {
+  document.getElementById('ex-member-id').value = btn.dataset.memberId || '';
+  const code = btn.dataset.memberCode ? btn.dataset.memberCode + ' · ' : '';
+  document.getElementById('ex-member-name').textContent = code + (btn.dataset.memberName || '');
+  const r = document.getElementById('ex-reason');
+  if (r) r.value = '';
+};
+window.prefillDuesReverse = function (dlg, btn) {
+  document.getElementById('drev-event-id').value = btn.dataset.eventId || '';
+  document.getElementById('drev-desc').textContent = btn.dataset.eventDesc || '';
+  const r = document.getElementById('drev-reason');
+  if (r) r.value = '';
+};
+
+(() => {
+  const dlg = document.getElementById('modal-dues-remind');
+  const noteInput = document.getElementById('remind-custom-note');
+  let activeModalList = [];
+
+  const getCheckboxes = () => Array.from(document.querySelectorAll('#fin-workspace .fin-remind-cb'));
+  const getChecked = () => getCheckboxes().filter((cb) => cb.checked);
+
+  const updatePreview = () => {
+    const previewEl = document.getElementById('remind-preview');
+    if (!previewEl || !dlg) return;
+    const picked = activeModalList.length ? activeModalList : getChecked();
+    const sample = picked[0];
+    if (!sample) {
+      previewEl.textContent = '';
+      return;
+    }
+    const name = sample.dataset.name || 'Membre';
+    const code = sample.dataset.code || '';
+    const status = sample.dataset.status || 'Non payé';
+    const amount = sample.dataset.amount || '';
+    const paid = sample.dataset.paid || '';
+    const expected = sample.dataset.expected || '';
+    const yearLabel = dlg.dataset.yearLabel || '';
+    const tgPhone = (dlg.dataset.tgPhone || '').trim();
+    const note = noteInput ? noteInput.value.trim().replace(/\s+/g, ' ') : '';
+
+    const lines = [`Salam ${name} !`, ''];
+    if (status === 'Partiel' && amount && amount !== '0 DH') {
+      lines.push(`Petit rappel de la trésorerie ANEM Rabat (${yearLabel}) : il reste ${amount} à régler pour compléter votre cotisation (${paid} déjà versés sur ${expected}).`);
+    } else if (expected && expected !== '0 DH') {
+      lines.push(`Nous vous rappelons aimablement le règlement de votre cotisation annuelle ANEM Rabat ${yearLabel} d'un montant de ${expected}.`);
+    } else {
+      lines.push(`Nous vous rappelons aimablement le règlement de votre cotisation annuelle ANEM Rabat ${yearLabel} auprès de la trésorerie.`);
+    }
+    if (code) lines.push(`Identifiant membre : ${code}`);
+    if (note) lines.push(`Note : ${note}`);
+    if (tgPhone) lines.push(`Pour régler ou recevoir votre reçu, contactez la Trésorière Générale : ${tgPhone}`);
+    lines.push('', 'Merci pour votre contribution à la vie de la communauté.', '— Trésorerie ANEM Rabat');
+    previewEl.textContent = lines.join('\n');
+  };
+
+  if (noteInput) {
+    noteInput.addEventListener('input', updatePreview);
+  }
+
+  window.initFinDuesRemind = function () {
+    const checkboxes = getCheckboxes();
+    if (!checkboxes.length) return;
+
+    const selectAll = document.getElementById('dues-select-all');
+    const quickBtn = document.getElementById('btn-select-unpaid-page');
+    const topRemindBtn = document.getElementById('btn-quick-remind-top');
+    const bar = document.getElementById('fin-remind-bar');
+    const countEl = document.getElementById('fin-remind-count');
+    const todayNoteEl = document.getElementById('fin-remind-today-note');
+
+    const syncUi = () => {
+      const picked = checkboxes.filter((cb) => cb.checked);
+      const n = picked.length;
+      const alreadyToday = picked.filter((cb) => cb.dataset.remindedToday === '1').length;
+      if (bar) bar.hidden = alreadyToday === 0;
+      if (topRemindBtn) {
+        topRemindBtn.textContent = n > 0
+          ? `Rappel WhatsApp (${n})`
+          : `Rappel WhatsApp (${checkboxes.length})`;
+      }
+      if (quickBtn) {
+        quickBtn.textContent = n > 0 && n === checkboxes.length
+          ? '☐ Tout décocher'
+          : `☑ Tout cocher (${checkboxes.length})`;
+      }
+      if (countEl) {
+        countEl.textContent = n > 1 ? `${n} membres sélectionnés` : `${n} membre sélectionné`;
+      }
+      if (todayNoteEl) {
+        if (alreadyToday > 0) {
+          todayNoteEl.hidden = false;
+          todayNoteEl.textContent = `· ${alreadyToday} déjà relancé${alreadyToday > 1 ? 's' : ''} aujourd'hui (ignoré${alreadyToday > 1 ? 's' : ''} automatiquement)`;
+        } else {
+          todayNoteEl.hidden = true;
+          todayNoteEl.textContent = '';
+        }
+      }
+      checkboxes.forEach((cb) => {
+        const tr = cb.closest('tr');
+        if (tr) tr.classList.toggle('is-remind-selected', cb.checked);
+      });
+      if (selectAll) {
+        selectAll.checked = n > 0 && n === checkboxes.length;
+        selectAll.indeterminate = n > 0 && n < checkboxes.length;
+      }
+    };
+
+    checkboxes.forEach((cb) => cb.addEventListener('change', syncUi));
+
+    if (selectAll) {
+      selectAll.addEventListener('change', () => {
+        const target = selectAll.checked;
+        checkboxes.forEach((cb) => {
+          if (target) {
+            const hasFresh = checkboxes.some((x) => x.dataset.remindedToday !== '1');
+            cb.checked = hasFresh ? cb.dataset.remindedToday !== '1' : true;
+          } else {
+            cb.checked = false;
+          }
+        });
+        syncUi();
+      });
+    }
+
+    if (quickBtn) {
+      quickBtn.addEventListener('click', () => {
+        const fresh = checkboxes.filter((cb) => cb.dataset.remindedToday !== '1');
+        const pool = fresh.length ? fresh : checkboxes;
+        const allChecked = pool.every((cb) => cb.checked);
+        pool.forEach((cb) => { cb.checked = !allChecked; });
+        syncUi();
+      });
+    }
+
+    syncUi();
+  };
+
+  window.prefillDuesRemind = function (_dlg, triggerBtn) {
+    const checkboxes = getCheckboxes();
+    let picked = getChecked();
+    const singleId = triggerBtn && triggerBtn.dataset ? triggerBtn.dataset.singleMemberId : '';
+    if (singleId) {
+      const targetCb = checkboxes.find((cb) => cb.value === singleId);
+      picked = targetCb ? [targetCb] : [];
+    } else if (picked.length === 0 && triggerBtn && triggerBtn.dataset && triggerBtn.dataset.remindAllIfEmpty === '1') {
+      const fresh = checkboxes.filter((cb) => cb.dataset.remindedToday !== '1');
+      picked = fresh.length ? fresh : checkboxes.slice();
+    }
+    activeModalList = picked;
+    const hiddenWrap = document.getElementById('remind-hidden-inputs');
+    const summaryEl = document.getElementById('remind-count-summary');
+    const chipsWrap = document.getElementById('remind-names-list');
+    const submitBtn = document.getElementById('remind-submit-btn');
+
+    if (hiddenWrap) {
+      hiddenWrap.textContent = '';
+      picked.forEach((cb) => {
+        const inp = document.createElement('input');
+        inp.type = 'hidden';
+        inp.name = 'member_ids';
+        inp.value = cb.value;
+        hiddenWrap.appendChild(inp);
+      });
+    }
+    if (summaryEl) {
+      const n = picked.length;
+      summaryEl.textContent = n > 1 ? `${n} membres sélectionnés pour un rappel` : `${n} membre sélectionné pour un rappel`;
+    }
+    if (chipsWrap) {
+      chipsWrap.textContent = '';
+      picked.slice(0, 8).forEach((cb) => {
+        const span = document.createElement('span');
+        span.className = 'fin-remind-chip';
+        span.textContent = `${cb.dataset.name || ''} (${cb.dataset.amount || cb.dataset.status || ''})`;
+        chipsWrap.appendChild(span);
+      });
+      if (picked.length > 8) {
+        const more = document.createElement('span');
+        more.className = 'fin-remind-chip fin-remind-chip--more';
+        more.textContent = `+ ${picked.length - 8} autre(s)`;
+        chipsWrap.appendChild(more);
+      }
+    }
+    if (submitBtn) {
+      submitBtn.disabled = picked.length === 0;
+      submitBtn.textContent = picked.length > 1
+        ? `Envoyer ${picked.length} rappels`
+        : 'Envoyer le rappel';
+    }
+    updatePreview();
+  };
+
+  window.initFinDuesRemind();
+
+  // Mise à jour fluide de #fin-workspace (onglets, filtres, recherche, pagination) sans recharger toute la page
+  let ajaxCtrl = null;
+  let searchTimer = null;
+
+  const syncHiddenReturnFields = (ws) => {
+    if (!ws) return;
+    const st = document.getElementById('remind-return-status');
+    const rq = document.getElementById('remind-return-q');
+    const rp = document.getElementById('remind-return-page');
+    if (st) st.value = ws.dataset.returnStatus || '';
+    if (rq) rq.value = ws.dataset.returnQ || '';
+    if (rp) rp.value = ws.dataset.returnPage || '1';
+    const yearTabInput = document.querySelector('.fin-year-form input[name="tab"]');
+    if (yearTabInput && ws.dataset.activeTab) yearTabInput.value = ws.dataset.activeTab;
+  };
+
+  const loadWorkspace = async (url, { push = true, keepSearchFocus = false } = {}) => {
+    const currentWs = document.getElementById('fin-workspace');
+    if (!currentWs) {
+      window.location.href = url;
+      return;
+    }
+    if (ajaxCtrl) ajaxCtrl.abort();
+    ajaxCtrl = new AbortController();
+    currentWs.classList.add('is-loading');
+
+    try {
+      const resp = await fetch(url, {
+        credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'fin-workspace' },
+        signal: ajaxCtrl.signal,
+      });
+      if (!resp.ok || (resp.redirected && resp.url.includes('/login'))) {
+        window.location.href = url;
+        return;
+      }
+      const html = await resp.text();
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const nextWs = doc.getElementById('fin-workspace');
+      if (!nextWs) {
+        window.location.href = url;
+        return;
+      }
+      currentWs.replaceWith(nextWs);
+      syncHiddenReturnFields(nextWs);
+      window.initFinDuesRemind();
+      if (push) {
+        window.history.pushState({ finUrl: url }, '', url);
+      }
+      if (keepSearchFocus) {
+        const inp = nextWs.querySelector('input[data-fin-live-search]');
+        if (inp) {
+          inp.focus({ preventScroll: true });
+          const len = inp.value.length;
+          try { inp.setSelectionRange(len, len); } catch {}
+        }
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      window.location.href = url;
+    }
+  };
+
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('a[data-fin-ajax]');
+    if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    const href = link.getAttribute('href');
+    if (!href) return;
+    e.preventDefault();
+    loadWorkspace(href, { push: true });
+  });
+
+  document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-fin-ajax')) return;
+    e.preventDefault();
+    clearTimeout(searchTimer);
+    const params = new URLSearchParams(new FormData(form));
+    for (const [k, v] of Array.from(params.entries())) {
+      if (!String(v).trim()) params.delete(k);
+    }
+    const url = form.getAttribute('action') + (params.toString() ? '?' + params.toString() : '');
+    loadWorkspace(url, { push: true, keepSearchFocus: true });
+  });
+
+  document.addEventListener('input', (e) => {
+    const inp = e.target;
+    if (!(inp instanceof HTMLInputElement) || !inp.hasAttribute('data-fin-live-search')) return;
+    const form = inp.closest('form[data-fin-ajax]');
+    if (!form) return;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      const params = new URLSearchParams(new FormData(form));
+      for (const [k, v] of Array.from(params.entries())) {
+        if (!String(v).trim()) params.delete(k);
+      }
+      const url = form.getAttribute('action') + (params.toString() ? '?' + params.toString() : '');
+      loadWorkspace(url, { push: true, keepSearchFocus: true });
+    }, 280);
+  });
+
+  window.addEventListener('popstate', () => {
+    if (window.location.pathname.startsWith('/tresorerie')) {
+      loadWorkspace(window.location.pathname + window.location.search, { push: false });
+    }
+  });
+})();
+</script>
 {% endif %}
 {% endblock %}

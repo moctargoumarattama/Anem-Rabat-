@@ -356,8 +356,173 @@ def finance_logout(request: Request, csrf_token: str = Form(...)):
 # ---------------------------------------------------------------------------
 
 def _journal_redirect(return_to: str, year_id: int | None) -> str:
-    base = "/tresorerie" if return_to.strip() == "dashboard" else "/tresorerie/journal"
-    return f"{base}{_year_qs(year_id)}"
+    rt = (return_to or "").strip()
+    if rt == "journal":
+        return f"/tresorerie/journal{_year_qs(year_id)}"
+    params: dict[str, Any] = {}
+    if year_id:
+        params["year_id"] = int(year_id)
+    if rt == "cotisations":
+        params["tab"] = "cotisations"
+        return "/tresorerie?" + urlencode(params)
+    params["tab"] = "operations"
+    return "/tresorerie?" + urlencode(params) + "#fin-workspace"
+
+
+def _render_unified_tresorerie(
+    request: Request,
+    *,
+    year_id: int | None,
+    tab: str,
+    status: str,
+    profile: str,
+    entry_type: str,
+    has_receipt: str,
+    q: str,
+    show_cancelled: str,
+    hide_dues: str,
+    page: str,
+    open_modal: str,
+    base_path: str = "/tresorerie",
+):
+    page_num = parse_page(page)
+    include_cancelled = show_cancelled in ("1", "true", "oui") or entry_type == "reversal"
+    exclude_dues = hide_dues in ("1", "true", "oui")
+    if tab in ("cotisations", "operations"):
+        active_tab = tab
+    elif entry_type or has_receipt or include_cancelled or exclude_dues:
+        active_tab = "operations"
+    else:
+        active_tab = "cotisations"
+
+    with db_session() as conn:
+        actor, redir = _require_viewer_redirect(request, conn)
+        if redir:
+            return redir
+        years, active_year = _select_year(conn, year_id)
+        settings_map = get_settings_map(conn)
+        categories = list_finance_categories(conn)
+        income_categories = [c for c in categories if c["kind"] == "income"]
+        expense_categories = [c for c in categories if c["kind"] == "expense"]
+        report = build_annual_report(conn, active_year, include_details=False) if active_year else None
+
+        overview: dict[str, Any] | None = None
+        entries: list[dict[str, Any]] = []
+        pagination: dict[str, Any] | None = None
+        operations_count = 0
+
+        if active_year:
+            yid = int(active_year["id"])
+            operations_count = int(
+                conn.execute(
+                    """
+                    SELECT COUNT(*) FROM finance_ledger l
+                    WHERE l.year_id = ?
+                      AND l.entry_type != 'reversal'
+                      AND NOT EXISTS (SELECT 1 FROM finance_ledger r WHERE r.reversal_of_id = l.id)
+                    """,
+                    (yid,),
+                ).fetchone()[0]
+                or 0
+            )
+            if active_tab == "cotisations":
+                overview = compute_dues_overview(
+                    conn,
+                    active_year,
+                    status_filter=status,
+                    profile_filter=profile,
+                    q=q,
+                    page=page_num,
+                    per_page=25,
+                )
+                if overview and overview.get("rows"):
+                    latest_reminders = get_latest_dues_reminders_by_member(conn, yid)
+                    for row in overview["rows"]:
+                        row["last_reminder"] = latest_reminders.get(int(row["id"]))
+            else:
+                entries, pagination = list_ledger_paginated(
+                    conn,
+                    year_id=yid,
+                    entry_type=entry_type,
+                    has_receipt=has_receipt,
+                    q=q,
+                    include_cancelled=include_cancelled,
+                    exclude_dues=exclude_dues,
+                    page=page_num,
+                    per_page=20,
+                )
+
+    selected_year_id = int(active_year["id"]) if active_year else None
+    page_eligible_count = 0
+    if overview and overview.get("rows"):
+        for row in overview["rows"]:
+            if row.get("dues_status") in ("Non payé", "Partiel") and row.get("whatsapp"):
+                page_eligible_count += 1
+
+    clean_q = q.strip()
+    if active_tab == "cotisations":
+        page_url_fn = lambda p: _page_url(
+            base_path,
+            p,
+            year_id=selected_year_id,
+            tab="cotisations" if base_path == "/tresorerie" else None,
+            status=status,
+            profile=profile,
+            q=clean_q,
+        )
+    else:
+        page_url_fn = lambda p: _page_url(
+            "/tresorerie",
+            p,
+            year_id=selected_year_id,
+            tab="operations",
+            entry_type=entry_type,
+            has_receipt=has_receipt,
+            q=clean_q,
+            show_cancelled="1" if include_cancelled else None,
+            hide_dues="1" if exclude_dues else None,
+        )
+
+    return _render_finance(
+        request,
+        "tresorerie/dashboard.html",
+        {
+            "years": years,
+            "active_year": active_year,
+            "active_tab": active_tab,
+            "report": report,
+            "overview": overview,
+            "operations_count": operations_count,
+            "categories": categories,
+            "income_categories": income_categories,
+            "expense_categories": expense_categories,
+            "payment_methods": PAYMENT_METHODS,
+            "statuses": ("Payé", "Partiel", "Exonéré", "Non payé"),
+            "profiles": MEMBER_PROFILE_STATUSES,
+            "entries": entries,
+            "pagination": pagination,
+            "show_cancelled": include_cancelled,
+            "hide_dues": exclude_dues,
+            "cancelled_count": report["totals"]["reversals_count"] if report else 0,
+            "filters": {
+                "status": status,
+                "profile": profile,
+                "entry_type": entry_type,
+                "has_receipt": has_receipt,
+                "q": clean_q,
+            },
+            "open_modal": open_modal if open_modal in ("income", "expense") else "",
+            "today_iso": date.today().isoformat(),
+            "wa_enabled": bool(config.WA_ENABLED),
+            "treasurer_phone": (settings_map.get("whatsapp_tg") or "").strip(),
+            "page_eligible_count": page_eligible_count,
+            "form_return_to": "dashboard",
+            "page_url": page_url_fn,
+        },
+        actor=actor,
+        active_nav="dashboard",
+        page_title="Trésorerie — ANEM Rabat",
+    )
 
 
 @router.get("")
@@ -365,6 +530,9 @@ def _journal_redirect(return_to: str, year_id: int | None) -> str:
 def finance_dashboard(
     request: Request,
     year_id: int | None = Query(default=None),
+    tab: str = Query(default=""),
+    status: str = Query(default=""),
+    profile: str = Query(default=""),
     entry_type: str = Query(default=""),
     has_receipt: str = Query(default=""),
     q: str = Query(default=""),
@@ -373,72 +541,20 @@ def finance_dashboard(
     page: str = Query(default="1"),
     open_modal: str = Query(default=""),
 ):
-    page_num = parse_page(page)
-    include_cancelled = show_cancelled in ("1", "true", "oui") or entry_type == "reversal"
-    exclude_dues = hide_dues in ("1", "true", "oui")
-    with db_session() as conn:
-        actor, redir = _require_viewer_redirect(request, conn)
-        if redir:
-            return redir
-        years, active_year = _select_year(conn, year_id)
-        categories = list_finance_categories(conn)
-        income_categories = [c for c in categories if c["kind"] == "income"]
-        expense_categories = [c for c in categories if c["kind"] == "expense"]
-        report = build_annual_report(conn, active_year, include_details=False) if active_year else None
-        entries: list[dict[str, Any]] = []
-        pagination: dict[str, Any] | None = None
-        if active_year:
-            entries, pagination = list_ledger_paginated(
-                conn,
-                year_id=int(active_year["id"]),
-                entry_type=entry_type,
-                has_receipt=has_receipt,
-                q=q,
-                include_cancelled=include_cancelled,
-                exclude_dues=exclude_dues,
-                page=page_num,
-                per_page=15,
-            )
-
-    selected_year_id = int(active_year["id"]) if active_year else None
-    return _render_finance(
+    return _render_unified_tresorerie(
         request,
-        "tresorerie/dashboard.html",
-        {
-            "years": years,
-            "active_year": active_year,
-            "report": report,
-            "categories": categories,
-            "income_categories": income_categories,
-            "expense_categories": expense_categories,
-            "payment_methods": PAYMENT_METHODS,
-            "entries": entries,
-            "pagination": pagination,
-            "show_cancelled": include_cancelled,
-            "hide_dues": exclude_dues,
-            "cancelled_count": report["totals"]["reversals_count"] if report else 0,
-            "filters": {
-                "entry_type": entry_type,
-                "has_receipt": has_receipt,
-                "q": q.strip(),
-            },
-            "open_modal": open_modal if open_modal in ("income", "expense") else "",
-            "today_iso": date.today().isoformat(),
-            "form_return_to": "dashboard",
-            "page_url": lambda p: _page_url(
-                "/tresorerie",
-                p,
-                year_id=selected_year_id,
-                entry_type=entry_type,
-                has_receipt=has_receipt,
-                q=q.strip(),
-                show_cancelled="1" if include_cancelled else None,
-                hide_dues="1" if exclude_dues else None,
-            ),
-        },
-        actor=actor,
-        active_nav="dashboard",
-        page_title="Caisse — Trésorerie ANEM Rabat",
+        year_id=year_id,
+        tab=tab,
+        status=status,
+        profile=profile,
+        entry_type=entry_type,
+        has_receipt=has_receipt,
+        q=q,
+        show_cancelled=show_cancelled,
+        hide_dues=hide_dues,
+        page=page,
+        open_modal=open_modal,
+        base_path="/tresorerie",
     )
 
 
@@ -868,65 +984,20 @@ def finance_cotisations(
     q: str = Query(default=""),
     page: str = Query(default="1"),
 ):
-    page_num = parse_page(page)
-    with db_session() as conn:
-        actor, redir = _require_viewer_redirect(request, conn)
-        if redir:
-            return redir
-        years, active_year = _select_year(conn, year_id)
-        settings_map = get_settings_map(conn)
-        overview = (
-            compute_dues_overview(
-                conn,
-                active_year,
-                status_filter=status,
-                profile_filter=profile,
-                q=q,
-                page=page_num,
-                per_page=25,
-            )
-            if active_year
-            else None
-        )
-        if active_year and overview and overview.get("rows"):
-            latest_reminders = get_latest_dues_reminders_by_member(conn, int(active_year["id"]))
-            for row in overview["rows"]:
-                row["last_reminder"] = latest_reminders.get(int(row["id"]))
-
-    selected_year_id = int(active_year["id"]) if active_year else None
-    page_eligible_count = 0
-    if overview and overview.get("rows"):
-        for row in overview["rows"]:
-            if row.get("dues_status") in ("Non payé", "Partiel") and row.get("whatsapp"):
-                page_eligible_count += 1
-
-    return _render_finance(
+    return _render_unified_tresorerie(
         request,
-        "tresorerie/cotisations.html",
-        {
-            "years": years,
-            "active_year": active_year,
-            "overview": overview,
-            "statuses": ("Payé", "Partiel", "Exonéré", "Non payé"),
-            "profiles": MEMBER_PROFILE_STATUSES,
-            "payment_methods": PAYMENT_METHODS,
-            "filters": {"status": status, "profile": profile, "q": q.strip()},
-            "today_iso": date.today().isoformat(),
-            "wa_enabled": bool(config.WA_ENABLED),
-            "treasurer_phone": (settings_map.get("whatsapp_tg") or "").strip(),
-            "page_eligible_count": page_eligible_count,
-            "page_url": lambda p: _page_url(
-                "/tresorerie/cotisations",
-                p,
-                year_id=selected_year_id,
-                status=status,
-                profile=profile,
-                q=q.strip(),
-            ),
-        },
-        actor=actor,
-        active_nav="cotisations",
-        page_title="Cotisations — Trésorerie ANEM Rabat",
+        year_id=year_id,
+        tab="cotisations",
+        status=status,
+        profile=profile,
+        entry_type="",
+        has_receipt="",
+        q=q,
+        show_cancelled="0",
+        hide_dues="0",
+        page=page,
+        open_modal="",
+        base_path="/tresorerie/cotisations",
     )
 
 
@@ -943,11 +1014,12 @@ def finance_cotisations_remind(
 ):
     redirect_params = {
         "year_id": year_id,
+        "tab": "cotisations",
         "status": return_status.strip(),
         "q": return_q.strip(),
         "page": parse_page(return_page),
     }
-    redirect_url = "/tresorerie/cotisations?" + urlencode(
+    redirect_url = "/tresorerie?" + urlencode(
         {k: v for k, v in redirect_params.items() if v not in ("", None)}
     )
 
@@ -1081,7 +1153,7 @@ async def finance_cotisations_pay(
         year_row = get_finance_year(conn, year_id)
     if not year_row:
         flash(request, "Exercice introuvable.", "error")
-        return RedirectResponse("/tresorerie/cotisations", status_code=303)
+        return RedirectResponse("/tresorerie", status_code=303)
 
     receipt_filename = ""
     receipt_sha256 = ""
@@ -1123,7 +1195,7 @@ async def finance_cotisations_pay(
         if saved_abs_path is not None:
             saved_abs_path.unlink(missing_ok=True)
         flash(request, str(exc), "error")
-        return RedirectResponse(f"/tresorerie/cotisations{_year_qs(year_row['id'])}", status_code=303)
+        return RedirectResponse(f"/tresorerie{_year_qs(year_row['id'])}", status_code=303)
     except Exception:
         if saved_abs_path is not None:
             saved_abs_path.unlink(missing_ok=True)
@@ -1159,10 +1231,10 @@ def finance_cotisations_exempt(
             )
         except ValueError as exc:
             flash(request, str(exc), "error")
-            return RedirectResponse(f"/tresorerie/cotisations{_year_qs(year_id)}", status_code=303)
+            return RedirectResponse(f"/tresorerie{_year_qs(year_id)}", status_code=303)
 
     flash(request, "Dispense enregistrée.", "success")
-    return RedirectResponse(f"/tresorerie/cotisations{_year_qs(year_id)}", status_code=303)
+    return RedirectResponse(f"/tresorerie{_year_qs(year_id)}", status_code=303)
 
 
 @router.post("/cotisations/reverse")
@@ -1186,10 +1258,10 @@ def finance_cotisations_reverse(
             )
         except ValueError as exc:
             flash(request, str(exc), "error")
-            return RedirectResponse(f"/tresorerie/cotisations{_year_qs(year_id)}", status_code=303)
+            return RedirectResponse(f"/tresorerie{_year_qs(year_id)}", status_code=303)
 
     flash(request, "Cotisation annulée.", "success")
-    return RedirectResponse(f"/tresorerie/cotisations{_year_qs(year_id)}", status_code=303)
+    return RedirectResponse(f"/tresorerie{_year_qs(year_id)}", status_code=303)
 
 
 @router.post("/cotisations/tarifs")
@@ -1220,10 +1292,10 @@ def finance_cotisations_tarifs(
             )
         except ValueError as exc:
             flash(request, str(exc), "error")
-            return RedirectResponse(f"/tresorerie/cotisations{_year_qs(year_id)}", status_code=303)
+            return RedirectResponse(f"/tresorerie{_year_qs(year_id)}", status_code=303)
 
     flash(request, "Tarifs des cotisations mis à jour.", "success")
-    return RedirectResponse(f"/tresorerie/cotisations{_year_qs(year_id)}", status_code=303)
+    return RedirectResponse(f"/tresorerie{_year_qs(year_id)}", status_code=303)
 
 
 @router.get("/recus/{receipt_number}")

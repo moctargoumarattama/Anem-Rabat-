@@ -1,0 +1,198 @@
+{% if can_write and active_year and active_year.status == 'open' %}
+<!-- Modale Encaissement (2 champs visibles + détails repliés) -->
+<dialog id="modal-dues-pay" class="fin-dialog" closedby="any" data-prefill-hook="prefillDuesPay" aria-labelledby="dlg-pay-title">
+  <div class="fin-dialog-head">
+    <h1 id="dlg-pay-title">Encaisser une cotisation</h1>
+    <button type="button" class="fin-dialog-close" data-fin-close aria-label="Fermer">&times;</button>
+  </div>
+  <form method="POST" action="/tresorerie/cotisations/pay" enctype="multipart/form-data" data-no-draft>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="year_id" value="{{ active_year.id }}">
+    <input type="hidden" name="member_id" id="pay-member-id" value="">
+    <div class="fin-dialog-body">
+      <p style="margin:0;font-size:.96rem;">Membre : <strong id="pay-member-name"></strong></p>
+      <div class="fin-form-grid fin-form-grid--2">
+        <div class="field">
+          <label for="pay-amount">Montant reçu (DH) *</label>
+          <input type="number" id="pay-amount" name="amount_dh" step="0.01" min="0.01" required autofocus>
+        </div>
+        <div class="field">
+          <label for="pay-pm">Payé par *</label>
+          <select id="pay-pm" name="payment_method" required>
+            {% for code, lbl in payment_methods %}
+            <option value="{{ code }}">{{ lbl }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <details class="fin-more-fields">
+        <summary>+ Plus de détails (date, photo, remarque)</summary>
+        <div class="fin-more-fields-body">
+          <div class="field">
+            <label for="pay-date">Date</label>
+            <input type="date" id="pay-date" name="entry_date" value="{{ today_iso }}" required>
+          </div>
+          <div class="field">
+            <label for="pay-receipt">Photo de preuve / virement (facultatif)</label>
+            <input type="file" id="pay-receipt" name="receipt" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf">
+          </div>
+          <div class="field">
+            <label for="pay-notes">Remarque (facultatif)</label>
+            <input type="text" id="pay-notes" name="notes" maxlength="300" placeholder="ex. 1re tranche">
+          </div>
+        </div>
+      </details>
+    </div>
+    <div class="fin-dialog-foot">
+      <button type="button" class="btn btn-outline btn-sm" data-fin-close>Annuler</button>
+      <button type="submit" class="btn btn-primary btn-sm">Valider et créer le reçu</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Modale Dispense -->
+<dialog id="modal-dues-exempt" class="fin-dialog" closedby="any" data-prefill-hook="prefillDuesExempt" aria-labelledby="dlg-ex-title">
+  <div class="fin-dialog-head">
+    <h1 id="dlg-ex-title">Dispenser de cotisation</h1>
+    <button type="button" class="fin-dialog-close" data-fin-close aria-label="Fermer">&times;</button>
+  </div>
+  <form method="POST" action="/tresorerie/cotisations/exempt" data-no-draft>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="year_id" value="{{ active_year.id }}">
+    <input type="hidden" name="member_id" id="ex-member-id" value="">
+    <div class="fin-dialog-body">
+      <p style="margin:0;font-size:.94rem;">Membre : <strong id="ex-member-name"></strong></p>
+      <div class="field">
+        <label for="ex-reason">Pourquoi dispenser ce membre ? *</label>
+        <textarea id="ex-reason" name="reason" rows="2" required minlength="3" maxlength="400" placeholder="ex. Cas social validé par le bureau" autofocus></textarea>
+      </div>
+    </div>
+    <div class="fin-dialog-foot">
+      <button type="button" class="btn btn-outline btn-sm" data-fin-close>Annuler</button>
+      <button type="submit" class="btn btn-primary btn-sm">Confirmer</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Modale Annuler cotisation -->
+<dialog id="modal-dues-reverse" class="fin-dialog" closedby="any" data-prefill-hook="prefillDuesReverse" aria-labelledby="dlg-drev-title">
+  <div class="fin-dialog-head">
+    <h1 id="dlg-drev-title">Annuler cette cotisation</h1>
+    <button type="button" class="fin-dialog-close" data-fin-close aria-label="Fermer">&times;</button>
+  </div>
+  <form method="POST" action="/tresorerie/cotisations/reverse" data-no-draft>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="year_id" value="{{ active_year.id }}">
+    <input type="hidden" name="event_id" id="drev-event-id" value="">
+    <div class="fin-dialog-body">
+      <p style="margin:0;font-size:.92rem;"><strong id="drev-desc"></strong></p>
+      <div class="field">
+        <label for="drev-reason">Pourquoi annuler ? *</label>
+        <textarea id="drev-reason" name="reason" rows="2" required minlength="3" maxlength="400" placeholder="ex. Erreur de personne" autofocus></textarea>
+      </div>
+    </div>
+    <div class="fin-dialog-foot">
+      <button type="button" class="btn btn-outline btn-sm" data-fin-close>Retour</button>
+      <button type="submit" class="btn btn-accent btn-sm">Confirmer l'annulation</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Modale Modifier les tarifs -->
+<dialog id="modal-tarifs" class="fin-dialog" closedby="any" aria-labelledby="dlg-tarif-title">
+  <div class="fin-dialog-head">
+    <h1 id="dlg-tarif-title">Tarifs des cotisations — {{ active_year.label }}</h1>
+    <button type="button" class="fin-dialog-close" data-fin-close aria-label="Fermer">&times;</button>
+  </div>
+  <form method="POST" action="/tresorerie/cotisations/tarifs" data-no-draft>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="year_id" value="{{ active_year.id }}">
+    <div class="fin-dialog-body">
+      <div class="fin-form-grid fin-form-grid--2">
+        <div class="field">
+          <label for="t-etud">Étudiant (DH)</label>
+          <input type="number" id="t-etud" name="etudiant_dh" step="0.01" min="0" value="{{ cents_to_input(active_year.default_dues_etudiant_cents) }}" required>
+        </div>
+        <div class="field">
+          <label for="t-stag">Stagiaire (DH)</label>
+          <input type="number" id="t-stag" name="stagiaire_dh" step="0.01" min="0" value="{{ cents_to_input(active_year.default_dues_stagiaire_cents) }}" required>
+        </div>
+        <div class="field">
+          <label for="t-trav">Travailleur (DH)</label>
+          <input type="number" id="t-trav" name="travailleur_dh" step="0.01" min="0" value="{{ cents_to_input(active_year.default_dues_travailleur_cents) }}" required>
+        </div>
+        <div class="field">
+          <label for="t-autre">Autre (DH)</label>
+          <input type="number" id="t-autre" name="autre_dh" step="0.01" min="0" value="{{ cents_to_input(active_year.default_dues_autre_cents) }}" required>
+        </div>
+      </div>
+    </div>
+    <div class="fin-dialog-foot">
+      <button type="button" class="btn btn-outline btn-sm" data-fin-close>Annuler</button>
+      <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Modale Rappel de cotisation WhatsApp -->
+<dialog
+  id="modal-dues-remind"
+  class="fin-dialog fin-dialog--wide"
+  closedby="any"
+  data-prefill-hook="prefillDuesRemind"
+  data-year-label="{{ active_year.label }}"
+  data-tg-phone="{{ treasurer_phone }}"
+  aria-labelledby="dlg-remind-title"
+>
+  <div class="fin-dialog-head">
+    <h1 id="dlg-remind-title">Rappel de cotisation WhatsApp</h1>
+    <button type="button" class="fin-dialog-close" data-fin-close aria-label="Fermer">&times;</button>
+  </div>
+  <form method="POST" action="/tresorerie/cotisations/remind" data-no-draft id="form-dues-remind">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="year_id" value="{{ active_year.id }}">
+    <input type="hidden" name="return_status" id="remind-return-status" value="{{ filters.status or '' }}">
+    <input type="hidden" name="return_q" id="remind-return-q" value="{{ filters.q or '' }}">
+    <input type="hidden" name="return_page" id="remind-return-page" value="{{ overview.pagination.page if overview and overview.pagination else 1 }}">
+    <div id="remind-hidden-inputs"></div>
+
+    <div class="fin-dialog-body">
+      <div class="fin-remind-summary">
+        <strong id="remind-count-summary">0 membre sélectionné</strong>
+        <div class="fin-remind-chips" id="remind-names-list"></div>
+      </div>
+
+      <div class="field">
+        <label for="remind-custom-note">Précision ou date limite (facultatif)</label>
+        <input
+          type="text"
+          id="remind-custom-note"
+          name="custom_note"
+          maxlength="180"
+          placeholder="ex. Merci de régler avant le 30 décembre (espèces ou virement)"
+        >
+      </div>
+
+      <div class="fin-remind-preview-wrap">
+        <span class="fin-remind-preview-label">Aperçu du message personnalisé</span>
+        <pre class="fin-remind-preview" id="remind-preview"></pre>
+      </div>
+
+      {% if wa_enabled %}
+      <p class="fin-remind-hint">
+        Envoi progressif automatique via WhatsApp (1 message toutes les 5 à 15 s · 1 rappel max par jour et par membre).
+      </p>
+      {% else %}
+      <p class="fin-remind-hint fin-remind-hint--warn">
+        La passerelle WhatsApp est actuellement en pause : les rappels seront enregistrés dans la file et envoyés dès son activation dans Paramètres.
+      </p>
+      {% endif %}
+    </div>
+
+    <div class="fin-dialog-foot">
+      <button type="button" class="btn btn-outline btn-sm" data-fin-close>Annuler</button>
+      <button type="submit" class="btn btn-primary btn-sm" id="remind-submit-btn">Envoyer les rappels</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
