@@ -21,7 +21,7 @@
     {% if can_write and active_year and active_year.status == 'open' %}
     <button type="button" class="btn btn-primary btn-sm" data-fin-open="modal-tarifs">Tarifs</button>
     {% endif %}
-    <a href="/recensement" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">+ Nouveau membre &nearr;</a>
+    <a href="/recensement" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">+ Recenser un membre &nearr;</a>
   </div>
 </div>
 
@@ -114,19 +114,11 @@
   </div>
 
   {% if can_write and active_year.status == 'open' and page_eligible_count > 0 %}
-  <!-- Barre d'action rappel (apparaît dès qu'au moins 1 membre est coché) -->
-  <div class="fin-remind-bar" id="fin-remind-bar" hidden role="region" aria-live="polite" aria-label="Sélection pour rappel WhatsApp">
+  <!-- Note discrète uniquement si certains membres cochés ont déjà été relancés aujourd'hui -->
+  <div class="fin-remind-bar" id="fin-remind-bar" hidden role="status" aria-live="polite">
     <div class="fin-remind-bar-info">
       <strong id="fin-remind-count">0 membre sélectionné</strong>
       <span id="fin-remind-today-note" class="fin-remind-bar-note" hidden></span>
-    </div>
-    <div class="fin-remind-bar-actions">
-      <button type="button" class="btn btn-primary btn-sm" id="btn-open-remind-modal" data-fin-open="modal-dues-remind">
-        Envoyer un rappel WhatsApp
-      </button>
-      <button type="button" class="btn btn-outline btn-sm" id="btn-remind-clear">
-        Tout décocher
-      </button>
     </div>
   </div>
   {% endif %}
@@ -563,7 +555,8 @@ window.prefillDuesReverse = function (dlg, btn) {
   const syncUi = () => {
     const picked = getChecked();
     const n = picked.length;
-    if (bar) bar.hidden = n === 0;
+    const alreadyToday = picked.filter((cb) => cb.dataset.remindedToday === '1').length;
+    if (bar) bar.hidden = alreadyToday === 0;
     if (topRemindBtn) {
       topRemindBtn.textContent = n > 0
         ? `Rappel WhatsApp (${n})`
@@ -577,11 +570,10 @@ window.prefillDuesReverse = function (dlg, btn) {
     if (countEl) {
       countEl.textContent = n > 1 ? `${n} membres sélectionnés` : `${n} membre sélectionné`;
     }
-    const alreadyToday = picked.filter((cb) => cb.dataset.remindedToday === '1').length;
     if (todayNoteEl) {
       if (alreadyToday > 0) {
         todayNoteEl.hidden = false;
-        todayNoteEl.textContent = `(${alreadyToday} déjà relancé${alreadyToday > 1 ? 's' : ''} aujourd'hui — ignoré${alreadyToday > 1 ? 's' : ''} automatiquement)`;
+        todayNoteEl.textContent = `· ${alreadyToday} déjà relancé${alreadyToday > 1 ? 's' : ''} aujourd'hui (ignoré${alreadyToday > 1 ? 's' : ''} automatiquement)`;
       } else {
         todayNoteEl.hidden = true;
         todayNoteEl.textContent = '';

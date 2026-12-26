@@ -3,12 +3,12 @@
 {% block finance_content %}
 <div class="fin-head">
   <div>
-    <h1>Bilan &amp; Réglages</h1>
+    <h1>Historique</h1>
   </div>
   <div class="fin-head-controls">
     <form method="POST" action="/tresorerie/integrite/verify" class="inline-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button type="submit" class="btn btn-primary btn-sm">Vérifier maintenant</button>
+      <button type="submit" class="btn {{ 'btn-outline' if integrity.ok else 'btn-primary' }} btn-sm">Contrôler les comptes</button>
     </form>
   </div>
 </div>
