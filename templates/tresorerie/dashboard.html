@@ -103,6 +103,7 @@
       {% if filters.entry_type %}<input type="hidden" name="entry_type" value="{{ filters.entry_type }}">{% endif %}
       {% if filters.has_receipt %}<input type="hidden" name="has_receipt" value="{{ filters.has_receipt }}">{% endif %}
       {% if show_cancelled %}<input type="hidden" name="show_cancelled" value="1">{% endif %}
+      {% if hide_dues %}<input type="hidden" name="hide_dues" value="1">{% endif %}
       <input type="search" name="q" value="{{ filters.q }}" placeholder="Rechercher opération ou ID ANEM-..." aria-label="Rechercher une opération">
       {% if filters.q %}
       <a href="/tresorerie?year_id={{ active_year.id }}#liste-operations" class="btn btn-outline btn-sm">Effacer</a>
@@ -113,7 +114,9 @@
   <!-- Pastilles de filtre rapides (1 clic, zéro menu déroulant) -->
   <div class="fin-pills" role="navigation" aria-label="Filtrer les opérations">
     <a href="/tresorerie?year_id={{ active_year.id }}{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}#liste-operations"
-       class="fin-pill {% if not filters.entry_type and not filters.has_receipt and not show_cancelled %}is-active{% endif %}">Tout</a>
+       class="fin-pill {% if not filters.entry_type and not filters.has_receipt and not show_cancelled and not hide_dues %}is-active{% endif %}">Tout</a>
+    <a href="/tresorerie?year_id={{ active_year.id }}&hide_dues=1{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}#liste-operations"
+       class="fin-pill {% if hide_dues and not filters.entry_type and not filters.has_receipt and not show_cancelled %}is-active{% endif %}">Hors cotisations</a>
     <a href="/tresorerie?year_id={{ active_year.id }}&entry_type=income{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}#liste-operations"
        class="fin-pill {% if filters.entry_type == 'income' and not filters.has_receipt %}is-active{% endif %}">Entrées</a>
     <a href="/tresorerie?year_id={{ active_year.id }}&entry_type=expense{% if filters.q %}&q={{ filters.q|urlencode }}{% endif %}#liste-operations"

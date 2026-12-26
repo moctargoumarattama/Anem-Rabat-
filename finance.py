@@ -1851,6 +1851,7 @@ def list_ledger_paginated(
     date_to: str = "",
     q: str = "",
     include_cancelled: bool = True,
+    exclude_dues: bool = False,
     page: int = 1,
     per_page: int = 20,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -1863,6 +1864,8 @@ def list_ledger_paginated(
     if not include_cancelled and entry_type != "reversal":
         conds.append("l.entry_type != 'reversal'")
         conds.append("NOT EXISTS (SELECT 1 FROM finance_ledger r WHERE r.reversal_of_id = l.id)")
+    if exclude_dues:
+        conds.append("NOT EXISTS (SELECT 1 FROM finance_dues_events de WHERE de.ledger_entry_id = l.id)")
     if category_id and int(category_id) > 0:
         conds.append("l.category_id = ?")
         params.append(int(category_id))
@@ -1997,6 +2000,8 @@ def compute_dues_summary_only(conn: sqlite3.Connection, year_row: dict[str, Any]
         "unpaid_count": 0,
         "total_collected_cents": 0,
         "total_expected_cents": 0,
+        "archived_collected_cents": 0,
+        "archived_paid_count": 0,
         "recovery_rate_pct": 0.0,
         "by_profile": {
             st: {
@@ -2058,6 +2063,19 @@ def compute_dues_summary_only(conn: sqlite3.Connection, year_row: dict[str, Any]
                 summary["unpaid_count"] += 1
                 pstat["unpaid"] += 1
 
+    # Garde les totaux encaissés cohérents avec la caisse même si un membre ayant déjà payé a été supprimé ensuite
+    current_member_ids = {int(m["id"]) for m in members}
+    for mid, orphan_events in events_by_member.items():
+        if mid in current_member_ids:
+            continue
+        paid_total = sum(int(e["amount_cents"]) for e in orphan_events if e["event_type"] == "payment")
+        rev_total = sum(int(e["amount_cents"]) for e in orphan_events if e["event_type"] == "reversal")
+        net_orphan = max(0, paid_total - rev_total)
+        if net_orphan > 0:
+            summary["total_collected_cents"] += net_orphan
+            summary["archived_collected_cents"] += net_orphan
+            summary["archived_paid_count"] += 1
+
     if summary["total_expected_cents"] > 0:
         summary["recovery_rate_pct"] = round(
             min(100.0, (summary["total_collected_cents"] * 100.0) / summary["total_expected_cents"]), 1
@@ -2116,6 +2134,8 @@ def compute_dues_overview(
         "unpaid_count": 0,
         "total_collected_cents": 0,
         "total_expected_cents": 0,
+        "archived_collected_cents": 0,
+        "archived_paid_count": 0,
         "recovery_rate_pct": 0.0,
         "by_profile": {
             st: {
@@ -2207,6 +2227,19 @@ def compute_dues_overview(
             else:
                 summary["unpaid_count"] += 1
                 pstat["unpaid"] += 1
+
+    # Garde les totaux encaissés cohérents avec la caisse même si un membre ayant déjà payé a été supprimé ensuite
+    current_member_ids = {int(m["id"]) for m in members}
+    for mid, orphan_events in events_by_member.items():
+        if mid in current_member_ids:
+            continue
+        paid_total = sum(int(e["amount_cents"]) for e in orphan_events if e["event_type"] == "payment")
+        rev_total = sum(int(e["amount_cents"]) for e in orphan_events if e["event_type"] == "reversal")
+        net_orphan = max(0, paid_total - rev_total)
+        if net_orphan > 0:
+            summary["total_collected_cents"] += net_orphan
+            summary["archived_collected_cents"] += net_orphan
+            summary["archived_paid_count"] += 1
 
     if summary["total_expected_cents"] > 0:
         summary["recovery_rate_pct"] = round(

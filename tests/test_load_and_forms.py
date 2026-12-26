@@ -622,3 +622,77 @@ def test_security_headers_url_sanitization_and_session_revocation(load_env, monk
 
         r_revoked = client_b.get("/tresorerie", follow_redirects=False)
         assert r_revoked.status_code == 303 and r_revoked.headers["location"] == "/tresorerie/login"
+
+
+def test_finance_hide_dues_filter_and_deleted_member_dues_consistency(load_env):
+    """Filtre Hors cotisations + cohérence du total cotisations même si un membre payé est supprimé."""
+    import finance
+
+    with database.db_session() as conn:
+        actor = finance.make_actor(1, "tg_test", "Trésorière", "tresoriere")
+        years = finance.list_finance_years(conn)
+        if not years:
+            yid = finance.create_finance_year(
+                conn,
+                label="2026-2027",
+                start_date="2026-09-01",
+                end_date="2027-08-31",
+                opening_balance_cents=100_000,
+                actor=actor,
+            )
+            year_row = finance.get_finance_year(conn, yid)
+        else:
+            year_row = years[0]
+            yid = int(year_row["id"])
+
+        mid, _ = models.upsert_member(
+            conn,
+            full_name="Ancien Membre Test",
+            whatsapp="+212655555555",
+            email="ancien.membre@example.com",
+            profile_status="Étudiant",
+            housing_type="Appartement",
+            district="Agdal",
+            school="FSR",
+            field_of_study="Info",
+        )
+        pm_code = finance.PAYMENT_METHODS[0][0]
+        # 1) Encaissement d'une cotisation (50 DH)
+        finance.record_dues_payment(
+            conn,
+            year_id=yid,
+            member_id=mid,
+            amount_cents=5000,
+            payment_method=pm_code,
+            entry_date=date.today().isoformat(),
+            notes="",
+            actor=actor,
+        )
+        # 2) Autre dépense (location salle 150 DH)
+        exp_cat = next(c for c in finance.list_finance_categories(conn) if c["kind"] == "expense")
+        finance.add_ledger_entry(
+            conn,
+            year_id=yid,
+            entry_date=date.today().isoformat(),
+            entry_type="expense",
+            amount_cents=15000,
+            category_id=int(exp_cat["id"]),
+            payment_method=pm_code,
+            label="Location salle AG",
+            actor=actor,
+        )
+        conn.commit()
+
+        # Sans filtre : 2 opérations ; avec exclude_dues=True : uniquement la dépense hors cotisation
+        all_rows, _ = finance.list_ledger_paginated(conn, year_id=yid, include_cancelled=False, exclude_dues=False)
+        non_dues, _ = finance.list_ledger_paginated(conn, year_id=yid, include_cancelled=False, exclude_dues=True)
+        assert len(all_rows) >= 2
+        assert any("Location salle AG" in r["label"] for r in non_dues)
+        assert all("Ancien Membre Test" not in r["label"] for r in non_dues)
+
+        # Supprime le membre de la table members : le total Cotisations reçues reste cohérent (+50 DH)
+        conn.execute("DELETE FROM members WHERE id = ?", (mid,))
+        conn.commit()
+        ov = finance.compute_dues_overview(conn, year_row)
+        assert ov["summary"]["total_collected_cents"] >= 5000
+        assert ov["summary"]["archived_collected_cents"] >= 5000

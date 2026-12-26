@@ -369,11 +369,13 @@ def finance_dashboard(
     has_receipt: str = Query(default=""),
     q: str = Query(default=""),
     show_cancelled: str = Query(default="0"),
+    hide_dues: str = Query(default="0"),
     page: str = Query(default="1"),
     open_modal: str = Query(default=""),
 ):
     page_num = parse_page(page)
     include_cancelled = show_cancelled in ("1", "true", "oui") or entry_type == "reversal"
+    exclude_dues = hide_dues in ("1", "true", "oui")
     with db_session() as conn:
         actor, redir = _require_viewer_redirect(request, conn)
         if redir:
@@ -393,6 +395,7 @@ def finance_dashboard(
                 has_receipt=has_receipt,
                 q=q,
                 include_cancelled=include_cancelled,
+                exclude_dues=exclude_dues,
                 page=page_num,
                 per_page=15,
             )
@@ -412,6 +415,7 @@ def finance_dashboard(
             "entries": entries,
             "pagination": pagination,
             "show_cancelled": include_cancelled,
+            "hide_dues": exclude_dues,
             "cancelled_count": report["totals"]["reversals_count"] if report else 0,
             "filters": {
                 "entry_type": entry_type,
@@ -429,6 +433,7 @@ def finance_dashboard(
                 has_receipt=has_receipt,
                 q=q.strip(),
                 show_cancelled="1" if include_cancelled else None,
+                hide_dues="1" if exclude_dues else None,
             ),
         },
         actor=actor,
