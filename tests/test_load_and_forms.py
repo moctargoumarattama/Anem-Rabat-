@@ -696,3 +696,68 @@ def test_finance_hide_dues_filter_and_deleted_member_dues_consistency(load_env):
         ov = finance.compute_dues_overview(conn, year_row)
         assert ov["summary"]["total_collected_cents"] >= 5000
         assert ov["summary"]["archived_collected_cents"] >= 5000
+
+
+def test_admin_and_finance_space_isolation_until_logout(load_env, monkeypatch):
+    """Un compte Admin ou Trésorerie connecté ne peut pas revenir sur les pages client tant qu'il ne s'est pas déconnecté."""
+    import re
+    import config
+    import database
+    import finance
+    import main
+    import routers.admin as admin_router
+
+    test_pw = "IsoAdminPass2026!"
+    monkeypatch.setattr(admin_router, "ADMIN_PASSWORD_HASH", config.hash_password(test_pw))
+
+    with database.db_session() as conn:
+        actor = finance.make_actor(1, "sys", "Admin", "tresoriere")
+        finance.create_finance_user(
+            conn,
+            username="tg_iso",
+            full_name="Trésorière Iso",
+            role="tresoriere",
+            password="IsoFinancePassword2026!",
+            actor=actor,
+        )
+
+    # 1) Isolation Admin -> client bloqué (303 /admin) jusqu'à déconnexion
+    with TestClient(main.app) as c_adm:
+        assert c_adm.get("/", follow_redirects=False).status_code == 200
+        r_l = c_adm.get("/admin/login")
+        csrf_l = re.search(r'name="csrf_token"\s+value="([^"]+)"', r_l.text).group(1)
+        assert c_adm.post(
+            "/admin/login",
+            data={"username": config.ADMIN_USERNAME, "password": test_pw, "csrf_token": csrf_l},
+            follow_redirects=False,
+        ).status_code == 303
+
+        for pub_path in ("/", "/logement", "/recensement", "/contact"):
+            r_blk = c_adm.get(pub_path, follow_redirects=False)
+            assert r_blk.status_code == 303 and r_blk.headers["location"] == "/admin"
+
+        r_adm = c_adm.get("/admin")
+        assert 'Voir le site' not in r_adm.text
+        csrf_out = re.search(r'action="/admin/logout"[\s\S]*?name="csrf_token"\s+value="([^"]+)"', r_adm.text).group(1)
+        assert c_adm.post("/admin/logout", data={"csrf_token": csrf_out}, follow_redirects=False).status_code == 303
+        assert c_adm.get("/", follow_redirects=False).status_code == 200
+
+    # 2) Isolation Trésorerie -> client bloqué (303 /tresorerie) jusqu'à déconnexion
+    with TestClient(main.app) as c_fin:
+        r_fl = c_fin.get("/tresorerie/login")
+        csrf_fl = re.search(r'name="csrf_token"\s+value="([^"]+)"', r_fl.text).group(1)
+        assert c_fin.post(
+            "/tresorerie/login",
+            data={"username": "tg_iso", "password": "IsoFinancePassword2026!", "csrf_token": csrf_fl},
+            follow_redirects=False,
+        ).status_code == 303
+
+        for pub_path in ("/", "/logement", "/recensement"):
+            r_blk = c_fin.get(pub_path, follow_redirects=False)
+            assert r_blk.status_code == 303 and r_blk.headers["location"] == "/tresorerie"
+
+        r_fin = c_fin.get("/tresorerie")
+        assert 'Voir le site' not in r_fin.text
+        csrf_fout = re.search(r'action="/tresorerie/logout"[\s\S]*?name="csrf_token"\s+value="([^"]+)"', r_fin.text).group(1)
+        assert c_fin.post("/tresorerie/logout", data={"csrf_token": csrf_fout}, follow_redirects=False).status_code == 303
+        assert c_fin.get("/", follow_redirects=False).status_code == 200

@@ -199,7 +199,6 @@
         {% if can_write and active_year.status == 'open' %}
         <button type="button" class="btn btn-outline btn-sm" data-fin-open="modal-tarifs">Modifier tarifs</button>
         {% endif %}
-        <a href="/recensement" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">+ Recenser &nearr;</a>
       </div>
     </div>
 
@@ -433,7 +432,7 @@
     </nav>
     {% endif %}
     {% else %}
-    <div class="fin-empty-state">Aucun membre trouvé. <a href="/recensement" target="_blank" rel="noopener noreferrer">Inscrire un membre ici</a>.</div>
+    <div class="fin-empty-state">Aucun membre trouvé. Les membres apparaissent ici automatiquement dès qu'ils sont recensés.</div>
     {% endif %}
 
     {% else %}

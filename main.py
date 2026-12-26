@@ -19,7 +19,7 @@ mimetypes.add_type("video/webm", ".webm")
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -34,6 +34,7 @@ from config import (
     IS_DEFAULT_SECRET_KEY,
     SECRET_KEY,
     STATIC_DIR,
+    check_session_idle,
 )
 import config as app_config
 from database import close_thread_connection, init_db
@@ -291,8 +292,54 @@ class CacheAndSecurityHeadersMiddleware:
         await self.app(scope, receive, send_with_headers)
 
 
+_CLIENT_HTML_PATHS = {
+    "/",
+    "/guide",
+    "/carte-sejour",
+    "/logement",
+    "/colis",
+    "/services",
+    "/evenements",
+    "/galerie",
+    "/bureau",
+    "/contact",
+    "/recensement",
+    "/transparence",
+}
+
+
+class SpaceIsolationMiddleware:
+    """Empêche une session Admin ou Trésorerie active de retourner sur les pages publiques client sans se déconnecter."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        method = scope.get("method", "GET")
+        path = (scope.get("path", "") or "/").rstrip("/") or "/"
+        if method in ("GET", "HEAD") and path in _CLIENT_HTML_PATHS:
+            session = scope.get("session")
+            if isinstance(session, dict) and (session.get("admin_user") or session.get("finance_user_id")):
+                if check_session_idle(session):
+                    target = "/admin" if session.get("admin_user") else "/tresorerie"
+                    response = RedirectResponse(
+                        target,
+                        status_code=303,
+                        headers={"Cache-Control": "no-store"},
+                    )
+                    await response(scope, receive, send)
+                    return
+
+        await self.app(scope, receive, send)
+
+
 # Compression GZip automatique (~75-80 % d'économie sur HTML, CSS, JS et JSON ; médias déjà compressés exclus)
 app.add_middleware(GZipMiddleware, minimum_size=500, compresslevel=6)
+app.add_middleware(SpaceIsolationMiddleware)
 
 app.add_middleware(
     SessionMiddleware,
