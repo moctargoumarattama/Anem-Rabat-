@@ -2060,3 +2060,218 @@
   color: #466258;
   line-height: 1.44;
 }
+
+/* Galerie Admin épurée (albums propres + grille 4:3 + micro-actions) */
+.gal-album-card {
+  padding: 1.1rem 1.2rem;
+}
+
+.gal-album-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.7rem 1rem;
+  padding-bottom: 0.9rem;
+  margin-bottom: 0.95rem;
+  border-bottom: 1px solid #E5EEE9;
+}
+
+.gal-album-meta {
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.gal-album-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.gal-album-title-row h2 {
+  margin: 0;
+  font-size: 1.06rem;
+  color: var(--brand-green-dark);
+}
+
+.gal-album-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.58rem;
+  border-radius: 999px;
+  background: #EFF6F2;
+  color: #365A4C;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.gal-album-desc {
+  margin: 0.3rem 0 0;
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+}
+
+.gal-album-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.42rem;
+}
+
+.gal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(176px, 100%), 1fr));
+  gap: 0.85rem;
+}
+
+.gal-tile {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #DCE7E1;
+  border-radius: 13px;
+  overflow: hidden;
+  background: #FFFFFF;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.gal-tile:hover {
+  border-color: #B7D3C6;
+  box-shadow: 0 6px 18px rgba(15, 42, 34, 0.08);
+  transform: translateY(-1px);
+}
+
+.gal-tile-media {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  border: 0;
+  background: #EFF4F1;
+  cursor: zoom-in;
+  overflow: hidden;
+}
+
+.gal-tile-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.gal-video-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #102A21 0%, #1C4537 100%);
+  color: #FFFFFF;
+  cursor: pointer;
+}
+
+.gal-video-play {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  display: inline-grid;
+  place-items: center;
+  font-size: 1rem;
+  padding-left: 2px;
+}
+
+.gal-video-badge {
+  position: absolute;
+  top: 0.45rem;
+  left: 0.45rem;
+  padding: 0.14rem 0.48rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #FFFFFF;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.gal-tile-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.48rem 0.6rem;
+  border-top: 1px solid #EEF4F0;
+  min-width: 0;
+}
+
+.gal-tile-caption {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: #20372F;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gal-tile-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  flex-shrink: 0;
+}
+
+.gal-icon-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid #DCE7E1;
+  background: #F8FBF9;
+  color: #2D5345;
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.82rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.gal-icon-btn:hover {
+  background: #E8F4EE;
+  border-color: var(--brand-green);
+  color: var(--brand-green-dark);
+}
+
+.gal-icon-btn--del {
+  font-size: 1rem;
+  color: #8C3B3B;
+}
+
+.gal-icon-btn--del:hover {
+  background: #FEF2F2;
+  border-color: #FCA5A5;
+  color: #B91C1C;
+}
+
+.gal-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.9rem 1rem;
+  border-radius: 12px;
+  background: #F6FAF8;
+  border: 1px dashed #CFE0D7;
+  color: var(--ink-muted);
+  font-size: 0.86rem;
+}
+
+.gal-dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}

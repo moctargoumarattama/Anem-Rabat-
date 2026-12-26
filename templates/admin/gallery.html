@@ -4,129 +4,271 @@
 <div class="admin-head">
   <div>
     <h1>Galerie</h1>
-    <p>Créez des albums par année et ajoutez plusieurs photos ou vidéos en une seule fois.</p>
+    <p>Organisez vos albums par année et ajoutez photos ou vidéos en 1 clic.</p>
   </div>
+  <button type="button" class="btn btn-primary btn-sm" data-gal-open="modal-gallery-create">+ Nouvel album</button>
 </div>
-
-<!-- Création d'album repliable -->
-<details class="admin-details admin-add-box">
-  <summary class="btn btn-primary btn-sm">+ Créer un nouvel album</summary>
-  <div class="admin-details-body">
-    <form method="POST" action="/admin/gallery/albums/create" class="admin-form">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <div class="form-row-3">
-        <div class="field"><label for="alb-title">Titre de l'album *</label><input type="text" id="alb-title" name="title" required placeholder="Ex : Journée d'intégration 2026"></div>
-        <div class="field"><label for="alb-year">Année *</label><input type="number" id="alb-year" name="year" required value="{{ now_year() }}" min="2015" max="2040"></div>
-        <div class="field"><label for="alb-desc">Description courte</label><input type="text" id="alb-desc" name="description" placeholder="Facultatif"></div>
-      </div>
-      <button type="submit" class="btn btn-primary btn-sm">Créer l'album</button>
-    </form>
-  </div>
-</details>
 
 <!-- Albums paginés (4 par page) -->
 {% for album in albums %}
-<section class="admin-card">
-  <div class="admin-card-head">
-    <div>
-      <span class="chip">{{ album.year }}</span>
-      <h2 style="display:inline;margin-left:.5rem;">{{ album.title }}</h2>
-      {% if album.description %}<p class="muted-small">{{ album.description }}</p>{% endif %}
+{% set photos_count = album.media | selectattr('media_type', 'equalto', 'image') | list | length %}
+{% set videos_count = album.media | selectattr('media_type', 'ne', 'image') | list | length %}
+<section class="admin-card gal-album-card">
+  <div class="gal-album-head">
+    <div class="gal-album-meta">
+      <div class="gal-album-title-row">
+        <span class="chip">{{ album.year }}</span>
+        <h2>{{ album.title }}</h2>
+        <span class="gal-album-count">
+          {% if photos_count == 0 and videos_count == 0 %}
+            Vide
+          {% else %}
+            {% if photos_count %}{{ photos_count }} photo{{ 's' if photos_count > 1 else '' }}{% endif %}{% if photos_count and videos_count %} · {% endif %}{% if videos_count %}{{ videos_count }} vidéo{{ 's' if videos_count > 1 else '' }}{% endif %}
+          {% endif %}
+        </span>
+      </div>
+      {% if album.description %}
+      <p class="gal-album-desc">{{ album.description }}</p>
+      {% endif %}
     </div>
-    <div class="inline-actions">
-      <form method="POST" action="/admin/gallery/albums/{{ album.id }}/delete" data-confirm="Supprimer cet album et tous ses médias ?">
+
+    <div class="gal-album-actions">
+      <button
+        type="button"
+        class="btn btn-primary btn-sm"
+        data-gal-upload
+        data-album-id="{{ album.id }}"
+        data-album-title="{{ album.title }}"
+      >+ Ajouter</button>
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        data-gal-edit
+        data-album-id="{{ album.id }}"
+        data-album-title="{{ album.title }}"
+        data-album-year="{{ album.year }}"
+        data-album-desc="{{ album.description or '' }}"
+      >Modifier</button>
+      <form method="POST" action="/admin/gallery/albums/{{ album.id }}/delete" class="inline-form" data-confirm="Supprimer l'album « {{ album.title }} » et tous ses médias ?">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit" class="btn btn-danger btn-sm">Supprimer l'album</button>
+        <button type="submit" class="btn btn-ghost-dark btn-sm">Supprimer</button>
       </form>
     </div>
   </div>
 
-  <!-- Modifier l'album -->
-  <details class="admin-details" style="margin-bottom:0.85rem;">
-    <summary class="btn btn-outline btn-xs">Modifier le titre / l'année</summary>
-    <div class="admin-details-body">
-      <form method="POST" action="/admin/gallery/albums/{{ album.id }}/update" class="admin-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="form-row-3">
-          <div class="field"><label>Titre *</label><input type="text" name="title" value="{{ album.title }}" required></div>
-          <div class="field"><label>Année *</label><input type="number" name="year" value="{{ album.year }}" required min="2015" max="2040"></div>
-          <div class="field"><label>Description courte</label><input type="text" name="description" value="{{ album.description or '' }}"></div>
-        </div>
-        <button type="submit" class="btn btn-primary btn-sm">Enregistrer l'album</button>
-      </form>
-    </div>
-  </details>
-
-  <!-- Upload multiple -->
-  <form method="POST" action="/admin/gallery/albums/{{ album.id }}/upload" enctype="multipart/form-data" class="upload-box">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <div class="form-row-2">
-      <div class="field">
-        <label for="files-{{ album.id }}">Photos ou vidéos *</label>
-        <input type="file" id="files-{{ album.id }}" name="files" multiple required accept="image/*,video/*">
-      </div>
-      <div class="field">
-        <label for="cap-{{ album.id }}">Légende commune (optionnelle)</label>
-        <input type="text" id="cap-{{ album.id }}" name="caption" placeholder="Sinon le nom du fichier est utilisé">
-      </div>
-    </div>
-    <button type="submit" class="btn btn-primary btn-sm">Ajouter dans cet album</button>
-  </form>
-
   {% if album.media %}
-  <div class="admin-media-grid">
+  <div class="gal-grid">
     {% for m in album.media %}
-    <div class="admin-media-tile">
+    <article class="gal-tile">
       {% if m.media_type == 'image' %}
       <button
         type="button"
-        class="media-expand-wrap admin-media-trigger"
+        class="gal-tile-media"
         data-lightbox-src="{{ m.file_path }}"
         data-lightbox-type="image"
         data-lightbox-caption="{{ m.caption or album.title }}"
         data-lightbox-group="admin-album-{{ album.id }}"
         aria-label="Agrandir : {{ m.caption or album.title }}"
       >
-        <img src="{{ m.file_path }}" alt="{{ m.caption }}" width="240" height="160" loading="lazy">
+        <img src="{{ m.file_path }}" alt="{{ m.caption or album.title }}" width="260" height="195" loading="lazy">
       </button>
       {% else %}
       <button
         type="button"
-        class="video-pill admin-media-trigger"
+        class="gal-tile-media gal-video-thumb"
         data-lightbox-src="{{ m.file_path }}"
         data-lightbox-type="video"
         data-lightbox-caption="{{ m.caption or album.title }}"
         data-lightbox-group="admin-album-{{ album.id }}"
+        aria-label="Lire la vidéo : {{ m.caption or album.title }}"
       >
-        ▶ Agrandir vidéo
+        <span class="gal-video-play" aria-hidden="true">&#9654;</span>
+        <span class="gal-video-badge">Vidéo</span>
       </button>
       {% endif %}
-      <div class="admin-media-meta">
-        <span title="{{ m.caption }}">{{ m.caption[:35] }}</span>
-        <form method="POST" action="/admin/gallery/media/{{ m.id }}/delete" data-confirm="Supprimer ce média ?">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button type="submit" class="btn btn-danger btn-xs">Suppr.</button>
-        </form>
+
+      <div class="gal-tile-foot">
+        <span class="gal-tile-caption" title="{{ m.caption or album.title }}">{{ m.caption or 'Sans légende' }}</span>
+        <div class="gal-tile-icons">
+          <button
+            type="button"
+            class="gal-icon-btn"
+            title="Modifier la légende"
+            aria-label="Modifier la légende"
+            data-gal-caption
+            data-media-id="{{ m.id }}"
+            data-media-caption="{{ m.caption or '' }}"
+          >&#9998;</button>
+          <form method="POST" action="/admin/gallery/media/{{ m.id }}/delete" class="inline-form" data-confirm="Supprimer ce média ?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="gal-icon-btn gal-icon-btn--del" title="Supprimer ce média" aria-label="Supprimer ce média">&times;</button>
+          </form>
+        </div>
       </div>
-      <details class="admin-media-rename">
-        <summary>Modifier la légende</summary>
-        <form method="POST" action="/admin/gallery/media/{{ m.id }}/update" class="admin-media-rename-form">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <label for="cap-edit-{{ m.id }}" class="visually-hidden">Légende</label>
-          <input type="text" id="cap-edit-{{ m.id }}" name="caption" value="{{ m.caption }}" maxlength="160" placeholder="Légende...">
-          <button type="submit" class="btn btn-primary btn-xs">OK</button>
-        </form>
-      </details>
-    </div>
+    </article>
     {% endfor %}
   </div>
   {% else %}
-  <p class="muted-small">Aucun média dans cet album.</p>
+  <div class="gal-empty">
+    <span>Aucun média dans cet album pour le moment.</span>
+    <button
+      type="button"
+      class="btn btn-outline btn-sm"
+      data-gal-upload
+      data-album-id="{{ album.id }}"
+      data-album-title="{{ album.title }}"
+    >+ Ajouter des photos ou vidéos</button>
+  </div>
   {% endif %}
 </section>
 {% else %}
-<section class="admin-card"><p class="muted-small">Aucun album créé pour le moment.</p></section>
+<section class="admin-card">
+  <div class="gal-empty">
+    <span>Aucun album créé pour le moment.</span>
+    <button type="button" class="btn btn-primary btn-sm" data-gal-open="modal-gallery-create">+ Créer le premier album</button>
+  </div>
+</section>
 {% endfor %}
 
 {% include "_pagination.html" %}
+
+<!-- Modale 1 : Créer un nouvel album -->
+<dialog id="modal-gallery-create" class="app-dialog app-dialog--sm" closedby="any" aria-labelledby="gal-create-title">
+  <div class="dialog-ribbon" aria-hidden="true">
+    <span class="ribbon-orange"></span>
+    <span class="ribbon-white"></span>
+    <span class="ribbon-green"></span>
+  </div>
+  <div class="dialog-header">
+    <h2 id="gal-create-title" class="dialog-title">Nouvel album</h2>
+    <form method="dialog">
+      <button type="submit" class="dialog-close" aria-label="Fermer">&times;</button>
+    </form>
+  </div>
+  <div class="dialog-body">
+    <form method="POST" action="/admin/gallery/albums/create" class="admin-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-row-2">
+        <div class="field">
+          <label for="gal-new-title">Titre de l'album *</label>
+          <input type="text" id="gal-new-title" name="title" required placeholder="Ex : Journée d'intégration 2026">
+        </div>
+        <div class="field">
+          <label for="gal-new-year">Année *</label>
+          <input type="number" id="gal-new-year" name="year" required value="{{ now_year() }}" min="2015" max="2040">
+        </div>
+      </div>
+      <div class="field">
+        <label for="gal-new-desc">Description courte (facultatif)</label>
+        <input type="text" id="gal-new-desc" name="description" placeholder="Ex : Photos de la rencontre de rentrée à Rabat">
+      </div>
+      <div class="gal-dialog-foot">
+        <button type="button" class="btn btn-outline btn-sm" data-gal-close>Annuler</button>
+        <button type="submit" class="btn btn-primary btn-sm">Créer l'album</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<!-- Modale 2 : Ajouter photos / vidéos dans un album -->
+<dialog id="modal-gallery-upload" class="app-dialog app-dialog--sm" closedby="any" aria-labelledby="gal-upload-title">
+  <div class="dialog-ribbon" aria-hidden="true">
+    <span class="ribbon-orange"></span>
+    <span class="ribbon-white"></span>
+    <span class="ribbon-green"></span>
+  </div>
+  <div class="dialog-header">
+    <div>
+      <h2 id="gal-upload-title" class="dialog-title">Ajouter des médias</h2>
+      <p id="gal-upload-album-name" class="dialog-subtitle"></p>
+    </div>
+    <form method="dialog">
+      <button type="submit" class="dialog-close" aria-label="Fermer">&times;</button>
+    </form>
+  </div>
+  <div class="dialog-body">
+    <form method="POST" id="form-gallery-upload" action="/admin/gallery/albums/0/upload" enctype="multipart/form-data" class="admin-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field">
+        <label for="gal-upload-files">Photos ou vidéos * (sélection multiple possible)</label>
+        <input type="file" id="gal-upload-files" name="files" multiple required accept="image/*,video/*,.mp4,.mov,.m4v,.webm,.mkv,.avi,.3gp">
+        <small class="muted-small">Photos optimisées automatiquement · Vidéos converties en MP4 (max 50 Mo).</small>
+      </div>
+      <div class="field">
+        <label for="gal-upload-caption">Légende commune (facultatif)</label>
+        <input type="text" id="gal-upload-caption" name="caption" maxlength="160" placeholder="Sinon le nom du fichier est utilisé">
+      </div>
+      <div class="gal-dialog-foot">
+        <button type="button" class="btn btn-outline btn-sm" data-gal-close>Annuler</button>
+        <button type="submit" class="btn btn-primary btn-sm">Ajouter dans l'album</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<!-- Modale 3 : Modifier titre / année / description d'un album -->
+<dialog id="modal-gallery-edit" class="app-dialog app-dialog--sm" closedby="any" aria-labelledby="gal-edit-title">
+  <div class="dialog-ribbon" aria-hidden="true">
+    <span class="ribbon-orange"></span>
+    <span class="ribbon-white"></span>
+    <span class="ribbon-green"></span>
+  </div>
+  <div class="dialog-header">
+    <h2 id="gal-edit-title" class="dialog-title">Modifier l'album</h2>
+    <form method="dialog">
+      <button type="submit" class="dialog-close" aria-label="Fermer">&times;</button>
+    </form>
+  </div>
+  <div class="dialog-body">
+    <form method="POST" id="form-gallery-edit" action="/admin/gallery/albums/0/update" class="admin-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-row-2">
+        <div class="field">
+          <label for="gal-edit-name">Titre *</label>
+          <input type="text" id="gal-edit-name" name="title" required>
+        </div>
+        <div class="field">
+          <label for="gal-edit-year">Année *</label>
+          <input type="number" id="gal-edit-year" name="year" required min="2015" max="2040">
+        </div>
+      </div>
+      <div class="field">
+        <label for="gal-edit-desc">Description courte (facultatif)</label>
+        <input type="text" id="gal-edit-desc" name="description">
+      </div>
+      <div class="gal-dialog-foot">
+        <button type="button" class="btn btn-outline btn-sm" data-gal-close>Annuler</button>
+        <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<!-- Modale 4 : Modifier la légende d'un média -->
+<dialog id="modal-gallery-caption" class="app-dialog app-dialog--sm" closedby="any" aria-labelledby="gal-cap-title">
+  <div class="dialog-ribbon" aria-hidden="true">
+    <span class="ribbon-orange"></span>
+    <span class="ribbon-white"></span>
+    <span class="ribbon-green"></span>
+  </div>
+  <div class="dialog-header">
+    <h2 id="gal-cap-title" class="dialog-title">Modifier la légende</h2>
+    <form method="dialog">
+      <button type="submit" class="dialog-close" aria-label="Fermer">&times;</button>
+    </form>
+  </div>
+  <div class="dialog-body">
+    <form method="POST" id="form-gallery-caption" action="/admin/gallery/media/0/update" class="admin-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field">
+        <label for="gal-cap-input">Légende</label>
+        <input type="text" id="gal-cap-input" name="caption" maxlength="160" placeholder="Ex : Photo de groupe à la sortie">
+      </div>
+      <div class="gal-dialog-foot">
+        <button type="button" class="btn btn-outline btn-sm" data-gal-close>Annuler</button>
+        <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</dialog>
 {% endblock %}

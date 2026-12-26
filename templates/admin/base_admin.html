@@ -8,7 +8,7 @@
   <style>html,body{background:#F5F8F6;color:#10221C}</style>
   <link rel="icon" href="/static/uploads/brand/favicon.ico?v=2" sizes="any">
   <link rel="stylesheet" href="/static/css/main.css?v=83">
-  <link rel="stylesheet" href="/static/css/admin.css?v=20">
+  <link rel="stylesheet" href="/static/css/admin.css?v=21">
   {% block head_extra %}{% endblock %}
 </head>
 <body class="admin-body" data-spa-scope="admin">
@@ -177,9 +177,68 @@
     if (window.__anemAdminGuideInit) return;
     window.__anemAdminGuideInit = true;
     document.addEventListener('click', (e) => {
-      if (!e.target.closest('[data-open-admin-guide]')) return;
-      const dlg = document.getElementById('modal-admin-guide');
-      if (dlg && typeof dlg.showModal === 'function' && !dlg.open) dlg.showModal();
+      if (e.target.closest('[data-open-admin-guide]')) {
+        const dlg = document.getElementById('modal-admin-guide');
+        if (dlg && typeof dlg.showModal === 'function' && !dlg.open) dlg.showModal();
+        return;
+      }
+
+      const closeGal = e.target.closest('[data-gal-close]');
+      if (closeGal) {
+        const dlg = closeGal.closest('dialog');
+        if (dlg && dlg.open) dlg.close();
+        return;
+      }
+
+      const openGal = e.target.closest('[data-gal-open]');
+      if (openGal) {
+        const dlg = document.getElementById(openGal.dataset.galOpen || '');
+        if (dlg && typeof dlg.showModal === 'function' && !dlg.open) dlg.showModal();
+        return;
+      }
+
+      const upBtn = e.target.closest('[data-gal-upload]');
+      if (upBtn) {
+        const dlg = document.getElementById('modal-gallery-upload');
+        const form = document.getElementById('form-gallery-upload');
+        const sub = document.getElementById('gal-upload-album-name');
+        const fInp = document.getElementById('gal-upload-files');
+        const cInp = document.getElementById('gal-upload-caption');
+        if (form) form.action = '/admin/gallery/albums/' + (upBtn.dataset.albumId || '0') + '/upload';
+        if (sub) sub.textContent = upBtn.dataset.albumTitle || '';
+        if (fInp) fInp.value = '';
+        if (cInp) cInp.value = '';
+        if (dlg && typeof dlg.showModal === 'function' && !dlg.open) dlg.showModal();
+        return;
+      }
+
+      const edBtn = e.target.closest('[data-gal-edit]');
+      if (edBtn) {
+        const dlg = document.getElementById('modal-gallery-edit');
+        const form = document.getElementById('form-gallery-edit');
+        if (form) form.action = '/admin/gallery/albums/' + (edBtn.dataset.albumId || '0') + '/update';
+        const nInp = document.getElementById('gal-edit-name');
+        const yInp = document.getElementById('gal-edit-year');
+        const dInp = document.getElementById('gal-edit-desc');
+        if (nInp) nInp.value = edBtn.dataset.albumTitle || '';
+        if (yInp) yInp.value = edBtn.dataset.albumYear || '';
+        if (dInp) dInp.value = edBtn.dataset.albumDesc || '';
+        if (dlg && typeof dlg.showModal === 'function' && !dlg.open) dlg.showModal();
+        return;
+      }
+
+      const capBtn = e.target.closest('[data-gal-caption]');
+      if (capBtn) {
+        const dlg = document.getElementById('modal-gallery-caption');
+        const form = document.getElementById('form-gallery-caption');
+        const inp = document.getElementById('gal-cap-input');
+        if (form) form.action = '/admin/gallery/media/' + (capBtn.dataset.mediaId || '0') + '/update';
+        if (inp) inp.value = capBtn.dataset.mediaCaption || '';
+        if (dlg && typeof dlg.showModal === 'function' && !dlg.open) {
+          dlg.showModal();
+          if (inp) setTimeout(() => inp.select(), 40);
+        }
+      }
     });
   })();
   </script>
