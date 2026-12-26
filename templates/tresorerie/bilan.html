@@ -16,7 +16,6 @@
         </option>
         {% endfor %}
       </select>
-      {% if show_annex %}<input type="hidden" name="show_annex" value="1">{% endif %}
     </form>
     {% endif %}
   </div>
@@ -81,79 +80,82 @@
   </div>
 </section>
 
-<!-- 2. Entrées & Sorties par catégorie (2 colonnes simples) -->
-<div class="fin-grid-2">
-  <section class="fin-card">
-    <div class="fin-card-head">
-      <h2>Entrées d'argent</h2>
-    </div>
-    <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Entrées d'argent par catégorie">
-      <table class="fin-table">
-        <thead>
-          <tr>
-            <th>Catégorie</th>
-            <th class="fin-num">Montant</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for line in report.income_lines %}
-          {% if line.actual_cents > 0 %}
-          <tr>
-            <td>{{ line.name }}</td>
-            <td class="fin-num">{{ format_dh(line.actual_cents) }}</td>
-          </tr>
-          {% endif %}
-          {% endfor %}
-          <tr style="background:#EFF6F2;font-weight:800;">
-            <td>Total entrées</td>
-            <td class="fin-num">{{ format_dh(report.totals.total_income_cents) }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <section class="fin-card">
-    <div class="fin-card-head">
-      <h2>Sorties d'argent</h2>
-    </div>
-    <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Sorties d'argent par catégorie">
-      <table class="fin-table">
-        <thead>
-          <tr>
-            <th>Catégorie</th>
-            <th class="fin-num">Montant</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for line in report.expense_lines %}
-          {% if line.actual_cents > 0 %}
-          <tr>
-            <td>{{ line.name }}</td>
-            <td class="fin-num">{{ format_dh(line.actual_cents) }}</td>
-          </tr>
-          {% endif %}
-          {% endfor %}
-          <tr style="background:#EFF6F2;font-weight:800;">
-            <td>Total sorties</td>
-            <td class="fin-num">{{ format_dh(report.totals.total_expense_cents) }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-</div>
-
-<!-- 3. Résumé des cotisations + Signatures -->
+<!-- 2. Détail par catégorie (1 seule carte fusionnée, 2 colonnes propres) -->
+{% set active_in = report.income_lines | selectattr('actual_cents', 'gt', 0) | list %}
+{% set active_out = report.expense_lines | selectattr('actual_cents', 'gt', 0) | list %}
 <section class="fin-card">
   <div class="fin-card-head">
-    <h2>Cotisations ({{ report.dues_summary.recovery_rate_pct|round|int }} % encaissé)</h2>
-    <div class="fin-no-print">
-      {% if show_annex %}
-      <a href="/tresorerie/bilan?year_id={{ active_year.id }}" class="btn btn-ghost-dark btn-sm">Masquer le détail</a>
+    <h2>Détail par catégorie</h2>
+  </div>
+  <div class="fin-grid-2" style="gap:1.25rem;margin-bottom:0;">
+    <div>
+      <h3 class="fin-cat-group-title fin-cat-group-title--in" style="margin-top:0;">Entrées d'argent</h3>
+      {% if active_in %}
+      <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Entrées d'argent par catégorie">
+        <table class="fin-table">
+          <tbody>
+            {% for line in active_in %}
+            <tr>
+              <td>{{ line.name }}</td>
+              <td class="fin-num">{{ format_dh(line.actual_cents) }}</td>
+            </tr>
+            {% endfor %}
+            <tr style="background:#EFF6F2;font-weight:800;">
+              <td>Total entrées</td>
+              <td class="fin-num">{{ format_dh(report.totals.total_income_cents) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       {% else %}
-      <a href="/tresorerie/bilan?year_id={{ active_year.id }}&show_annex=1" class="btn btn-outline btn-sm">Voir le détail par membre</a>
+      <p class="muted" style="margin:.25rem 0 0;font-size:.88rem;">Aucune entrée enregistrée.</p>
       {% endif %}
+    </div>
+
+    <div>
+      <h3 class="fin-cat-group-title fin-cat-group-title--out" style="margin-top:0;">Sorties d'argent</h3>
+      {% if active_out %}
+      <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Sorties d'argent par catégorie">
+        <table class="fin-table">
+          <tbody>
+            {% for line in active_out %}
+            <tr>
+              <td>{{ line.name }}</td>
+              <td class="fin-num">{{ format_dh(line.actual_cents) }}</td>
+            </tr>
+            {% endfor %}
+            <tr style="background:#EFF6F2;font-weight:800;">
+              <td>Total sorties</td>
+              <td class="fin-num">{{ format_dh(report.totals.total_expense_cents) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="muted" style="margin:.25rem 0 0;font-size:.88rem;">Aucune sortie enregistrée.</p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<!-- 3. Résumé compact des cotisations (colonnes inutiles masquées si à 0, lien direct vers Cotisations) -->
+{% set ds = report.dues_summary %}
+{% set has_partial = ds.partial_count > 0 %}
+{% set has_exempt = ds.exempt_count > 0 %}
+<section class="fin-card">
+  <div class="fin-card-head">
+    <div>
+      <h2>Cotisations ({{ ds.recovery_rate_pct|round|int }} % encaissé)</h2>
+      <p class="muted" style="margin:.2rem 0 0;font-size:.84rem;">
+        <strong style="color:var(--brand-green-dark);">{{ ds.paid_count }} payé(s)</strong>
+        {% if has_partial %} · {{ ds.partial_count }} partiel(s){% endif %}
+        {% if has_exempt %} · {{ ds.exempt_count }} dispensé(s){% endif %}
+        · {{ ds.unpaid_count }} non payé(s)
+        · Total reçu : <strong>{{ format_dh(ds.total_collected_cents) }}</strong>
+      </p>
+    </div>
+    <div class="fin-no-print">
+      <a href="/tresorerie/cotisations?year_id={{ active_year.id }}" class="btn btn-outline btn-sm">Ouvrir Cotisations &rarr;</a>
     </div>
   </div>
   <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Cotisations par profil">
@@ -162,84 +164,45 @@
         <tr>
           <th>Profil</th>
           <th class="fin-num">Payés</th>
-          <th class="fin-num">Partiels</th>
-          <th class="fin-num">Dispensés</th>
+          {% if has_partial %}<th class="fin-num">Partiels</th>{% endif %}
+          {% if has_exempt %}<th class="fin-num">Dispensés</th>{% endif %}
           <th class="fin-num">Non payés</th>
           <th class="fin-num">Total reçu</th>
         </tr>
       </thead>
       <tbody>
-        {% for p in report.dues_summary.by_profile.values() %}
+        {% for p in ds.by_profile.values() %}
         {% if (p.paid + p.partial + p.exempt + p.unpaid) > 0 %}
         <tr>
           <td data-label="Profil"><strong>{{ p.profile }}</strong></td>
           <td data-label="Payés" class="fin-num">{{ p.paid }}</td>
-          <td data-label="Partiels" class="fin-num">{{ p.partial }}</td>
-          <td data-label="Dispensés" class="fin-num">{{ p.exempt }}</td>
+          {% if has_partial %}<td data-label="Partiels" class="fin-num">{{ p.partial }}</td>{% endif %}
+          {% if has_exempt %}<td data-label="Dispensés" class="fin-num">{{ p.exempt }}</td>{% endif %}
           <td data-label="Non payés" class="fin-num">{{ p.unpaid }}</td>
           <td data-label="Total reçu" class="fin-num">{{ format_dh(p.collected_cents) }}</td>
         </tr>
         {% endif %}
         {% endfor %}
         <tr style="background:#EFF6F2;font-weight:800;">
-          <td data-label="Total">Total ({{ report.dues_summary.total_members }})</td>
-          <td data-label="Payés" class="fin-num">{{ report.dues_summary.paid_count }}</td>
-          <td data-label="Partiels" class="fin-num">{{ report.dues_summary.partial_count }}</td>
-          <td data-label="Dispensés" class="fin-num">{{ report.dues_summary.exempt_count }}</td>
-          <td data-label="Non payés" class="fin-num">{{ report.dues_summary.unpaid_count }}</td>
-          <td data-label="Total reçu" class="fin-num">{{ format_dh(report.dues_summary.total_collected_cents) }}</td>
+          <td data-label="Total">Total ({{ ds.total_members }})</td>
+          <td data-label="Payés" class="fin-num">{{ ds.paid_count }}</td>
+          {% if has_partial %}<td data-label="Partiels" class="fin-num">{{ ds.partial_count }}</td>{% endif %}
+          {% if has_exempt %}<td data-label="Dispensés" class="fin-num">{{ ds.exempt_count }}</td>{% endif %}
+          <td data-label="Non payés" class="fin-num">{{ ds.unpaid_count }}</td>
+          <td data-label="Total reçu" class="fin-num">{{ format_dh(ds.total_collected_cents) }}</td>
         </tr>
       </tbody>
     </table>
   </div>
 </section>
 
-{% if show_annex %}
-<section class="fin-card">
-  <div class="fin-card-head">
-    <h2>Détail des cotisations par membre ({{ report.dues_members|length }})</h2>
-  </div>
-  <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Liste nominative cotisations">
-    <table class="fin-table fin-table--stack">
-      <thead>
-        <tr>
-          <th>ID</th>
-          <th>Membre</th>
-          <th>État</th>
-          <th class="fin-num">Payé</th>
-          <th class="fin-num">Reste</th>
-          <th>Reçu</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for m in report.dues_members %}
-        <tr>
-          <td data-label="ID"><span class="fin-id-badge">{{ m.member_code }}</span></td>
-          <td data-label="Membre">
-            <div class="fin-cell-val">
-              <div><strong>{{ m.full_name }}</strong> <span class="muted">({{ m.profile_status }})</span></div>
-              {% if m.whatsapp %}<a href="{{ wa_url(m.whatsapp, 'Salam ' ~ m.full_name ~ ', ') }}" target="_blank" rel="noopener noreferrer" class="fin-wa-link fin-no-print" style="font-size:.78rem;">{{ m.whatsapp_display }}</a>{% endif %}
-            </div>
-          </td>
-          <td data-label="État">{{ 'Dispensé' if m.dues_status == 'Exonéré' else m.dues_status }}</td>
-          <td data-label="Payé" class="fin-num">{{ format_dh(m.paid_cents) }}</td>
-          <td data-label="Reste" class="fin-num">{{ format_dh(m.remaining_cents) }}</td>
-          <td data-label="Reçu">{{ m.latest_receipt or '—' }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
-{% endif %}
-
-<!-- Pied de bilan -->
-<section class="fin-card" style="text-align:center;">
-  <strong style="color:var(--brand-green-dark);font-size:.95rem;">ANEM Rabat — SG</strong>
-  <p class="fin-print-only" style="margin:.6rem 0 0;font-size:.74rem;color:#64748B;">
+<!-- Pied de page discret uniquement à l'impression PDF -->
+<footer class="fin-print-only" style="text-align:center;margin-top:.75rem;padding-top:.5rem;border-top:1px solid #CBD5E1;">
+  <strong style="color:var(--brand-green-dark);font-size:.9rem;">ANEM Rabat — SG</strong>
+  <span style="margin-left:.5rem;font-size:.76rem;color:#64748B;">
     Bilan {{ active_year.label }} · Édité le {{ report.generated_at[:10] }}
-  </p>
-</section>
+  </span>
+</footer>
 {% endif %}
 {% endblock %}
 
