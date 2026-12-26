@@ -260,6 +260,179 @@ def get_latest_dues_reminders_by_member(
     return result
 
 
+def build_event_reminder_message(
+    *,
+    full_name: str,
+    member_code: str,
+    event_title: str,
+    event_date_fr: str,
+    start_time: str = "",
+    end_time: str = "",
+    location: str = "",
+    maps_url: str = "",
+    custom_note: str = "",
+) -> str:
+    """Construit un rappel WhatsApp court, clair et naturel pour un inscrit à un événement."""
+    clean_name = " ".join((full_name or "").split()).strip()
+    first_name = clean_name.split(" ", 1)[0] if clean_name else ""
+    greeting = f"Salam {first_name}," if first_name else "Salam,"
+
+    clean_title = " ".join((event_title or "").split()).strip()
+    clean_date = " ".join((event_date_fr or "").split()).strip()
+    clean_start = (start_time or "").strip()
+    clean_end = (end_time or "").strip()
+    if clean_start and clean_end:
+        time_str = f"{clean_start}–{clean_end}"
+    else:
+        time_str = clean_start or clean_end
+
+    lines = [
+        greeting,
+        f"Rappel ANEM Rabat — vous êtes inscrit(e) à : {clean_title}.",
+    ]
+    if clean_date or time_str:
+        date_line = f"{clean_date} ({time_str})" if (clean_date and time_str) else (clean_date or time_str)
+        lines.append(f"Date : {date_line}")
+    clean_loc = " ".join((location or "").split()).strip()
+    if clean_loc:
+        lines.append(f"Lieu : {clean_loc}")
+    clean_note = " ".join((custom_note or "").split()).strip()[:180]
+    if clean_note:
+        lines.append(f"Info : {clean_note}")
+    clean_maps = (maps_url or "").strip()
+    if clean_maps.startswith(("https://", "http://")):
+        lines.append(f"Localisation : {clean_maps}")
+    clean_code = (member_code or "").strip()
+    if clean_code:
+        lines.append(f"ID membre : {clean_code}")
+    lines.append("À très vite — Bureau ANEM Rabat")
+    return "\n".join(lines)
+
+
+def enqueue_event_reminder(
+    conn: sqlite3.Connection,
+    *,
+    event_id: int,
+    event_title: str,
+    event_date_fr: str,
+    start_time: str = "",
+    end_time: str = "",
+    location: str = "",
+    maps_url: str = "",
+    member_id: int,
+    full_name: str,
+    member_code: str,
+    whatsapp: str,
+    custom_note: str = "",
+    reminder_date: str | None = None,
+) -> tuple[bool, str]:
+    """Ajoute un rappel d'événement dans whatsapp_outbox (max 1/jour/membre/événement).
+
+    Retourne (queued, reason) où reason vaut 'queued', 'invalid_phone' ou 'duplicate_today'.
+    """
+    phone = normalize_whatsapp(whatsapp)
+    if len(phone) < 8:
+        return False, "invalid_phone"
+
+    day_iso = (reminder_date or "").strip() or date.today().isoformat()
+    dedup_key = f"event_reminder:{int(event_id)}:{int(member_id)}:{day_iso}"
+    message = build_event_reminder_message(
+        full_name=full_name,
+        member_code=member_code,
+        event_title=event_title,
+        event_date_fr=event_date_fr,
+        start_time=start_time,
+        end_time=end_time,
+        location=location,
+        maps_url=maps_url,
+        custom_note=custom_note,
+    )
+    cur = conn.execute(
+        """
+        INSERT OR IGNORE INTO whatsapp_outbox (
+            member_id, dedup_key, phone, message, status
+        )
+        VALUES (?, ?, ?, ?, 'pending')
+        """,
+        (int(member_id), dedup_key, phone, message),
+    )
+    if cur.rowcount > 0:
+        return True, "queued"
+
+    existing = conn.execute(
+        "SELECT id, status FROM whatsapp_outbox WHERE dedup_key = ?",
+        (dedup_key,),
+    ).fetchone()
+    if existing and existing["status"] == "failed":
+        conn.execute(
+            """
+            UPDATE whatsapp_outbox
+            SET phone = ?,
+                message = ?,
+                status = 'pending',
+                attempts = 0,
+                next_retry_at = NULL,
+                last_error = ''
+            WHERE id = ? AND status = 'failed'
+            """,
+            (phone, message, int(existing["id"])),
+        )
+        return True, "queued"
+    return False, "duplicate_today"
+
+
+def get_latest_event_reminders_by_event(
+    conn: sqlite3.Connection,
+    event_ids: list[int],
+    *,
+    today_iso: str | None = None,
+) -> dict[int, dict[int, dict[str, Any]]]:
+    """Retourne le dernier rappel WhatsApp par (event_id -> member_id) pour une liste d'événements."""
+    clean_ids = {int(eid) for eid in event_ids if int(eid) > 0}
+    if not clean_ids:
+        return {}
+    today = (today_iso or "").strip() or date.today().isoformat()
+    rows = conn.execute(
+        """
+        SELECT id, member_id, dedup_key, status, created_at, sent_at, last_error
+        FROM whatsapp_outbox
+        WHERE member_id IS NOT NULL
+          AND dedup_key LIKE 'event_reminder:%'
+        ORDER BY id DESC
+        """
+    ).fetchall()
+
+    result: dict[int, dict[int, dict[str, Any]]] = {}
+    for r in rows:
+        parts = str(r["dedup_key"]).split(":")
+        if len(parts) < 4 or not parts[1].isdigit():
+            continue
+        eid = int(parts[1])
+        if eid not in clean_ids:
+            continue
+        mid = int(r["member_id"])
+        ev_map = result.setdefault(eid, {})
+        if mid in ev_map:
+            continue
+        ts_raw = (r["sent_at"] or r["created_at"] or "").strip()
+        day_part = ts_raw[:10]
+        if len(day_part) == 10 and day_part[4] == "-" and day_part[7] == "-":
+            date_short = f"{day_part[8:10]}/{day_part[5:7]}"
+        else:
+            date_short = ""
+        dedup_day = parts[-1]
+        ev_map[mid] = {
+            "id": int(r["id"]),
+            "status": str(r["status"]),
+            "created_at": str(r["created_at"] or ""),
+            "sent_at": str(r["sent_at"] or ""),
+            "date_short": date_short,
+            "is_today": dedup_day == today or day_part == today,
+            "last_error": str(r["last_error"] or ""),
+        }
+    return result
+
+
 def reset_stuck_sending(conn: sqlite3.Connection) -> int:
     """Remet en pending les messages bloques en sending apres un arret brutal."""
     cur = conn.execute(

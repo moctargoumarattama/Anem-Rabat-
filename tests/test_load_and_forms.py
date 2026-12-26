@@ -427,3 +427,198 @@ def test_universal_video_upload_conversion(monkeypatch: pytest.MonkeyPatch):
         )
         with pytest.raises(ValueError):
             asyncio.run(media.save_uploaded_video(fake))
+
+
+def test_event_whatsapp_reminders_and_dedup(load_env, monkeypatch: pytest.MonkeyPatch):
+    """Rappel WhatsApp aux inscrits d'un événement : file d'attente, dédup 1/jour, retry sur failed."""
+    import re
+    import routers.admin as admin_router
+
+    test_pw = "TestAdminPass2026!"
+    monkeypatch.setattr(admin_router, "ADMIN_PASSWORD_HASH", config.hash_password(test_pw))
+
+    with database.db_session() as conn:
+        ev_id = int(conn.execute("SELECT id FROM events ORDER BY id ASC LIMIT 1").fetchone()[0])
+        m1, _ = models.upsert_member(
+            conn,
+            full_name="Issaka Moussa",
+            whatsapp="+212611111111",
+            email="issaka@example.com",
+            profile_status="Étudiant",
+            housing_type="Appartement",
+            district="Agdal",
+            school="FSR",
+            field_of_study="Maths",
+        )
+        m2, _ = models.upsert_member(
+            conn,
+            full_name="Fati Oumarou",
+            whatsapp="+212622222222",
+            email="fati@example.com",
+            profile_status="Étudiant",
+            housing_type="Cité universitaire",
+            district="Al Irfane",
+            school="ENSIAS",
+            field_of_study="Info",
+        )
+        # m1 est inscrit, m2 NE L'EST PAS
+        conn.execute(
+            "INSERT OR IGNORE INTO event_registrations (event_id, member_id) VALUES (?, ?)",
+            (ev_id, m1),
+        )
+        conn.commit()
+
+    with TestClient(main.app) as client:
+        r_login = client.get("/admin/login")
+        csrf = re.search(r'name="csrf_token"\s+value="([^"]+)"', r_login.text).group(1)
+        assert client.post(
+            "/admin/login",
+            data={"username": config.ADMIN_USERNAME, "password": test_pw, "csrf_token": csrf},
+            follow_redirects=False,
+        ).status_code == 303
+
+        r_ev = client.get("/admin/events")
+        assert r_ev.status_code == 200
+        assert "Rappel WhatsApp" in r_ev.text
+        csrf_ev = re.search(r'name="csrf_token"\s+value="([^"]+)"', r_ev.text).group(1)
+
+        # Envoi avec m1 (inscrit) + m2 (non inscrit, doit être ignoré côté serveur)
+        r_rem = client.post(
+            f"/admin/events/{ev_id}/remind",
+            data={
+                "csrf_token": csrf_ev,
+                "member_ids": [str(m1), str(m2)],
+                "custom_note": "Rendez-vous 15 min avant",
+            },
+            follow_redirects=False,
+        )
+        assert r_rem.status_code == 303
+
+        with database.db_session() as conn:
+            rows = conn.execute(
+                "SELECT member_id, phone, message, status FROM whatsapp_outbox WHERE dedup_key LIKE ?",
+                (f"event_reminder:{ev_id}:%",),
+            ).fetchall()
+            assert len(rows) == 1
+            assert int(rows[0]["member_id"]) == m1
+            assert rows[0]["status"] == "pending"
+            assert "Rendez-vous 15 min avant" in rows[0]["message"]
+
+        # Deuxième envoi le même jour : dédupliqué (toujours 1 ligne)
+        client.post(
+            f"/admin/events/{ev_id}/remind",
+            data={"csrf_token": csrf_ev, "member_ids": [str(m1)]},
+            follow_redirects=False,
+        )
+        with database.db_session() as conn:
+            cnt = conn.execute(
+                "SELECT COUNT(*) FROM whatsapp_outbox WHERE dedup_key LIKE ?",
+                (f"event_reminder:{ev_id}:%",),
+            ).fetchone()[0]
+            assert cnt == 1
+
+            # Si échec précédent, on peut relancer proprement
+            conn.execute(
+                "UPDATE whatsapp_outbox SET status = 'failed', last_error = '503' WHERE dedup_key LIKE ?",
+                (f"event_reminder:{ev_id}:%",),
+            )
+            conn.commit()
+
+        client.post(
+            f"/admin/events/{ev_id}/remind",
+            data={"csrf_token": csrf_ev, "member_ids": [str(m1)], "custom_note": "Nouvelle note"},
+            follow_redirects=False,
+        )
+        with database.db_session() as conn:
+            row = conn.execute(
+                "SELECT status, message FROM whatsapp_outbox WHERE dedup_key LIKE ?",
+                (f"event_reminder:{ev_id}:%",),
+            ).fetchone()
+            assert row["status"] == "pending"
+            assert "Nouvelle note" in row["message"]
+
+
+def test_security_headers_url_sanitization_and_session_revocation(load_env, monkeypatch: pytest.MonkeyPatch):
+    """Vérifie CSP/HSTS, sanitisation URLs externes et révocation immédiate des sessions au changement de mot de passe."""
+    import re
+    import finance
+    import routers.admin as admin_router
+
+    # 1) Sanitisation URLs externes
+    assert config.sanitize_external_url("javascript:alert(1)") == ""
+    assert config.sanitize_external_url("data:text/html,<script>x</script>") == ""
+    assert config.sanitize_external_url("https://maps.google.com/?q=Rabat") == "https://maps.google.com/?q=Rabat"
+
+    # 2) Headers CSP + HSTS quand HTTPS_ONLY=True
+    monkeypatch.setattr(main, "HTTPS_ONLY", True)
+    test_pw = "InitialAdminPass2026!"
+    monkeypatch.setattr(admin_router, "ADMIN_PASSWORD_HASH", config.hash_password(test_pw))
+
+    with TestClient(main.app) as client_a, TestClient(main.app) as client_b:
+        r_home = client_a.get("/")
+        assert r_home.status_code == 200
+        assert "default-src 'self'" in r_home.headers.get("content-security-policy", "")
+        assert "max-age=31536000" in r_home.headers.get("strict-transport-security", "")
+
+        # Connecte 2 appareils distincts (client_a et client_b) en Admin
+        for cl in (client_a, client_b):
+            r_l = cl.get("/admin/login")
+            csrf_l = re.search(r'name="csrf_token"\s+value="([^"]+)"', r_l.text).group(1)
+            r_p = cl.post(
+                "/admin/login",
+                data={"username": config.ADMIN_USERNAME, "password": test_pw, "csrf_token": csrf_l},
+                follow_redirects=False,
+            )
+            assert r_p.status_code == 303 and r_p.headers["location"] == "/admin"
+
+        # client_a change le mot de passe -> client_a reste connecté, client_b est immédiatement révoqué
+        r_set = client_a.get("/admin/settings")
+        csrf_set = re.search(r'name="csrf_token"\s+value="([^"]+)"', r_set.text).group(1)
+        r_chg = client_a.post(
+            "/admin/settings/password",
+            data={
+                "csrf_token": csrf_set,
+                "current_password": test_pw,
+                "new_password": "NewStrongAdminPass2026!",
+                "confirm_password": "NewStrongAdminPass2026!",
+            },
+            follow_redirects=False,
+        )
+        assert r_chg.status_code == 303
+        assert client_a.get("/admin", follow_redirects=False).status_code == 200
+        r_b = client_b.get("/admin", follow_redirects=False)
+        assert r_b.status_code == 303 and r_b.headers["location"] == "/admin/login"
+
+        # 3) Révocation immédiate session Trésorerie après reset mot de passe
+        with database.db_session() as conn:
+            uid = finance.create_finance_user(
+                conn,
+                username="tg_sec_test",
+                full_name="Trésorière Test",
+                role="tresoriere",
+                password="FinancePassInitial2026!",
+                actor=finance.make_actor(0, "admin", "Admin", "admin"),
+            )
+            conn.commit()
+
+        r_fl = client_b.get("/tresorerie/login")
+        csrf_fl = re.search(r'name="csrf_token"\s+value="([^"]+)"', r_fl.text).group(1)
+        r_fp = client_b.post(
+            "/tresorerie/login",
+            data={"username": "tg_sec_test", "password": "FinancePassInitial2026!", "csrf_token": csrf_fl},
+            follow_redirects=False,
+        )
+        assert r_fp.status_code == 303 and r_fp.headers["location"] == "/tresorerie"
+        assert client_b.get("/tresorerie", follow_redirects=False).status_code == 200
+
+        with database.db_session() as conn:
+            finance.reset_finance_user_password(
+                conn,
+                user_id=uid,
+                new_password="FinancePassReset2026!",
+                actor=finance.make_actor(0, "admin", "Admin", "admin"),
+            )
+            conn.commit()
+
+        r_revoked = client_b.get("/tresorerie", follow_redirects=False)
+        assert r_revoked.status_code == 303 and r_revoked.headers["location"] == "/tresorerie/login"

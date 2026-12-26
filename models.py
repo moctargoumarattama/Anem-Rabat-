@@ -15,7 +15,7 @@ from datetime import date, datetime, timezone
 from typing import Any
 from urllib.parse import quote
 
-from config import build_whatsapp_url, format_whatsapp_display, normalize_whatsapp
+from config import build_whatsapp_url, format_whatsapp_display, normalize_whatsapp, sanitize_external_url
 import database as _db
 from media import delete_upload_file, format_duration
 
@@ -109,7 +109,18 @@ def get_admin_password_hash(conn: sqlite3.Connection) -> str | None:
     return row["value"] if (row and row["value"]) else None
 
 
-def set_admin_password_hash(conn: sqlite3.Connection, password_hash: str) -> None:
+def get_admin_session_version(conn: sqlite3.Connection) -> int:
+    row = conn.execute(
+        "SELECT value FROM settings WHERE key = 'admin_session_version' AND category = 'security'"
+    ).fetchone()
+    try:
+        return max(1, int(row["value"])) if row and row["value"] else 1
+    except (TypeError, ValueError):
+        return 1
+
+
+def set_admin_password_hash(conn: sqlite3.Connection, password_hash: str) -> int:
+    """Met à jour le hash admin et incrémente admin_session_version (révoque les autres sessions)."""
     conn.execute(
         """
         INSERT INTO settings (key, value, label, category, updated_at)
@@ -118,7 +129,17 @@ def set_admin_password_hash(conn: sqlite3.Connection, password_hash: str) -> Non
         """,
         (password_hash,),
     )
+    new_version = get_admin_session_version(conn) + 1
+    conn.execute(
+        """
+        INSERT INTO settings (key, value, label, category, updated_at)
+        VALUES ('admin_session_version', ?, 'Version de session admin', 'security', datetime('now'))
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')
+        """,
+        (str(new_version),),
+    )
     invalidate_settings_cache()
+    return new_version
 
 
 def update_settings(conn: sqlite3.Connection, updates: dict[str, str]) -> None:
@@ -126,6 +147,8 @@ def update_settings(conn: sqlite3.Connection, updates: dict[str, str]) -> None:
         clean_val = value.strip()
         if key.startswith("whatsapp_") and clean_val:
             clean_val = format_whatsapp_display(clean_val)
+        elif (key.startswith("social_") or key.endswith("_url")) and clean_val:
+            clean_val = sanitize_external_url(clean_val)
         conn.execute(
             "UPDATE settings SET value = ?, updated_at = datetime('now') WHERE key = ? AND category != 'security'",
             (clean_val, key),

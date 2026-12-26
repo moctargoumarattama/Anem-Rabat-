@@ -27,7 +27,14 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from config import DATABASE_PATH, HTTPS_ONLY, SECRET_KEY, STATIC_DIR
+from config import (
+    DATABASE_PATH,
+    HTTPS_ONLY,
+    IS_DEFAULT_ADMIN_PASSWORD,
+    IS_DEFAULT_SECRET_KEY,
+    SECRET_KEY,
+    STATIC_DIR,
+)
 import config as app_config
 from database import close_thread_connection, init_db
 from media import ensure_upload_dirs
@@ -48,6 +55,16 @@ async def lifespan(_app: FastAPI):
         seed_all()
     else:
         init_db()
+    if IS_DEFAULT_SECRET_KEY:
+        logger.warning(
+            "SECURITE : SECRET_KEY utilise la valeur de developpement par defaut. "
+            "Definissez une vraie SECRET_KEY aleatoire dans .env en production."
+        )
+    if HTTPS_ONLY and IS_DEFAULT_ADMIN_PASSWORD:
+        logger.warning(
+            "SECURITE : ADMIN_PASSWORD_HASH utilise le mot de passe par defaut. "
+            "Assurez-vous de l'avoir change dans /admin/settings."
+        )
     wa_worker: WhatsAppOutboxWorker | None = None
     if app_config.WA_ENABLED:
         wa_worker = WhatsAppOutboxWorker()
@@ -232,6 +249,25 @@ class CacheAndSecurityHeadersMiddleware:
                 headers.setdefault("X-Frame-Options", "SAMEORIGIN")
                 headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
                 headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+                if HTTPS_ONLY:
+                    headers.setdefault(
+                        "Strict-Transport-Security",
+                        "max-age=31536000; includeSubDomains",
+                    )
+                headers.setdefault(
+                    "Content-Security-Policy",
+                    "default-src 'self'; "
+                    "script-src 'self' 'unsafe-inline'; "
+                    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+                    "font-src 'self' https://fonts.gstatic.com data:; "
+                    "img-src 'self' data: blob: https://drive.google.com https://*.googleusercontent.com; "
+                    "media-src 'self' blob: data:; "
+                    "connect-src 'self'; "
+                    "object-src 'none'; "
+                    "base-uri 'self'; "
+                    "form-action 'self'; "
+                    "frame-ancestors 'self'",
+                )
 
                 if path.startswith("/admin"):
                     headers["Cache-Control"] = "no-store"

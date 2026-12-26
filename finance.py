@@ -504,7 +504,7 @@ def resolve_receipt_path(receipt_filename: str) -> Path | None:
 
 def get_finance_user_by_id(conn: sqlite3.Connection, user_id: int) -> dict[str, Any] | None:
     row = conn.execute(
-        "SELECT id, username, full_name, role, is_active, created_at, created_by, last_login_at "
+        "SELECT id, username, full_name, role, is_active, session_version, created_at, created_by, last_login_at "
         "FROM finance_users WHERE id = ?",
         (int(user_id),),
     ).fetchone()
@@ -513,7 +513,7 @@ def get_finance_user_by_id(conn: sqlite3.Connection, user_id: int) -> dict[str, 
 
 def get_finance_user_by_username(conn: sqlite3.Connection, username: str) -> dict[str, Any] | None:
     row = conn.execute(
-        "SELECT id, username, full_name, role, password_hash, is_active, created_at, created_by, last_login_at "
+        "SELECT id, username, full_name, role, password_hash, is_active, session_version, created_at, created_by, last_login_at "
         "FROM finance_users WHERE username = ?",
         (username.strip().lower(),),
     ).fetchone()
@@ -598,7 +598,7 @@ def reset_finance_user_password(
         if not row:
             raise ValueError("Compte introuvable.")
         conn.execute(
-            "UPDATE finance_users SET password_hash = ? WHERE id = ?",
+            "UPDATE finance_users SET password_hash = ?, session_version = session_version + 1 WHERE id = ?",
             (pw_hash, int(user_id)),
         )
         _append_audit_in_tx(
@@ -630,8 +630,8 @@ def set_finance_user_active(
         if not row:
             raise ValueError("Compte introuvable.")
         conn.execute(
-            "UPDATE finance_users SET is_active = ? WHERE id = ?",
-            (flag, int(user_id)),
+            "UPDATE finance_users SET is_active = ?, session_version = session_version + ? WHERE id = ?",
+            (flag, 0 if is_active else 1, int(user_id)),
         )
         _append_audit_in_tx(
             conn,

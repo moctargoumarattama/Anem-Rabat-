@@ -76,6 +76,7 @@ from models import (
     ADMIN_LOGIN_WINDOW_MINUTES,
     MEMBER_PROFILE_STATUSES,
     clear_security_failures,
+    get_admin_session_version,
     get_lock_remaining_seconds,
     get_settings_map,
     record_security_failure,
@@ -104,11 +105,19 @@ def _check_csrf(request: Request, csrf_token: str) -> None:
 
 
 def _resolve_finance_actor(request: Request, conn) -> dict[str, Any] | None:
-    """Résout l'utilisateur finance courant en vérifiant l'inactivité (2 h) et son état actif en base."""
+    """Résout l'utilisateur finance courant en vérifiant l'inactivité (2 h), la révocation et l'état actif en base."""
     admin_user = request.session.get("admin_user")
     if admin_user:
         if not check_session_idle(request.session):
             request.state.session_expired = True
+            return None
+        try:
+            sess_sv = int(request.session.get("admin_sv") or 0)
+        except (TypeError, ValueError):
+            sess_sv = 0
+        if sess_sv != get_admin_session_version(conn):
+            request.session.clear()
+            request.state.session_revoked = True
             return None
         # L'administrateur consulte la trésorerie en lecture seule ; la saisie est réservée au compte trésorière dédié
         return make_actor(0, str(admin_user), "Administrateur (Lecture seule)", "lecture")
@@ -128,6 +137,15 @@ def _resolve_finance_actor(request: Request, conn) -> dict[str, Any] | None:
     user = get_finance_user_by_id(conn, uid_int)
     if not user or int(user["is_active"]) != 1:
         request.session.clear()
+        request.state.session_revoked = True
+        return None
+    try:
+        fin_sv = int(request.session.get("finance_sv") or 0)
+    except (TypeError, ValueError):
+        fin_sv = 0
+    if fin_sv != int(user.get("session_version") or 1):
+        request.session.clear()
+        request.state.session_revoked = True
         return None
     return make_actor(user["id"], user["username"], user["full_name"], user["role"])
 
@@ -135,7 +153,13 @@ def _resolve_finance_actor(request: Request, conn) -> dict[str, Any] | None:
 def _require_viewer_redirect(request: Request, conn) -> tuple[dict[str, Any] | None, RedirectResponse | None]:
     actor = _resolve_finance_actor(request, conn)
     if actor is None:
-        if getattr(request.state, "session_expired", False):
+        if getattr(request.state, "session_revoked", False):
+            flash(
+                request,
+                "Votre session a été fermée suite à une modification de sécurité. Veuillez vous reconnecter.",
+                "warning",
+            )
+        elif getattr(request.state, "session_expired", False):
             flash(
                 request,
                 "Votre session a expiré après 2 heures d'inactivité. Veuillez vous reconnecter.",
@@ -287,6 +311,7 @@ async def finance_login_submit(
         # Isolation stricte : un login /tresorerie/login n'hérite jamais d'une session /admin
         request.session.clear()
         request.session["finance_user_id"] = int(user["id"])
+        request.session["finance_sv"] = int(user.get("session_version") or 1)
         mark_session_active(request.session)
         ensure_csrf_token(request.session)
         flash(request, f"Bienvenue {user['full_name']} dans l'espace Trésorerie.", "success")
@@ -805,13 +830,22 @@ def finance_receipt_download(request: Request, entry_id: int):
 
     ext = safe_path.suffix.lower() or ".bin"
     dl_name = f"justificatif-{row['entry_uid']}{ext}"
+    mime = str(row["receipt_mime"] or "application/octet-stream")
+    is_pdf = mime == "application/pdf" or ext == ".pdf"
+    disposition = f'attachment; filename="{dl_name}"' if is_pdf else f'inline; filename="{dl_name}"'
+    csp = (
+        "default-src 'none'; sandbox"
+        if is_pdf
+        else "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
+    )
     return FileResponse(
         safe_path,
-        media_type=str(row["receipt_mime"] or "application/octet-stream"),
+        media_type=mime,
         headers={
             "Cache-Control": "private, no-store",
             "X-Content-Type-Options": "nosniff",
-            "Content-Disposition": f'inline; filename="{dl_name}"',
+            "Content-Security-Policy": csp,
+            "Content-Disposition": disposition,
         },
     )
 

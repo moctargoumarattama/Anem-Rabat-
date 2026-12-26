@@ -9,7 +9,7 @@ import re
 import secrets
 import time
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
@@ -39,7 +39,9 @@ DATABASE_PATH = Path(os.environ.get("DATABASE_PATH", str(DATA_DIR / "anemrabat.d
 FINANCE_RECEIPTS_DIR = Path(
     os.environ.get("FINANCE_RECEIPTS_DIR", str(DATA_DIR / "finance_receipts"))
 )
-SECRET_KEY = os.environ.get("SECRET_KEY") or "anem-rabat-dev-secret-change-in-production-9f4e2a"
+_DEFAULT_DEV_SECRET_KEY = "anem-rabat-dev-secret-change-in-production-9f4e2a"
+SECRET_KEY = os.environ.get("SECRET_KEY") or _DEFAULT_DEV_SECRET_KEY
+IS_DEFAULT_SECRET_KEY = SECRET_KEY == _DEFAULT_DEV_SECRET_KEY
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
 SITE_URL = os.environ.get("SITE_URL", "http://localhost:8000").rstrip("/")
 HTTPS_ONLY = os.environ.get("HTTPS_ONLY", "false").lower() in ("1", "true", "yes")
@@ -120,6 +122,21 @@ def verify_password(password: str, stored_hash: str) -> bool:
 # En production, définir ADMIN_PASSWORD_HASH dans .env ou systemd !
 _DEFAULT_DEV_HASH = hash_password("anemrabat2026", salt="anemrabat_dev_default_salt_2026")
 ADMIN_PASSWORD_HASH = os.environ.get("ADMIN_PASSWORD_HASH") or _DEFAULT_DEV_HASH
+IS_DEFAULT_ADMIN_PASSWORD = ADMIN_PASSWORD_HASH == _DEFAULT_DEV_HASH
+
+
+def sanitize_external_url(raw: str) -> str:
+    """N'autorise que les URL http:// ou https:// valides (bloque javascript:, data:, etc.)."""
+    val = (raw or "").strip()
+    if not val or any(ch in val for ch in ("\r", "\n", "\x00")):
+        return ""
+    try:
+        parsed = urlparse(val)
+    except ValueError:
+        return ""
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+        return ""
+    return val[:500]
 
 
 def normalize_whatsapp(raw: str) -> str:

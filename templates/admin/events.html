@@ -95,7 +95,18 @@
   {% if events %}
   <div class="admin-list">
     {% for ev in events %}
-    <div class="admin-event-row">
+    {% set regs = regs_by_event.get(ev.id, []) %}
+    {% set eligible_wa = wa_eligible_counts.get(ev.id, 0) %}
+    <div
+      class="admin-event-row"
+      data-ev-scope="{{ ev.id }}"
+      data-ev-title="{{ ev.title | e }}"
+      data-ev-date="{{ ev.date_fr | e }}"
+      data-ev-start="{{ ev.start_time | e }}"
+      data-ev-end="{{ ev.end_time | e }}"
+      data-ev-loc="{{ ev.location | e }}"
+      data-ev-maps="{{ ev.maps_url | e }}"
+    >
       <div class="admin-event-main">
         {% if ev.image_path %}
         <img src="{{ ev.image_path }}" alt="" width="96" height="64" loading="lazy" class="admin-thumb">
@@ -108,6 +119,16 @@
       </div>
 
       <div class="inline-actions">
+        {% if eligible_wa > 0 %}
+        <button
+          type="button"
+          class="btn btn-primary btn-sm"
+          data-open-ev-remind="{{ ev.id }}"
+          data-remind-mode="all"
+        >
+          Rappel WhatsApp ({{ eligible_wa }})
+        </button>
+        {% endif %}
         <a href="/admin/events/{{ ev.id }}/registrations.csv" class="btn btn-outline btn-sm" download data-no-spa>Liste inscrits (Excel)</a>
         <details class="admin-details">
           <summary class="btn btn-outline btn-sm">Modifier / Inscrits</summary>
@@ -156,16 +177,48 @@
               <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
             </form>
 
-            {% set regs = regs_by_event.get(ev.id, []) %}
             {% if regs %}
-            <div class="regs-box">
-              <strong>Inscrits ({{ regs|length }}) :</strong>
-              <ul>
+            <div class="regs-box" data-ev-regs="{{ ev.id }}">
+              <div class="ev-regs-head">
+                <strong>Inscrits ({{ regs|length }})</strong>
+                {% if eligible_wa > 0 %}
+                <div class="ev-regs-tools">
+                  <button type="button" class="btn btn-outline btn-xs" data-ev-select-all="{{ ev.id }}">Tout cocher</button>
+                  <button type="button" class="btn btn-primary btn-xs" data-open-ev-remind="{{ ev.id }}" data-remind-mode="selected" data-ev-send-btn="{{ ev.id }}" disabled>
+                    Rappeler la sélection (0)
+                  </button>
+                </div>
+                {% endif %}
+              </div>
+              <ul class="ev-regs-list">
                 {% for r in regs %}
-                <li>
-                  <code style="font-size:.82rem;color:#0F4C3A;background:#E8F4EE;padding:.1rem .4rem;border-radius:6px;font-weight:700;">{{ r.member_code }}</code>
-                  {{ r.full_name }}{% if r.school %} — {{ r.school }}{% endif %}{% if r.field_of_study %} ({{ r.field_of_study }}){% endif %}
-                  {% if r.whatsapp %} — <a href="{{ wa_url(r.whatsapp) }}" target="_blank" rel="noopener noreferrer" class="inline-link">{{ r.whatsapp_display }}</a>{% endif %}
+                {% set rem = r.reminder %}
+                <li class="ev-reg-item">
+                  <label class="ev-reg-check">
+                    <input
+                      type="checkbox"
+                      data-ev-check="{{ ev.id }}"
+                      value="{{ r.member_id }}"
+                      data-member-name="{{ r.full_name | e }}"
+                      data-member-code="{{ r.member_code | e }}"
+                      data-reminded-today="{{ '1' if (rem and rem.is_today and rem.status != 'failed') else '0' }}"
+                      {% if not r.has_whatsapp %}disabled title="Aucun numéro WhatsApp valide"{% endif %}
+                    >
+                  </label>
+                  <div class="ev-reg-info">
+                    <code class="ev-reg-code">{{ r.member_code }}</code>
+                    <strong>{{ r.full_name }}</strong>{% if r.school %} — {{ r.school }}{% endif %}{% if r.field_of_study %} ({{ r.field_of_study }}){% endif %}
+                    {% if r.whatsapp %} — <a href="{{ wa_url(r.whatsapp) }}" target="_blank" rel="noopener noreferrer" class="inline-link">{{ r.whatsapp_display }}</a>{% endif %}
+                    {% if rem %}
+                      {% if rem.status == 'sent' %}
+                      <span class="ev-rem-badge ev-rem-badge--sent">Rappel envoyé{% if rem.date_short %} {{ rem.date_short }}{% endif %}</span>
+                      {% elif rem.status in ('pending', 'sending') %}
+                      <span class="ev-rem-badge ev-rem-badge--pending">Rappel en file</span>
+                      {% elif rem.status == 'failed' %}
+                      <span class="ev-rem-badge ev-rem-badge--failed" title="{{ rem.last_error }}">Échec envoi</span>
+                      {% endif %}
+                    {% endif %}
+                  </div>
                 </li>
                 {% endfor %}
               </ul>
@@ -188,4 +241,222 @@
   <p class="muted-small">Aucun événement dans cet onglet.</p>
   {% endif %}
 </section>
+
+<!-- Modale Rappel WhatsApp aux inscrits d'un événement -->
+<dialog id="modal-event-remind" class="app-dialog ev-remind-dialog" closedby="any" aria-labelledby="ev-remind-title">
+  <div class="dialog-header">
+    <div>
+      <h1 id="ev-remind-title" class="dialog-title">Rappel WhatsApp aux inscrits</h1>
+      <p id="ev-remind-subtitle" class="dialog-subtitle"></p>
+    </div>
+    <form method="dialog">
+      <button type="submit" class="dialog-close" aria-label="Fermer">&times;</button>
+    </form>
+  </div>
+
+  <form method="POST" action="/admin/events/0/remind" id="form-event-remind" class="dialog-body" data-no-draft data-no-spa>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="return_tab" value="{{ active_tab }}">
+    <input type="hidden" name="return_q" value="{{ search_query }}">
+    <input type="hidden" name="return_page" value="{{ pagination.page }}">
+    <div id="ev-remind-hidden-inputs"></div>
+
+    <div class="ev-remind-summary">
+      <strong id="ev-remind-count">0 inscrit sélectionné</strong>
+      <div id="ev-remind-chips" class="ev-remind-chips"></div>
+    </div>
+
+    <div class="field">
+      <label for="ev-remind-note">Précision supplémentaire (facultatif)</label>
+      <input
+        type="text"
+        id="ev-remind-note"
+        name="custom_note"
+        maxlength="180"
+        placeholder="Ex : Rendez-vous 15 min avant devant l'entrée principale"
+      >
+    </div>
+
+    <div class="ev-remind-preview-wrap">
+      <span class="ev-remind-preview-label">Aperçu du message personnalisé</span>
+      <pre id="ev-remind-preview" class="ev-remind-preview"></pre>
+    </div>
+
+    {% if not wa_enabled %}
+    <p class="muted-small" style="margin:.4rem 0 0;">
+      Note : la passerelle WhatsApp est actuellement désactivée (<code>WA_ENABLED=false</code>). Les rappels seront tout de même enregistrés dans la file d'attente.
+    </p>
+    {% endif %}
+
+    <div class="ev-remind-foot">
+      <button type="button" class="btn btn-outline btn-sm" id="ev-remind-cancel">Annuler</button>
+      <button type="submit" class="btn btn-primary btn-sm" id="ev-remind-submit">Envoyer le rappel</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+(() => {
+  'use strict';
+  if (window.__anemAdminEventsRemindInit) return;
+  window.__anemAdminEventsRemindInit = true;
+
+  let currentEv = null;
+  let currentMembers = [];
+
+  const getDlg = () => document.getElementById('modal-event-remind');
+
+  const buildPreview = (ev, member, note) => {
+    const first = ((member?.name || '').trim().split(/\s+/)[0]) || 'Étudiant';
+    const timeStr = (ev.start && ev.end) ? `${ev.start}–${ev.end}` : (ev.start || ev.end || '');
+    const lines = [
+      `Salam ${first},`,
+      `Rappel ANEM Rabat — vous êtes inscrit(e) à : ${ev.title}.`,
+    ];
+    if (ev.date || timeStr) {
+      lines.push(`Date : ${ev.date && timeStr ? `${ev.date} (${timeStr})` : (ev.date || timeStr)}`);
+    }
+    if (ev.loc) lines.push(`Lieu : ${ev.loc}`);
+    const cleanNote = (note || '').replace(/\s+/g, ' ').trim().slice(0, 180);
+    if (cleanNote) lines.push(`Info : ${cleanNote}`);
+    if (ev.maps && /^https?:\/\//i.test(ev.maps)) lines.push(`Localisation : ${ev.maps}`);
+    if (member?.code) lines.push(`ID membre : ${member.code}`);
+    lines.push('À très vite — Bureau ANEM Rabat');
+    return lines.join('\n');
+  };
+
+  const syncEventSelectionUI = (evId) => {
+    const boxes = Array.from(document.querySelectorAll(`input[data-ev-check="${evId}"]:not(:disabled)`));
+    const checked = boxes.filter((b) => b.checked);
+    const sendBtn = document.querySelector(`[data-ev-send-btn="${evId}"]`);
+    if (sendBtn) {
+      sendBtn.textContent = `Rappeler la sélection (${checked.length})`;
+      sendBtn.disabled = checked.length === 0;
+    }
+    const selAllBtn = document.querySelector(`[data-ev-select-all="${evId}"]`);
+    if (selAllBtn) {
+      selAllBtn.textContent = boxes.length > 0 && checked.length === boxes.length ? 'Tout décocher' : 'Tout cocher';
+    }
+  };
+
+  const openRemindModal = (evId, mode) => {
+    const row = document.querySelector(`[data-ev-scope="${evId}"]`);
+    const dlg = getDlg();
+    if (!row || !dlg) return;
+
+    const allEligible = Array.from(document.querySelectorAll(`input[data-ev-check="${evId}"]:not(:disabled)`));
+    let pickedBoxes = mode === 'selected'
+      ? allEligible.filter((b) => b.checked)
+      : allEligible.filter((b) => b.dataset.remindedToday !== '1');
+
+    // Si tous les inscrits ont déjà été relancés aujourd'hui en mode "all", on sélectionne tout de même pour informer clairement
+    if (mode === 'all' && pickedBoxes.length === 0) {
+      pickedBoxes = allEligible;
+    }
+    if (pickedBoxes.length === 0) return;
+
+    currentEv = {
+      id: evId,
+      title: row.dataset.evTitle || '',
+      date: row.dataset.evDate || '',
+      start: row.dataset.evStart || '',
+      end: row.dataset.evEnd || '',
+      loc: row.dataset.evLoc || '',
+      maps: row.dataset.evMaps || '',
+    };
+    currentMembers = pickedBoxes.map((b) => ({
+      id: b.value,
+      name: b.dataset.memberName || '',
+      code: b.dataset.memberCode || '',
+    }));
+
+    const form = document.getElementById('form-event-remind');
+    const hiddenWrap = document.getElementById('ev-remind-hidden-inputs');
+    const subEl = document.getElementById('ev-remind-subtitle');
+    const countEl = document.getElementById('ev-remind-count');
+    const chipsEl = document.getElementById('ev-remind-chips');
+    const noteEl = document.getElementById('ev-remind-note');
+    const previewEl = document.getElementById('ev-remind-preview');
+    const submitBtn = document.getElementById('ev-remind-submit');
+
+    if (form) form.action = `/admin/events/${evId}/remind`;
+    if (subEl) subEl.textContent = `${currentEv.title} · ${currentEv.date}`;
+    if (countEl) {
+      countEl.textContent = currentMembers.length > 1
+        ? `${currentMembers.length} inscrits sélectionnés`
+        : '1 inscrit sélectionné';
+    }
+    if (submitBtn) {
+      submitBtn.textContent = currentMembers.length > 1
+        ? `Envoyer ${currentMembers.length} rappels`
+        : 'Envoyer le rappel';
+    }
+    if (hiddenWrap) {
+      hiddenWrap.innerHTML = '';
+      currentMembers.forEach((m) => {
+        const inp = document.createElement('input');
+        inp.type = 'hidden';
+        inp.name = 'member_ids';
+        inp.value = m.id;
+        hiddenWrap.appendChild(inp);
+      });
+    }
+    if (chipsEl) {
+      chipsEl.innerHTML = '';
+      currentMembers.slice(0, 8).forEach((m) => {
+        const span = document.createElement('span');
+        span.className = 'ev-remind-chip';
+        span.textContent = m.name;
+        chipsEl.appendChild(span);
+      });
+      if (currentMembers.length > 8) {
+        const more = document.createElement('span');
+        more.className = 'ev-remind-chip ev-remind-chip--more';
+        more.textContent = `+${currentMembers.length - 8} autres`;
+        chipsEl.appendChild(more);
+      }
+    }
+    if (noteEl) noteEl.value = '';
+    if (previewEl) previewEl.textContent = buildPreview(currentEv, currentMembers[0], '');
+    if (!dlg.open) dlg.showModal();
+  };
+
+  document.addEventListener('change', (e) => {
+    const cb = e.target.closest('input[data-ev-check]');
+    if (cb) syncEventSelectionUI(cb.dataset.evCheck);
+  });
+
+  document.addEventListener('input', (e) => {
+    if (e.target && e.target.id === 'ev-remind-note' && currentEv && currentMembers.length) {
+      const previewEl = document.getElementById('ev-remind-preview');
+      if (previewEl) previewEl.textContent = buildPreview(currentEv, currentMembers[0], e.target.value);
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    const selAll = e.target.closest('[data-ev-select-all]');
+    if (selAll) {
+      const evId = selAll.dataset.evSelectAll;
+      const boxes = Array.from(document.querySelectorAll(`input[data-ev-check="${evId}"]:not(:disabled)`));
+      const allChecked = boxes.length > 0 && boxes.every((b) => b.checked);
+      boxes.forEach((b) => { b.checked = !allChecked; });
+      syncEventSelectionUI(evId);
+      return;
+    }
+
+    const openBtn = e.target.closest('[data-open-ev-remind]');
+    if (openBtn) {
+      openRemindModal(openBtn.dataset.openEvRemind, openBtn.dataset.remindMode || 'all');
+      return;
+    }
+
+    if (e.target && e.target.id === 'ev-remind-cancel') {
+      const dlg = getDlg();
+      if (dlg && dlg.open) dlg.close();
+    }
+  });
+})();
+</script>
 {% endblock %}

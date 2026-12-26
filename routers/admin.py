@@ -32,6 +32,7 @@ from config import (
     hash_password,
     mark_session_active,
     normalize_whatsapp,
+    sanitize_external_url,
     verify_csrf_token,
     verify_password,
 )
@@ -77,6 +78,7 @@ from models import (
     fts5_is_enabled,
     get_admin_login_lock_minutes,
     get_admin_password_hash,
+    get_admin_session_version,
     get_event_by_id,
     get_lock_remaining_seconds,
     get_member_code,
@@ -100,7 +102,9 @@ from routers import flash, get_client_ip, parse_page, render_page
 from whatsapp_outbox import (
     check_gateway_status,
     disconnect_gateway,
+    enqueue_event_reminder,
     fetch_gateway_qr,
+    get_latest_event_reminders_by_event,
     get_outbox_summary,
     retry_outbox_item,
 )
@@ -120,6 +124,18 @@ def _is_authenticated(request: Request) -> bool:
     if not check_session_idle(request.session):
         request.state.session_expired = True
         return False
+    try:
+        sess_sv = int(request.session.get("admin_sv") or 0)
+    except (TypeError, ValueError):
+        sess_sv = 0
+    with db_session() as conn:
+        current_sv = get_admin_session_version(conn)
+    if sess_sv != current_sv:
+        request.session.pop("admin_user", None)
+        request.session.pop("admin_sv", None)
+        request.session.pop("last_activity_ts", None)
+        request.state.session_revoked = True
+        return False
     return True
 
 
@@ -130,7 +146,13 @@ def _require_admin_redirect(request: Request) -> RedirectResponse | None:
                 status_code=403,
                 detail="Accès réservé à l'administrateur du bureau. Utilisez l'espace Trésorerie (/tresorerie).",
             )
-        if getattr(request.state, "session_expired", False):
+        if getattr(request.state, "session_revoked", False):
+            flash(
+                request,
+                "Votre session a été fermée suite à un changement de mot de passe. Veuillez vous reconnecter.",
+                "warning",
+            )
+        elif getattr(request.state, "session_expired", False):
             flash(
                 request,
                 "Votre session a expiré après 2 heures d'inactivité. Veuillez vous reconnecter.",
@@ -250,8 +272,10 @@ async def admin_login_submit(
     if valid_user and valid_pass:
         with db_session() as conn:
             clear_admin_login_failures(conn, client_ip)
+            admin_sv = get_admin_session_version(conn)
         request.session.clear()
         request.session["admin_user"] = ADMIN_USERNAME
+        request.session["admin_sv"] = admin_sv
         mark_session_active(request.session)
         ensure_csrf_token(request.session)
         flash(request, "Bienvenue dans l'espace bureau ANEM Rabat.", "success")
@@ -665,11 +689,14 @@ def admin_events(
             )
         event_ids = [ev["id"] for ev in events]
         regs_by_event: dict[int, list[dict]] = {}
+        wa_eligible_counts: dict[int, int] = {}
         if event_ids:
+            reminders_by_event = get_latest_event_reminders_by_event(conn, event_ids)
             placeholders = ",".join("?" for _ in event_ids)
             regs_rows = conn.execute(
                 f"""
                 SELECT er.event_id,
+                       m.id AS member_id,
                        COALESCE(NULLIF(TRIM(m.member_code), ''), 'ANEM-' || printf('%04d', m.id)) AS member_code,
                        m.full_name, m.school, m.field_of_study, m.whatsapp, m.whatsapp_display
                 FROM event_registrations er
@@ -680,7 +707,17 @@ def admin_events(
                 event_ids,
             ).fetchall()
             for r in regs_rows:
-                regs_by_event.setdefault(r["event_id"], []).append(dict(r))
+                item = dict(r)
+                eid = int(item["event_id"])
+                mid = int(item["member_id"])
+                has_wa = len(normalize_whatsapp(str(item.get("whatsapp") or ""))) >= 8
+                item["has_whatsapp"] = has_wa
+                item["reminder"] = reminders_by_event.get(eid, {}).get(mid)
+                regs_by_event.setdefault(eid, []).append(item)
+                if has_wa:
+                    wa_eligible_counts[eid] = wa_eligible_counts.get(eid, 0) + 1
+
+    import config as app_config
 
     return render_page(
         request,
@@ -693,6 +730,8 @@ def admin_events(
             "upcoming_total": upcoming_total,
             "archives_total": archives_total,
             "regs_by_event": regs_by_event,
+            "wa_eligible_counts": wa_eligible_counts,
+            "wa_enabled": app_config.WA_ENABLED,
             "pagination": pagination,
             "page_url": lambda p: _page_url("/admin/events", p, tab=active_tab, q=clean_q),
         },
@@ -727,6 +766,7 @@ async def admin_event_create(
             flash(request, str(exc), "error")
             return RedirectResponse("/admin/events", status_code=303)
 
+    safe_maps = sanitize_external_url(maps_url)
     with db_session() as conn:
         conn.execute(
             """
@@ -739,7 +779,7 @@ async def admin_event_create(
                 start_time.strip() or "10:00",
                 end_time.strip() or "13:00",
                 location.strip(),
-                maps_url.strip(),
+                safe_maps,
                 description.strip(),
                 image_path,
             ),
@@ -788,6 +828,7 @@ async def admin_event_update(
             if old_path and "/events/" in old_path:
                 delete_upload_file(old_path)
             image_path = ""
+        safe_maps = sanitize_external_url(maps_url)
         conn.execute(
             """
             UPDATE events
@@ -801,7 +842,7 @@ async def admin_event_update(
                 start_time.strip() or "10:00",
                 end_time.strip() or "13:00",
                 location.strip(),
-                maps_url.strip(),
+                safe_maps,
                 description.strip(),
                 image_path,
                 event_id,
@@ -860,6 +901,115 @@ def admin_event_registrations_csv(request: Request, event_id: int):
             "Cache-Control": "no-store",
         },
     )
+
+
+@router.post("/events/{event_id}/remind")
+def admin_event_remind(
+    request: Request,
+    event_id: int,
+    csrf_token: str = Form(...),
+    member_ids: List[str] = Form(default=[]),
+    custom_note: str = Form(""),
+    return_tab: str = Form("upcoming"),
+    return_q: str = Form(""),
+    return_page: str = Form("1"),
+):
+    """Met en file d'attente des rappels WhatsApp personnalisés pour les inscrits sélectionnés d'un événement."""
+    redir = _require_admin_redirect(request)
+    if redir:
+        return redir
+    _check_csrf(request, csrf_token)
+
+    tab_clean = "archives" if return_tab == "archives" else "upcoming"
+    redirect_url = _page_url("/admin/events", parse_page(return_page), tab=tab_clean, q=return_q.strip()[:120])
+
+    unique_ids: list[int] = []
+    seen: set[int] = set()
+    for raw_id in member_ids:
+        s = str(raw_id or "").strip()
+        if s.isdigit():
+            mid = int(s)
+            if mid > 0 and mid not in seen:
+                seen.add(mid)
+                unique_ids.append(mid)
+                if len(unique_ids) >= 200:
+                    break
+
+    if not unique_ids:
+        flash(request, "Sélectionnez au moins un inscrit avec numéro WhatsApp avant d'envoyer le rappel.", "warning")
+        return RedirectResponse(redirect_url, status_code=303)
+
+    clean_note = " ".join((custom_note or "").split())[:180]
+    queued = 0
+    skipped_today = 0
+    skipped_no_phone = 0
+
+    with db_session() as conn:
+        ev = get_event_by_id(conn, event_id)
+        if not ev:
+            flash(request, "Événement introuvable.", "error")
+            return RedirectResponse(redirect_url, status_code=303)
+
+        reg_rows = conn.execute(
+            """
+            SELECT m.id AS member_id,
+                   COALESCE(NULLIF(TRIM(m.member_code), ''), 'ANEM-' || printf('%04d', m.id)) AS member_code,
+                   m.full_name, m.whatsapp
+            FROM event_registrations er
+            JOIN members m ON m.id = er.member_id
+            WHERE er.event_id = ?
+            """,
+            (event_id,),
+        ).fetchall()
+        by_id = {int(r["member_id"]): dict(r) for r in reg_rows}
+
+        for mid in unique_ids:
+            reg = by_id.get(mid)
+            if not reg:
+                continue
+            ok, reason = enqueue_event_reminder(
+                conn,
+                event_id=int(ev["id"]),
+                event_title=str(ev["title"]),
+                event_date_fr=str(ev.get("date_fr") or format_date_fr(ev["event_date"])),
+                start_time=str(ev.get("start_time") or ""),
+                end_time=str(ev.get("end_time") or ""),
+                location=str(ev.get("location") or ""),
+                maps_url=str(ev.get("maps_url") or ""),
+                member_id=mid,
+                full_name=str(reg.get("full_name") or ""),
+                member_code=str(reg.get("member_code") or ""),
+                whatsapp=str(reg.get("whatsapp") or ""),
+                custom_note=clean_note,
+            )
+            if ok:
+                queued += 1
+            elif reason == "duplicate_today":
+                skipped_today += 1
+            else:
+                skipped_no_phone += 1
+
+    import config as app_config
+
+    if queued > 0:
+        parts = [f"{queued} rappel(s) WhatsApp mis en file pour « {ev['title']} » (envoi progressif)."]
+        if skipped_today:
+            parts.append(f"{skipped_today} déjà relancé(s) aujourd'hui ignoré(s).")
+        if skipped_no_phone:
+            parts.append(f"{skipped_no_phone} sans WhatsApp valide ignoré(s).")
+        if not app_config.WA_ENABLED:
+            parts.append("La passerelle WhatsApp est en pause (WA_ENABLED=false).")
+        flash(request, " ".join(parts), "success")
+    elif skipped_today > 0:
+        flash(
+            request,
+            "Les inscrits sélectionnés ont déjà reçu un rappel aujourd'hui pour cet événement (1 rappel max/jour).",
+            "warning",
+        )
+    else:
+        flash(request, "Aucun numéro WhatsApp valide trouvé parmi les inscrits sélectionnés.", "warning")
+
+    return RedirectResponse(redirect_url, status_code=303)
 
 
 @router.post("/events/{event_id}/delete")
@@ -3031,10 +3181,13 @@ async def admin_password_change(
         if not hmac.compare_digest(new_password, confirm_password):
             flash(request, "La confirmation du nouveau mot de passe ne correspond pas.", "error")
             return RedirectResponse("/admin/settings#securite", status_code=303)
-        set_admin_password_hash(conn, hash_password(new_password))
+        new_sv = set_admin_password_hash(conn, hash_password(new_password))
         clear_security_failures(conn, client_ip, "admin_pwd_fail")
 
-    flash(request, "Mot de passe administrateur mis à jour avec succès.", "success")
+    # Maintient la session active de cet appareil tout en révoquant immédiatement les autres appareils
+    request.session["admin_sv"] = new_sv
+    mark_session_active(request.session)
+    flash(request, "Mot de passe administrateur mis à jour (les autres sessions ont été déconnectées).", "success")
     return RedirectResponse("/admin/settings#securite", status_code=303)
 
 

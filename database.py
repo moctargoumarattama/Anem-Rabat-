@@ -825,6 +825,21 @@ def init_db() -> None:
             """
         )
 
+        # Durcissement sessions : versionnage pour révocation immédiate au changement de mot de passe
+        fin_user_cols = {
+            row["name"] for row in conn.execute("PRAGMA table_info(finance_users)").fetchall()
+        }
+        if "session_version" not in fin_user_cols:
+            conn.execute(
+                "ALTER TABLE finance_users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 1"
+            )
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO settings (key, value, label, category)
+            VALUES ('admin_session_version', '1', 'Version de session admin', 'security')
+            """
+        )
+
         # Catégories financières par défaut (idempotent)
         conn.executemany(
             """
