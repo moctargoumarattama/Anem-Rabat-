@@ -39,55 +39,40 @@
 </div>
 {% endif %}
 
-<!-- 6 chiffres clés cliquables (chacun mène directement vers sa page dédiée) -->
-<div class="admin-kpi-grid admin-kpi-grid--6">
-  <a href="/admin/feedback?only=reports" class="admin-kpi {% if counts.unread_reports %}admin-kpi--alert{% endif %}">
-    <div class="admin-kpi-top">
-      <span>Signalements</span>
-      <span class="admin-kpi-arrow" aria-hidden="true">›</span>
-    </div>
-    <strong>{{ counts.unread_reports }}</strong>
-    <small>{% if counts.unread_reports %}À vérifier{% else %}Aucun en attente{% endif %}</small>
-  </a>
-  <a href="/admin/housing" class="admin-kpi">
-    <div class="admin-kpi-top">
-      <span>Logements</span>
-      <span class="admin-kpi-arrow" aria-hidden="true">›</span>
-    </div>
-    <strong>{{ counts.active_housing }}</strong>
-    <small>En ligne</small>
-  </a>
-  <a href="/admin/colis" class="admin-kpi">
-    <div class="admin-kpi-top">
-      <span>Colis &amp; Kilos</span>
-      <span class="admin-kpi-arrow" aria-hidden="true">›</span>
-    </div>
-    <strong>{{ counts.active_colis }}</strong>
-    <small>Annonces actives</small>
-  </a>
-  <a href="/admin/services" class="admin-kpi">
-    <div class="admin-kpi-top">
-      <span>Services</span>
-      <span class="admin-kpi-arrow" aria-hidden="true">›</span>
-    </div>
-    <strong>{{ counts.active_services }}</strong>
-    <small>En ligne</small>
-  </a>
+<!-- 4 chiffres clés nets (zéro doublon avec le menu) -->
+{% set active_ads_total = counts.active_housing + counts.active_colis + counts.active_services %}
+<div class="admin-kpi-grid admin-kpi-grid--4">
   <a href="/admin/members" class="admin-kpi">
     <div class="admin-kpi-top">
-      <span>Communauté</span>
+      <span>Membres recensés</span>
       <span class="admin-kpi-arrow" aria-hidden="true">›</span>
     </div>
     <strong>{{ member_stats.total }}</strong>
-    <small>Membres recensés</small>
+    <small>Communauté à Rabat</small>
+  </a>
+  <a href="/admin/housing" class="admin-kpi">
+    <div class="admin-kpi-top">
+      <span>Annonces en ligne</span>
+      <span class="admin-kpi-arrow" aria-hidden="true">›</span>
+    </div>
+    <strong>{{ active_ads_total }}</strong>
+    <small>{{ counts.active_housing }} log. · {{ counts.active_colis }} colis · {{ counts.active_services }} serv.</small>
   </a>
   <a href="/admin/events" class="admin-kpi">
     <div class="admin-kpi-top">
-      <span>Événements</span>
+      <span>Événements à venir</span>
       <span class="admin-kpi-arrow" aria-hidden="true">›</span>
     </div>
     <strong>{{ counts.events_upcoming }}</strong>
-    <small>À venir</small>
+    <small>Agenda associatif</small>
+  </a>
+  <a href="/admin/feedback{% if counts.unread_reports > 0 %}?only=reports{% elif counts.unread_feedback > 0 %}?only=unread{% endif %}" class="admin-kpi {% if counts.unread_reports or counts.unread_feedback %}admin-kpi--alert{% endif %}">
+    <div class="admin-kpi-top">
+      <span>Messages &amp; Alertes</span>
+      <span class="admin-kpi-arrow" aria-hidden="true">›</span>
+    </div>
+    <strong>{{ counts.unread_feedback }}</strong>
+    <small>{% if counts.unread_reports %}{{ counts.unread_reports }} signalement(s) à voir{% elif counts.unread_feedback %}Non lu(s){% else %}Tout est lu{% endif %}</small>
   </a>
 </div>
 

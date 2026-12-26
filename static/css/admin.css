@@ -1918,3 +1918,145 @@
   margin-top: 1rem;
   flex-wrap: wrap;
 }
+
+/* Restructuration Admin : sous-onglets groupés, grille 4 KPIs, bouton ? Guide */
+.admin-subtabs {
+  margin-bottom: 1rem;
+}
+
+.admin-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+  padding: 0.28rem;
+  border-radius: 14px;
+  background: #E6F0EB;
+  border: 1px solid #D3E3DB;
+  max-width: 100%;
+}
+
+.admin-segmented a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.44rem 0.9rem;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #2A4B3E;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.admin-segmented a:hover {
+  color: var(--brand-green-dark);
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.admin-segmented a.is-active {
+  background: #FFFFFF;
+  color: var(--brand-green-dark);
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(15, 42, 34, 0.09);
+}
+
+.admin-sub-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: #DC2626;
+  color: #FFFFFF;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+@media (min-width: 900px) {
+  .admin-kpi-grid--4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.admin-help-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.36rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid #C9DDD3;
+  background: #F4FAF7;
+  color: var(--brand-green-dark);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.admin-help-btn:hover {
+  background: #E6F4EC;
+  border-color: var(--brand-green);
+}
+
+.admin-help-ico {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--brand-green);
+  color: #FFFFFF;
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.74rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.admin-guide-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.admin-guide-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.72rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 12px;
+  background: #F6FAF8;
+  border: 1px solid #DFECE5;
+}
+
+.admin-guide-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--brand-green);
+  color: #FFFFFF;
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.8rem;
+  font-weight: 800;
+  flex-shrink: 0;
+  margin-top: 0.05rem;
+}
+
+.admin-guide-step strong {
+  display: block;
+  font-size: 0.92rem;
+  color: #0E2B21;
+  margin-bottom: 0.15rem;
+}
+
+.admin-guide-step p {
+  margin: 0;
+  font-size: 0.83rem;
+  color: #466258;
+  line-height: 1.44;
+}

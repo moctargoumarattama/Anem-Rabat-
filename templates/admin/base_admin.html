@@ -8,7 +8,7 @@
   <style>html,body{background:#F5F8F6;color:#10221C}</style>
   <link rel="icon" href="/static/uploads/brand/favicon.ico?v=2" sizes="any">
   <link rel="stylesheet" href="/static/css/main.css?v=83">
-  <link rel="stylesheet" href="/static/css/admin.css?v=19">
+  <link rel="stylesheet" href="/static/css/admin.css?v=20">
   {% block head_extra %}{% endblock %}
 </head>
 <body class="admin-body" data-spa-scope="admin">
@@ -18,6 +18,7 @@
     <span class="net-banner-text" id="anem-net-text">Connexion perdue — reconnexion automatique dès que le réseau revient.</span>
   </div>
 
+  {% set pending_ads = ((counts.pending_housing if counts else 0) + (counts.pending_colis if counts else 0) + (counts.pending_services if counts else 0)) %}
   <header class="admin-topbar">
     <div class="container admin-topbar-inner">
       <a class="admin-brand" href="/admin">
@@ -26,6 +27,12 @@
       </a>
 
       <div class="admin-topbar-actions">
+        {% if not is_finance_page %}
+        <button type="button" class="admin-help-btn" data-open-admin-guide aria-label="Ouvrir le guide rapide Admin">
+          <span class="admin-help-ico" aria-hidden="true">?</span>
+          <span>Guide</span>
+        </button>
+        {% endif %}
         <form method="POST" action="/admin/logout" class="inline-form" data-no-spa>
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <button type="submit" class="btn btn-ghost-dark btn-sm">Déconnexion</button>
@@ -35,29 +42,19 @@
 
     <nav class="admin-nav" id="admin-nav" aria-label="Navigation administration">
       <div class="container admin-nav-scroll">
-        <a href="/admin" {% if active_nav == 'dashboard' %}aria-current="page"{% endif %}>Tableau de bord</a>
+        <a href="/admin" {% if active_nav == 'dashboard' %}aria-current="page"{% endif %}>Accueil</a>
         <a href="/admin/members" {% if active_nav == 'members' %}aria-current="page"{% endif %}>
           Membres <span class="nav-badge">{{ counts.members_total if counts else 0 }}</span>
         </a>
-        <a href="/admin/events" {% if active_nav == 'events' %}aria-current="page"{% endif %}>Événements</a>
-        <a href="/admin/housing" {% if active_nav == 'housing' %}aria-current="page"{% endif %}>
-          Logement {% if counts and counts.pending_housing %}<span class="nav-badge nav-badge--alert">{{ counts.pending_housing }}</span>{% endif %}
+        <a href="/admin/housing" {% if active_nav in ('housing', 'colis', 'services') %}aria-current="page"{% endif %}>
+          Annonces {% if pending_ads %}<span class="nav-badge nav-badge--alert">{{ pending_ads }}</span>{% endif %}
         </a>
-        <a href="/admin/colis" {% if active_nav == 'colis' %}aria-current="page"{% endif %}>
-          Colis {% if counts and counts.pending_colis %}<span class="nav-badge nav-badge--alert">{{ counts.pending_colis }}</span>{% endif %}
-        </a>
-        <a href="/admin/services" {% if active_nav == 'services' %}aria-current="page"{% endif %}>
-          Services {% if counts and counts.pending_services %}<span class="nav-badge nav-badge--alert">{{ counts.pending_services }}</span>{% endif %}
-        </a>
-        <a href="/admin/gallery" {% if active_nav == 'gallery' %}aria-current="page"{% endif %}>Galerie</a>
-        <a href="/admin/affiches" {% if active_nav == 'posters' %}aria-current="page"{% endif %}>Affiches</a>
-        <a href="/admin/bureau" {% if active_nav == 'bureau' %}aria-current="page"{% endif %}>Bureau</a>
-        <a href="/admin/checklist" {% if active_nav == 'checklist' %}aria-current="page"{% endif %}>Carte séjour</a>
+        <a href="/admin/events" {% if active_nav in ('events', 'gallery', 'posters') %}aria-current="page"{% endif %}>Activités</a>
         <a href="/admin/feedback" {% if active_nav == 'feedback' %}aria-current="page"{% endif %}>
-          Boîte à idées {% if counts and counts.unread_feedback %}<span class="nav-badge nav-badge--alert">{{ counts.unread_feedback }}</span>{% endif %}
+          Messages {% if counts and counts.unread_feedback %}<span class="nav-badge nav-badge--alert">{{ counts.unread_feedback }}</span>{% endif %}
         </a>
         <a href="/tresorerie" data-no-spa {% if is_finance_page %}aria-current="page"{% endif %}>Trésorerie</a>
-        <a href="/admin/settings" {% if active_nav == 'settings' %}aria-current="page"{% endif %}>Paramètres</a>
+        <a href="/admin/settings" {% if active_nav in ('settings', 'bureau', 'checklist', 'tresorerie_comptes') %}aria-current="page"{% endif %}>Réglages</a>
       </div>
     </nav>
   </header>
@@ -76,13 +73,117 @@
   </div>
 
   <main id="contenu-principal" class="container admin-main" tabindex="-1">
+    {% if not is_finance_page %}
+      {% if active_nav in ('housing', 'colis', 'services') %}
+      <nav class="admin-subtabs" aria-label="Catégories d'annonces">
+        <div class="admin-segmented">
+          <a href="/admin/housing" class="{% if active_nav == 'housing' %}is-active{% endif %}">
+            Logement{% if counts and counts.pending_housing %} <span class="admin-sub-badge">{{ counts.pending_housing }}</span>{% endif %}
+          </a>
+          <a href="/admin/colis" class="{% if active_nav == 'colis' %}is-active{% endif %}">
+            Colis{% if counts and counts.pending_colis %} <span class="admin-sub-badge">{{ counts.pending_colis }}</span>{% endif %}
+          </a>
+          <a href="/admin/services" class="{% if active_nav == 'services' %}is-active{% endif %}">
+            Services{% if counts and counts.pending_services %} <span class="admin-sub-badge">{{ counts.pending_services }}</span>{% endif %}
+          </a>
+        </div>
+      </nav>
+      {% elif active_nav in ('events', 'gallery', 'posters') %}
+      <nav class="admin-subtabs" aria-label="Activités et médias">
+        <div class="admin-segmented">
+          <a href="/admin/events" class="{% if active_nav == 'events' %}is-active{% endif %}">Événements</a>
+          <a href="/admin/gallery" class="{% if active_nav == 'gallery' %}is-active{% endif %}">Galerie</a>
+          <a href="/admin/affiches" class="{% if active_nav == 'posters' %}is-active{% endif %}">Affiches</a>
+        </div>
+      </nav>
+      {% elif active_nav in ('settings', 'bureau', 'checklist', 'tresorerie_comptes') %}
+      <nav class="admin-subtabs" aria-label="Rubriques des réglages">
+        <div class="admin-segmented">
+          <a href="/admin/settings" class="{% if active_nav == 'settings' %}is-active{% endif %}">Paramètres</a>
+          <a href="/admin/bureau" class="{% if active_nav == 'bureau' %}is-active{% endif %}">Bureau</a>
+          <a href="/admin/checklist" class="{% if active_nav == 'checklist' %}is-active{% endif %}">Carte séjour</a>
+          <a href="/admin/tresorerie-comptes" data-no-spa class="{% if active_nav == 'tresorerie_comptes' %}is-active{% endif %}">Accès Trésorerie</a>
+        </div>
+      </nav>
+      {% endif %}
+    {% endif %}
+
     {% block admin_content %}{% endblock %}
   </main>
+
+  {% if not is_finance_page %}
+  <!-- Modale Guide rapide Admin (1 minute) -->
+  <dialog id="modal-admin-guide" class="app-dialog app-dialog--sm" closedby="any" aria-labelledby="admin-guide-title">
+    <div class="dialog-ribbon" aria-hidden="true">
+      <span class="ribbon-orange"></span>
+      <span class="ribbon-white"></span>
+      <span class="ribbon-green"></span>
+    </div>
+    <div class="dialog-header">
+      <div>
+        <h2 id="admin-guide-title" class="dialog-title">Guide rapide Admin (1 min)</h2>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="dialog-close" aria-label="Fermer">&times;</button>
+      </form>
+    </div>
+    <div class="dialog-body">
+      <ol class="admin-guide-steps">
+        <li class="admin-guide-step">
+          <span class="admin-guide-num">1</span>
+          <div>
+            <strong>Membres &amp; Recensement</strong>
+            <p>Partagez le lien ou le QR code depuis <strong>Accueil</strong>. Retrouvez toute la liste, la recherche et l'export Excel dans <strong>Membres</strong>.</p>
+          </div>
+        </li>
+        <li class="admin-guide-step">
+          <span class="admin-guide-num">2</span>
+          <div>
+            <strong>Annonces &amp; Messages</strong>
+            <p>Modérez <strong>Logement</strong>, <strong>Colis</strong> et <strong>Services</strong> dans <strong>Annonces</strong>, et traitez les signalements ou idées dans <strong>Messages</strong>.</p>
+          </div>
+        </li>
+        <li class="admin-guide-step">
+          <span class="admin-guide-num">3</span>
+          <div>
+            <strong>Activités &amp; Communication</strong>
+            <p>Créez vos rencontres (avec rappel WhatsApp 1 clic aux inscrits), albums photo/vidéo et affiches dans <strong>Activités</strong>.</p>
+          </div>
+        </li>
+        <li class="admin-guide-step">
+          <span class="admin-guide-num">4</span>
+          <div>
+            <strong>Trésorerie &amp; Réglages</strong>
+            <p>Consultez les comptes en lecture seule dans <strong>Trésorerie</strong>. Gérez les contacts, le <strong>Bureau</strong>, la <strong>Carte séjour</strong>, WhatsApp et les <strong>Accès Trésorerie</strong> dans <strong>Réglages</strong>.</p>
+          </div>
+        </li>
+      </ol>
+      <div style="display:flex;justify-content:flex-end;margin-top:1rem;">
+        <form method="dialog">
+          <button type="submit" class="btn btn-primary btn-sm">J'ai compris</button>
+        </form>
+      </div>
+    </div>
+  </dialog>
+  {% endif %}
 
   {% include "_media_viewer.html" %}
   {% include "_ui_overlays.html" %}
 
   <script src="/static/js/app.js?v=66" defer></script>
+  {% if not is_finance_page %}
+  <script>
+  (() => {
+    if (window.__anemAdminGuideInit) return;
+    window.__anemAdminGuideInit = true;
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-open-admin-guide]')) return;
+      const dlg = document.getElementById('modal-admin-guide');
+      if (dlg && typeof dlg.showModal === 'function' && !dlg.open) dlg.showModal();
+    });
+  })();
+  </script>
+  {% endif %}
   {% block scripts_extra %}{% endblock %}
 </body>
 </html>
