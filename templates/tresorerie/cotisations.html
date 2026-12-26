@@ -96,9 +96,20 @@
       {% endif %}
     </div>
     {% if can_write and active_year.status == 'open' and page_eligible_count > 0 %}
-    <button type="button" class="fin-select-unpaid-btn" id="btn-select-unpaid-page">
-      &#9745; Cocher les non payés ({{ page_eligible_count }})
-    </button>
+    <div style="display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;">
+      <button type="button" class="fin-select-unpaid-btn" id="btn-select-unpaid-page">
+        &#9745; Tout cocher ({{ page_eligible_count }})
+      </button>
+      <button
+        type="button"
+        class="btn btn-primary btn-sm"
+        id="btn-quick-remind-top"
+        data-fin-open="modal-dues-remind"
+        data-remind-all-if-empty="1"
+      >
+        Rappel WhatsApp ({{ page_eligible_count }})
+      </button>
+    </div>
     {% endif %}
   </div>
 
@@ -241,6 +252,14 @@
                   data-member-name="{{ m.full_name }}"
                   data-remaining="{{ cents_to_input(m.remaining_cents if m.remaining_cents > 0 else m.expected_cents) }}"
                 >Encaisser</button>
+                {% if is_remindable %}
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  data-fin-open="modal-dues-remind"
+                  data-single-member-id="{{ m.id }}"
+                >Rappel</button>
+                {% endif %}
                 {% if not m.active_exemption %}
                 <button
                   type="button"
@@ -530,12 +549,14 @@ window.prefillDuesReverse = function (dlg, btn) {
 
   const selectAll = document.getElementById('dues-select-all');
   const quickBtn = document.getElementById('btn-select-unpaid-page');
+  const topRemindBtn = document.getElementById('btn-quick-remind-top');
   const bar = document.getElementById('fin-remind-bar');
   const countEl = document.getElementById('fin-remind-count');
   const todayNoteEl = document.getElementById('fin-remind-today-note');
   const clearBtn = document.getElementById('btn-remind-clear');
   const noteInput = document.getElementById('remind-custom-note');
   const dlg = document.getElementById('modal-dues-remind');
+  let activeModalList = [];
 
   const getChecked = () => checkboxes.filter((cb) => cb.checked);
 
@@ -543,6 +564,16 @@ window.prefillDuesReverse = function (dlg, btn) {
     const picked = getChecked();
     const n = picked.length;
     if (bar) bar.hidden = n === 0;
+    if (topRemindBtn) {
+      topRemindBtn.textContent = n > 0
+        ? `Rappel WhatsApp (${n})`
+        : `Rappel WhatsApp (${checkboxes.length})`;
+    }
+    if (quickBtn) {
+      quickBtn.textContent = n > 0 && n === checkboxes.length
+        ? '☐ Tout décocher'
+        : `☑ Tout cocher (${checkboxes.length})`;
+    }
     if (countEl) {
       countEl.textContent = n > 1 ? `${n} membres sélectionnés` : `${n} membre sélectionné`;
     }
@@ -604,7 +635,7 @@ window.prefillDuesReverse = function (dlg, btn) {
   const updatePreview = () => {
     const previewEl = document.getElementById('remind-preview');
     if (!previewEl || !dlg) return;
-    const picked = getChecked();
+    const picked = activeModalList.length ? activeModalList : getChecked();
     const sample = picked[0];
     if (!sample) {
       previewEl.textContent = '';
@@ -639,8 +670,17 @@ window.prefillDuesReverse = function (dlg, btn) {
     noteInput.addEventListener('input', updatePreview);
   }
 
-  window.prefillDuesRemind = function () {
-    const picked = getChecked();
+  window.prefillDuesRemind = function (_dlg, triggerBtn) {
+    let picked = getChecked();
+    const singleId = triggerBtn && triggerBtn.dataset ? triggerBtn.dataset.singleMemberId : '';
+    if (singleId) {
+      const targetCb = checkboxes.find((cb) => cb.value === singleId);
+      picked = targetCb ? [targetCb] : [];
+    } else if (picked.length === 0 && triggerBtn && triggerBtn.dataset && triggerBtn.dataset.remindAllIfEmpty === '1') {
+      const fresh = checkboxes.filter((cb) => cb.dataset.remindedToday !== '1');
+      picked = fresh.length ? fresh : checkboxes.slice();
+    }
+    activeModalList = picked;
     const hiddenWrap = document.getElementById('remind-hidden-inputs');
     const summaryEl = document.getElementById('remind-count-summary');
     const chipsWrap = document.getElementById('remind-names-list');
