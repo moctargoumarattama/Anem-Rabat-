@@ -142,10 +142,13 @@ def _is_authenticated(request: Request) -> bool:
 def _require_admin_redirect(request: Request) -> RedirectResponse | None:
     if not _is_authenticated(request):
         if request.session.get("finance_user_id"):
-            raise HTTPException(
-                status_code=403,
-                detail="Accès réservé à l'administrateur du bureau. Utilisez l'espace Trésorerie (/tresorerie).",
+            request.session.clear()
+            flash(
+                request,
+                "Session Trésorerie déconnectée. Connectez-vous avec le compte administrateur pour accéder à cet espace.",
+                "info",
             )
+            return RedirectResponse("/admin/login", status_code=303)
         if getattr(request.state, "session_revoked", False):
             flash(
                 request,

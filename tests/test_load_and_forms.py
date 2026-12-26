@@ -761,3 +761,19 @@ def test_admin_and_finance_space_isolation_until_logout(load_env, monkeypatch):
         csrf_fout = re.search(r'action="/tresorerie/logout"[\s\S]*?name="csrf_token"\s+value="([^"]+)"', r_fin.text).group(1)
         assert c_fin.post("/tresorerie/logout", data={"csrf_token": csrf_fout}, follow_redirects=False).status_code == 303
         assert c_fin.get("/", follow_redirects=False).status_code == 200
+
+    # 3) Une session Trésorerie qui ouvre /admin est déconnectée proprement vers /admin/login (pas de page 403 bloquée)
+    with TestClient(main.app) as c_cross:
+        r_fl = c_cross.get("/tresorerie/login")
+        csrf_fl = re.search(r'name="csrf_token"\s+value="([^"]+)"', r_fl.text).group(1)
+        assert c_cross.post(
+            "/tresorerie/login",
+            data={"username": "tg_iso", "password": "IsoFinancePassword2026!", "csrf_token": csrf_fl},
+            follow_redirects=False,
+        ).status_code == 303
+
+        r_adm_from_fin = c_cross.get("/admin", follow_redirects=False)
+        assert r_adm_from_fin.status_code == 303 and r_adm_from_fin.headers["location"] == "/admin/login"
+        # La session Trésorerie a bien été fermée
+        r_fin_after = c_cross.get("/tresorerie", follow_redirects=False)
+        assert r_fin_after.status_code == 303 and r_fin_after.headers["location"] == "/tresorerie/login"
