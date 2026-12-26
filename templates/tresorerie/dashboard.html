@@ -199,6 +199,7 @@
         {% if can_write and active_year.status == 'open' %}
         <button type="button" class="btn btn-outline btn-sm" data-fin-open="modal-tarifs">Modifier tarifs</button>
         {% endif %}
+        <button type="button" class="btn btn-outline btn-sm" data-copy-path="/recensement">Copier lien recensement</button>
       </div>
     </div>
 
@@ -432,7 +433,10 @@
     </nav>
     {% endif %}
     {% else %}
-    <div class="fin-empty-state">Aucun membre trouvé. Les membres apparaissent ici automatiquement dès qu'ils sont recensés.</div>
+    <div class="fin-empty-state">
+      Aucun membre trouvé.
+      <button type="button" class="btn btn-outline btn-sm" style="margin-left:.45rem;" data-copy-path="/recensement">Copier le lien de recensement</button>
+    </div>
     {% endif %}
 
     {% else %}
@@ -900,6 +904,40 @@ window.prefillDuesReverse = function (dlg, btn) {
   };
 
   document.addEventListener('click', (e) => {
+    const copyBtn = e.target.closest('[data-copy-path]');
+    if (copyBtn) {
+      const path = copyBtn.getAttribute('data-copy-path') || '/recensement';
+      const fullUrl = window.location.origin + path;
+      const markCopied = () => {
+        if (!copyBtn.dataset.origLabel) copyBtn.dataset.origLabel = copyBtn.textContent || '';
+        copyBtn.textContent = 'Lien copié ✓';
+        clearTimeout(Number(copyBtn.dataset.copyTimer || 0));
+        copyBtn.dataset.copyTimer = String(setTimeout(() => {
+          copyBtn.textContent = copyBtn.dataset.origLabel || 'Copier lien recensement';
+        }, 2200));
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(fullUrl).then(markCopied).catch(() => {
+          window.prompt('Copiez ce lien pour l’envoyer :', fullUrl);
+        });
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = fullUrl;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          markCopied();
+        } catch {
+          window.prompt('Copiez ce lien pour l’envoyer :', fullUrl);
+        }
+        ta.remove();
+      }
+      return;
+    }
+
     const link = e.target.closest('a[data-fin-ajax]');
     if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     const href = link.getAttribute('href');
