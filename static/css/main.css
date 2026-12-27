@@ -1550,6 +1550,7 @@ summary.btn::-webkit-details-marker {
   inset: 0;
   z-index: 0;
   overflow: hidden;
+  contain: strict;
   pointer-events: none;
 }
 
@@ -1561,14 +1562,16 @@ summary.btn::-webkit-details-marker {
   object-fit: cover;
   object-position: center 26%;
   opacity: 0;
-  transform: scale(1.06);
-  transition: opacity 1.1s ease, transform 5.6s ease-out;
-  will-change: opacity, transform;
+  visibility: hidden;
+  transform: scale(1.04);
+  transition: opacity 1.1s ease, transform 5.6s ease-out, visibility 0s linear 1.1s;
 }
 
 .hero-bg-slide.is-active {
   opacity: 1;
+  visibility: visible;
   transform: scale(1);
+  transition: opacity 1.1s ease, transform 5.6s ease-out, visibility 0s linear 0s;
 }
 
 .hero-bg-overlay {

@@ -12,7 +12,7 @@
     <img src="/static/uploads/gallery/integration-2025.webp" alt="" class="hero-bg-slide is-active" decoding="async" fetchpriority="high">
     {% for photo in community_photos %}
       {% if photo.file_path and photo.file_path != '/static/uploads/gallery/integration-2025.webp' %}
-      <img src="{{ photo.file_path }}" alt="" class="hero-bg-slide" loading="lazy" decoding="async">
+      <img data-src="{{ photo.file_path }}" alt="" class="hero-bg-slide" decoding="async">
       {% endif %}
     {% endfor %}
     <div class="hero-bg-overlay"></div>

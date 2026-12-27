@@ -39,7 +39,10 @@
             <h2>{{ ad.title }}</h2>
             <p class="meta-line" style="margin-bottom:0;">{{ ad.subtitle }}</p>
           </div>
-          <a href="{{ ad.back_url }}" class="btn btn-outline btn-sm">Retour aux annonces</a>
+          <div class="inline-actions" style="display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;">
+            <button type="button" class="btn btn-outline btn-sm" data-copy="__CURRENT_URL__"><span>Copier ce lien privé</span></button>
+            <a href="{{ ad.back_url }}" class="btn btn-outline btn-sm">Retour aux annonces</a>
+          </div>
         </div>
 
         <!-- Formulaire de modification directe (sécurisé par le lien privé) -->
@@ -267,7 +270,7 @@
               </label>
 
               <label class="upload-dropzone" for="mg-h-video">
-                <input type="file" id="mg-h-video" name="video" accept="video/*" class="visually-hidden" data-preview-target="mg-video-preview" data-upload-status="mg-video-status" data-upload-kind="video">
+                <input type="file" id="mg-h-video" name="video" accept="video/*,.mp4,.mov,.m4v,.webm,.mkv,.avi,.3gp" class="visually-hidden" data-preview-target="mg-video-preview" data-upload-status="mg-video-status" data-upload-kind="video">
                 <span class="upload-dropzone-ico" aria-hidden="true">{{ ico.video() }}</span>
                 <span class="upload-dropzone-text">
                   <strong>{% if ad.media | selectattr('media_type', 'equalto', 'video') | list %}Remplacer la vidéo{% else %}Ajouter une vidéo{% endif %}</strong>

@@ -2902,7 +2902,8 @@
     // 5l. Bouton "Copier" en 1 clic
     root.querySelectorAll('[data-copy]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const text = btn.dataset.copy || '';
+        const raw = btn.dataset.copy || '';
+        const text = raw === '__CURRENT_URL__' ? window.location.href : raw;
         if (!text) return;
         const label = btn.querySelector('span');
         const original = label ? label.textContent : btn.textContent;
@@ -2910,6 +2911,9 @@
         if (label) {
           label.textContent = 'Copié ✓';
           window.setTimeout(() => { label.textContent = original; }, 1800);
+        } else if (ok) {
+          btn.textContent = 'Copié ✓';
+          window.setTimeout(() => { btn.textContent = original; }, 1800);
         }
         if (ok) {
           showToast('Copié dans le presse-papiers.', 'success', { title: 'Copié', duration: 2600 });
@@ -3544,11 +3548,14 @@
       }, true);
     }
 
-    // 5u. Défilement doux des photos de la galerie en arrière-plan du hero d'accueil
+    // 5u. Défilement doux optimisé des photos de la galerie en arrière-plan du hero d'accueil (chargement à la demande)
     const heroSlideBox = root.querySelector('[data-hero-slides]');
     if (heroSlideBox && heroSlideBox.dataset.slidesBound !== '1') {
       heroSlideBox.dataset.slidesBound = '1';
       const slides = Array.from(heroSlideBox.querySelectorAll('.hero-bg-slide'));
+      slides.forEach((img) => {
+        img.addEventListener('error', () => { img.dataset.broken = '1'; img.classList.remove('is-active'); });
+      });
       const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const saveData = Boolean(navigator.connection && navigator.connection.saveData);
       if (slides.length > 1 && !reduceMotion && !saveData) {
@@ -3559,9 +3566,26 @@
             return;
           }
           if (document.hidden) return;
-          slides[curIdx].classList.remove('is-active');
-          curIdx = (curIdx + 1) % slides.length;
-          slides[curIdx].classList.add('is-active');
+          const valid = slides.filter((s) => s.dataset.broken !== '1');
+          if (valid.length < 2) return;
+          const curPos = valid.indexOf(slides[curIdx]);
+          const nextSlide = valid[(curPos + 1) % valid.length];
+          const activate = () => {
+            if (!document.body.contains(heroSlideBox) || document.hidden || nextSlide.dataset.broken === '1') return;
+            slides.forEach((s) => s.classList.remove('is-active'));
+            nextSlide.classList.add('is-active');
+            curIdx = slides.indexOf(nextSlide);
+          };
+          if (!nextSlide.getAttribute('src') && nextSlide.dataset.src) {
+            nextSlide.src = nextSlide.dataset.src;
+            if (typeof nextSlide.decode === 'function') {
+              nextSlide.decode().then(activate).catch(activate);
+            } else {
+              nextSlide.addEventListener('load', activate, { once: true });
+            }
+          } else {
+            activate();
+          }
         };
         const heroTimer = window.setInterval(stepHeroSlide, 4800);
       }
