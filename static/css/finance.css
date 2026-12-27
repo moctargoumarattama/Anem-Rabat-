@@ -2070,3 +2070,33 @@ dialog.fin-dialog::backdrop {
   gap: 0.65rem 1rem;
   margin-bottom: 1rem;
 }
+
+.fin-pay-hint {
+  padding: 0.55rem 0.78rem;
+  border-radius: 10px;
+  font-size: 0.81rem;
+  line-height: 1.4;
+  background: #F4F9F6;
+  border: 1px solid #D8E7DF;
+  color: #355447;
+}
+
+.fin-pay-hint--ok {
+  background: #F0FAF4;
+  border-color: #C4E6D3;
+  color: #14532D;
+}
+
+.fin-pay-hint--partial {
+  background: #FFF7ED;
+  border-color: #FED7AA;
+  color: #9A3412;
+  font-weight: 600;
+}
+
+.fin-pay-hint--surplus {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+  color: #065F46;
+  font-weight: 600;
+}

@@ -84,7 +84,12 @@
     </div>
     <div class="fin-receipt-row">
       <dt>Total payé ({{ receipt.year_label }})</dt>
-      <dd><strong>{{ format_dh(receipt.net_paid_year_cents) }}</strong> / {{ format_dh(receipt.expected_cents_snapshot) }}</dd>
+      <dd>
+        <strong>{{ format_dh(receipt.net_paid_year_cents) }}</strong> / {{ format_dh(receipt.expected_cents_snapshot) }}
+        {% if receipt.expected_cents_snapshot > 0 and receipt.net_paid_year_cents > receipt.expected_cents_snapshot %}
+        <span style="color:var(--brand-green-dark);font-weight:700;">(+{{ format_dh(receipt.net_paid_year_cents - receipt.expected_cents_snapshot) }} soutien)</span>
+        {% endif %}
+      </dd>
     </div>
     {% if receipt.reason %}
     <div class="fin-receipt-row">

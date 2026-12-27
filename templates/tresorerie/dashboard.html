@@ -310,7 +310,9 @@
               <div class="fin-cell-val">
                 {% if m.dues_status == 'Payé' %}
                   <span class="fin-badge fin-badge--paid">Payé &check;</span>
-                  <span style="font-size:.78rem;color:var(--ink-muted);">{{ format_dh(m.paid_cents) }}</span>
+                  <span style="font-size:.78rem;color:var(--ink-muted);">
+                    {{ format_dh(m.paid_cents) }}{% if m.expected_cents > 0 and m.paid_cents > m.expected_cents %} · +{{ format_dh(m.paid_cents - m.expected_cents) }} soutien{% endif %}
+                  </span>
                 {% elif m.dues_status == 'Partiel' %}
                   <span class="fin-badge fin-badge--partial">Reste {{ format_dh(m.remaining_cents) }}</span>
                   <span style="font-size:.78rem;color:var(--ink-muted);">Payé {{ format_dh(m.paid_cents) }} / {{ format_dh(m.expected_cents) }}</span>
@@ -369,7 +371,8 @@
                     data-member-code="{{ m.member_code }}"
                     data-member-name="{{ m.full_name }}"
                     data-remaining="{{ cents_to_input(m.remaining_cents if m.remaining_cents > 0 else m.expected_cents) }}"
-                  >Encaisser</button>
+                    data-expected="{{ cents_to_input(m.expected_cents) }}"
+                  >{{ 'Compléter' if m.dues_status == 'Partiel' else 'Encaisser' }}</button>
                   {% if is_remindable %}
                   <button
                     type="button"
@@ -638,12 +641,46 @@
 {% if active_year %}
 {% include "tresorerie/_entry_modals_js.html" %}
 <script>
+const _fmtDhJs = (n) => Number(n || 0).toFixed(2).replace('.', ',') + ' DH';
+
+const _updatePayHint = () => {
+  const amt = document.getElementById('pay-amount');
+  const hint = document.getElementById('pay-amount-hint');
+  if (!amt || !hint) return;
+  const rem = Number(amt.dataset.remainingDh || 0);
+  const val = Number(amt.value || 0);
+  hint.className = 'fin-pay-hint';
+  if (!val || val <= 0 || rem <= 0) {
+    hint.textContent = 'Paiement en plusieurs tranches ou montant supérieur au tarif accepté.';
+    return;
+  }
+  const diff = Math.round((val - rem) * 100) / 100;
+  if (diff < -0.005) {
+    hint.classList.add('fin-pay-hint--partial');
+    hint.textContent = `Paiement en tranche : il restera ${_fmtDhJs(-diff)} à régler plus tard.`;
+  } else if (diff > 0.005) {
+    hint.classList.add('fin-pay-hint--surplus');
+    hint.textContent = `Cotisation soldée + ${_fmtDhJs(diff)} de soutien enregistrés en caisse.`;
+  } else {
+    hint.classList.add('fin-pay-hint--ok');
+    hint.textContent = 'Cotisation soldée — vous pouvez aussi saisir moins (tranche) ou plus (soutien).';
+  }
+};
+
+const _payAmtInput = document.getElementById('pay-amount');
+if (_payAmtInput) _payAmtInput.addEventListener('input', _updatePayHint);
+
 window.prefillDuesPay = function (dlg, btn) {
   document.getElementById('pay-member-id').value = btn.dataset.memberId || '';
   const code = btn.dataset.memberCode ? btn.dataset.memberCode + ' · ' : '';
   document.getElementById('pay-member-name').textContent = code + (btn.dataset.memberName || '');
   const amt = document.getElementById('pay-amount');
-  if (amt) amt.value = (btn.dataset.remaining && Number(btn.dataset.remaining) > 0) ? btn.dataset.remaining : '';
+  if (amt) {
+    const rem = (btn.dataset.remaining && Number(btn.dataset.remaining) > 0) ? btn.dataset.remaining : '';
+    amt.value = rem;
+    amt.dataset.remainingDh = rem || '0';
+  }
+  _updatePayHint();
 };
 window.prefillDuesExempt = function (dlg, btn) {
   document.getElementById('ex-member-id').value = btn.dataset.memberId || '';
