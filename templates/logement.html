@@ -168,8 +168,8 @@
               data-share-type="{{ item.housing_type }}"
               data-share-cible="{{ item.public_cible or 'Mixte' }}"
               data-share-bail="{{ '1' if item.bail_legalisable else '0' }}"
-              title="Partager cette annonce sur WhatsApp"
-              aria-label="Partager l'annonce {{ item.title }} sur WhatsApp"
+              title="Partager cette annonce (WhatsApp, lien…)"
+              aria-label="Partager l'annonce {{ item.title }}"
             >
               {{ ico.share() }}
             </button>

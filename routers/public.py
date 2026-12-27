@@ -44,7 +44,10 @@ from models import (
     create_travel_ad,
     delete_ad_with_token,
     generate_manage_token,
+    get_active_housing_by_id,
     get_active_mandate_summary,
+    get_active_service_by_id,
+    get_active_travel_ad_by_id,
     get_ad_for_manage,
     get_checklist_data,
     get_event_by_id,
@@ -316,6 +319,7 @@ def carte_sejour_page(request: Request):
 @router.get("/logement")
 def logement_page(
     request: Request,
+    id: str = Query(default=""),
     q: str = Query(default=""),
     district: str = Query(default=""),
     housing_type: str = Query(default=""),
@@ -326,6 +330,7 @@ def logement_page(
     page: str = Query(default="1"),
 ):
     page_num = parse_page(page)
+    shared_id = int(id.strip()) if id.strip().isdigit() else None
     clean_q = q.strip()[:100]
     parsed_max_price: int | None = None
     if max_price.strip().isdigit():
@@ -336,6 +341,7 @@ def logement_page(
     clean_cible = public_cible.strip() if public_cible.strip() in ("Mixte", "Filles", "Garçons") else ""
     clean_sort = "price_asc" if sort == "price_asc" else "recent"
 
+    shared_item = None
     with db_session() as conn:
         settings = get_settings_map(conn)
         listings, pagination = list_active_housing_paginated(
@@ -350,11 +356,30 @@ def logement_page(
             page=page_num,
             per_page=8,
         )
+        if shared_id is not None:
+            shared_item = get_active_housing_by_id(conn, shared_id)
+            if shared_item and not any(int(x["id"]) == shared_id for x in listings):
+                listings = [shared_item, *listings]
         auto_publish = is_auto_publish_enabled(conn)
 
     has_active_filters = bool(
         clean_q or district or housing_type or parsed_max_price or clean_cible or is_bail_only or clean_sort != "recent"
     )
+
+    page_title = "Logement & Colocation à Rabat — ANEM Rabat"
+    page_description = "Annonces de colocation, chambres et studios partagées par la communauté étudiante à Rabat."
+    extra_og: dict[str, str] = {}
+    if shared_item:
+        base_url = _public_base_url(request)
+        page_title = f"{shared_item['title']} — {shared_item['price_formatted']} DH/mois ({shared_item['district']}) · ANEM Rabat"
+        page_description = (shared_item.get("description") or page_description)[:180]
+        extra_og["canonical_url"] = f"{base_url}/logement?id={shared_item['id']}"
+        media_list = shared_item.get("media") or []
+        first_img = next((m["file_path"] for m in media_list if m.get("media_type") == "image" and m.get("file_path")), "")
+        if not first_img:
+            first_img = next((m["poster_path"] for m in media_list if m.get("poster_path")), "")
+        if first_img and first_img.startswith("/"):
+            extra_og["og_image_url"] = f"{base_url}{first_img}"
 
     return render_page(
         request,
@@ -379,10 +404,11 @@ def logement_page(
                 bail_only="1" if is_bail_only else "",
                 sort=clean_sort if clean_sort != "recent" else "",
             ),
+            **extra_og,
         },
         active_nav="logement",
-        page_title="Logement & Colocation à Rabat — ANEM Rabat",
-        page_description="Annonces de colocation, chambres et studios partagées par la communauté étudiante à Rabat.",
+        page_title=page_title,
+        page_description=page_description,
     )
 
 
@@ -538,6 +564,7 @@ def report_housing_ad(request: Request, listing_id: int, reason: str = Form(""))
 @router.get("/colis")
 def colis_page(
     request: Request,
+    id: str = Query(default=""),
     q: str = Query(default=""),
     ad_type: str = Query(default=""),
     arrival_city: str = Query(default=""),
@@ -546,12 +573,14 @@ def colis_page(
     page: str = Query(default="1"),
 ):
     page_num = parse_page(page)
+    shared_id = int(id.strip()) if id.strip().isdigit() else None
     clean_q = q.strip()[:100]
     clean_type = ad_type.strip() if ad_type.strip() in TRAVEL_AD_TYPES else ""
     clean_city = arrival_city.strip()
     clean_dir = direction.strip() if direction.strip() in ("ma_ne", "ne_ma") else ""
     clean_sort = "recent" if sort == "recent" else "soon"
 
+    shared_ad = None
     with db_session() as conn:
         settings = get_settings_map(conn)
         ads, pagination = list_active_travel_ads_paginated(
@@ -564,9 +593,24 @@ def colis_page(
             page=page_num,
             per_page=6,
         )
+        if shared_id is not None:
+            shared_ad = get_active_travel_ad_by_id(conn, shared_id)
+            if shared_ad and not any(int(x["id"]) == shared_id for x in ads):
+                ads = [shared_ad, *ads]
         auto_publish = is_auto_publish_enabled(conn)
 
     has_active_filters = bool(clean_q or clean_type or clean_city or clean_dir or clean_sort != "soon")
+
+    page_title = "Colis, Kilos & Valises — ANEM Rabat"
+    page_description = "Entraide voyageurs Niger–Maroc : colis acceptés, kilos disponibles et valises entre Rabat et Niamey."
+    extra_og: dict[str, str] = {}
+    if shared_ad:
+        base_url = _public_base_url(request)
+        route_txt = f"{shared_ad['departure_city']} → {shared_ad['arrival_city']}"
+        page_title = f"{shared_ad['title']} ({route_txt}) · ANEM Rabat"
+        parts = [route_txt, shared_ad.get("travel_date_fr") or "", shared_ad.get("price_text") or "", shared_ad.get("description") or ""]
+        page_description = " · ".join([p for p in parts if p])[:180]
+        extra_og["canonical_url"] = f"{base_url}/colis?id={shared_ad['id']}"
 
     return render_page(
         request,
@@ -592,10 +636,11 @@ def colis_page(
                 direction=clean_dir,
                 sort=clean_sort if clean_sort != "soon" else "",
             ),
+            **extra_og,
         },
         active_nav="colis",
-        page_title="Colis, Kilos & Valises — ANEM Rabat",
-        page_description="Entraide voyageurs Niger–Maroc : colis acceptés, kilos disponibles et valises entre Rabat et Niamey.",
+        page_title=page_title,
+        page_description=page_description,
     )
 
 
@@ -711,16 +756,19 @@ def report_colis_ad(request: Request, ad_id: int, reason: str = Form("")):
 @router.get("/services")
 def services_page(
     request: Request,
+    id: str = Query(default=""),
     q: str = Query(default=""),
     category: str = Query(default=""),
     district: str = Query(default=""),
     page: str = Query(default="1"),
 ):
     page_num = parse_page(page)
+    shared_id = int(id.strip()) if id.strip().isdigit() else None
     clean_q = q.strip()[:100]
     clean_cat = category.strip() if category.strip() in SERVICE_CATEGORIES else ""
     clean_district = district.strip()
 
+    shared_svc = None
     with db_session() as conn:
         settings = get_settings_map(conn)
         services, pagination = list_active_services_paginated(
@@ -731,9 +779,26 @@ def services_page(
             page=page_num,
             per_page=9,
         )
+        if shared_id is not None:
+            shared_svc = get_active_service_by_id(conn, shared_id)
+            if shared_svc and not any(int(x["id"]) == shared_id for x in services):
+                services = [shared_svc, *services]
         auto_publish = is_auto_publish_enabled(conn)
 
     has_active_filters = bool(clean_q or clean_cat or clean_district)
+
+    page_title = "Services entre étudiants — ANEM Rabat"
+    page_description = "Annuaire des services étudiants nigériens à Rabat : coiffure, couture, plats nigériens, dépannage informatique et cours particuliers."
+    extra_og: dict[str, str] = {}
+    if shared_svc:
+        base_url = _public_base_url(request)
+        price_part = f" · {shared_svc['price_hint']}" if shared_svc.get("price_hint") else ""
+        page_title = f"{shared_svc['business_name']} ({shared_svc['category']}{price_part}) · ANEM Rabat"
+        page_description = (shared_svc.get("description") or page_description)[:180]
+        extra_og["canonical_url"] = f"{base_url}/services?id={shared_svc['id']}"
+        img_p = (shared_svc.get("image_path") or "").strip()
+        if img_p.startswith("/"):
+            extra_og["og_image_url"] = f"{base_url}{img_p}"
 
     return render_page(
         request,
@@ -754,10 +819,11 @@ def services_page(
                 category=clean_cat,
                 district=clean_district,
             ),
+            **extra_og,
         },
         active_nav="services",
-        page_title="Services entre étudiants — ANEM Rabat",
-        page_description="Annuaire des services étudiants nigériens à Rabat : coiffure, couture, plats nigériens, dépannage informatique et cours particuliers.",
+        page_title=page_title,
+        page_description=page_description,
     )
 
 
@@ -1253,16 +1319,35 @@ async def manage_ad_delete(
 @router.get("/evenements")
 def events_page(
     request: Request,
+    id: str = Query(default=""),
     tab: str = Query(default="upcoming"),
     page: str = Query(default="1"),
 ):
     page_num = parse_page(page)
+    shared_id = int(id.strip()) if id.strip().isdigit() else None
     active_tab = "archives" if tab == "archives" else "upcoming"
+    shared_ev = None
     with db_session() as conn:
         settings = get_settings_map(conn)
         events, pagination, upcoming_total, archives_total = list_events_paginated(
             conn, tab=active_tab, page=page_num, per_page=6
         )
+        if shared_id is not None:
+            shared_ev = get_event_by_id(conn, shared_id)
+            if shared_ev and not any(int(x["id"]) == shared_id for x in events):
+                events = [shared_ev, *events]
+
+    page_title = "Agenda & Événements — ANEM Rabat"
+    page_description = "Calendrier des prochains événements de l'ANEM Rabat, inscription rapide, ajout au calendrier et archives."
+    extra_og: dict[str, str] = {}
+    if shared_ev:
+        base_url = _public_base_url(request)
+        page_title = f"{shared_ev['title']} ({shared_ev['date_fr']}) · ANEM Rabat"
+        page_description = f"{shared_ev['location']} — {(shared_ev.get('description') or '')}"[:180]
+        extra_og["canonical_url"] = f"{base_url}/evenements?id={shared_ev['id']}"
+        img_p = (shared_ev.get("image_path") or "").strip()
+        if img_p.startswith("/"):
+            extra_og["og_image_url"] = f"{base_url}{img_p}"
 
     return render_page(
         request,
@@ -1275,10 +1360,11 @@ def events_page(
             "archives_total": archives_total,
             "pagination": pagination,
             "page_url": lambda p: _page_url("/evenements", p, tab=active_tab),
+            **extra_og,
         },
         active_nav="evenements",
-        page_title="Agenda & Événements — ANEM Rabat",
-        page_description="Calendrier des prochains événements de l'ANEM Rabat, inscription rapide, ajout au calendrier et archives.",
+        page_title=page_title,
+        page_description=page_description,
     )
 
 

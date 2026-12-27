@@ -448,6 +448,34 @@
     </div>
   </dialog>
 
+  <!-- Modale de partage universel (WhatsApp, Copier le lien, autres apps) -->
+  <dialog id="share-ad-modal" class="app-dialog app-dialog--sm" closedby="any" aria-labelledby="share-modal-title">
+    <div class="dialog-ribbon" aria-hidden="true">
+      <span class="ribbon-orange"></span>
+      <span class="ribbon-white"></span>
+      <span class="ribbon-green"></span>
+    </div>
+    <div class="dialog-header">
+      <div>
+        <h1 id="share-modal-title" class="dialog-title">Partager cette annonce</h1>
+        <p id="share-modal-sub" class="dialog-subtitle"></p>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="dialog-close" aria-label="Fermer">&times;</button>
+      </form>
+    </div>
+    <div class="dialog-body">
+      <div class="manage-link-box">
+        <input type="text" id="share-link-input" readonly aria-label="Lien direct de partage">
+      </div>
+      <div class="manage-modal-actions">
+        <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-wa btn-sm" id="share-wa-btn">{{ ico.wa() }} WhatsApp</a>
+        <button type="button" class="btn btn-primary btn-sm" id="share-copy-btn">Copier le lien</button>
+        <button type="button" class="btn btn-outline btn-sm" id="share-native-btn" hidden>Autres apps…</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Modale globale « Assistant IA ANEM Rabat » accessible depuis toutes les pages -->
   <dialog id="ai-assistant-modal" class="app-dialog ai-dialog ai-spotlight" closedby="any" aria-labelledby="ai-modal-title">
     <div class="ai-spot-head">
@@ -614,7 +642,7 @@
   {% include "_ui_overlays.html" %}
 
   <script src="/static/js/checklist.js?v=12" defer></script>
-  <script src="/static/js/app.js?v=67" defer></script>
+  <script src="/static/js/app.js?v=68" defer></script>
   <script>
     document.addEventListener('invalid', function (e) {
       var det = e.target && e.target.closest ? e.target.closest('details') : null;

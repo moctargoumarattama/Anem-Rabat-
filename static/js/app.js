@@ -1399,6 +1399,71 @@
     window.open(`https://wa.me/?text=${encodeURIComponent(clean.join('\n'))}`, '_blank', 'noopener,noreferrer');
   };
 
+  const buildWhatsAppShareUrl = (lines) => {
+    const clean = lines.filter((line, idx, arr) => line !== '' || (idx > 0 && arr[idx - 1] !== ''));
+    return `https://wa.me/?text=${encodeURIComponent(clean.join('\n'))}`;
+  };
+
+  const shareDialog = document.getElementById('share-ad-modal');
+  const shareSubEl = document.getElementById('share-modal-sub');
+  const shareInputEl = document.getElementById('share-link-input');
+  const shareWaEl = document.getElementById('share-wa-btn');
+  const shareCopyEl = document.getElementById('share-copy-btn');
+  const shareNativeEl = document.getElementById('share-native-btn');
+  let activeSharePayload = null;
+
+  if (shareDialog) {
+    if (shareInputEl) {
+      shareInputEl.addEventListener('focus', () => shareInputEl.select());
+      shareInputEl.addEventListener('click', () => shareInputEl.select());
+    }
+    if (shareCopyEl) {
+      shareCopyEl.addEventListener('click', async () => {
+        const url = shareInputEl ? shareInputEl.value : '';
+        if (!url) return;
+        await copyTextReliable(url);
+        shareCopyEl.textContent = 'Lien copié ✓';
+        window.setTimeout(() => { shareCopyEl.textContent = 'Copier le lien'; }, 2000);
+      });
+    }
+    if (shareNativeEl) {
+      shareNativeEl.addEventListener('click', async () => {
+        if (!activeSharePayload || !navigator.share) return;
+        try {
+          await navigator.share({
+            title: activeSharePayload.title,
+            text: activeSharePayload.text,
+            url: activeSharePayload.url,
+          });
+          if (shareDialog.open) shareDialog.close();
+        } catch {}
+      });
+    }
+  }
+
+  const shareItem = async ({ title, subtitle = '', text = '', url, waLines }) => {
+    const isTouchPhone = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    if (isTouchPhone && navigator.share) {
+      try {
+        await navigator.share({ title, text, url });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    if (shareDialog) {
+      activeSharePayload = { title, text, url };
+      if (shareSubEl) shareSubEl.textContent = subtitle || title;
+      if (shareInputEl) shareInputEl.value = url;
+      if (shareWaEl) shareWaEl.href = buildWhatsAppShareUrl(waLines);
+      if (shareCopyEl) shareCopyEl.textContent = 'Copier le lien';
+      if (shareNativeEl) shareNativeEl.hidden = !navigator.share;
+      if (!shareDialog.open) shareDialog.showModal();
+      return;
+    }
+    openWhatsAppText(waLines);
+  };
+
   const copyTextReliable = async (text) => {
     if (!text) return false;
     try {
@@ -3898,13 +3963,21 @@
       if (colisShare) {
         const { shareColis: id, shareTitle = 'Annonce Colis', shareRoute = '', shareDate = '', sharePrice = '' } =
           colisShare.dataset;
-        openWhatsAppText([
-          `*Colis / Kilos ANEM Rabat*`,
-          shareTitle,
-          `${shareRoute}${shareDate ? ' • ' + shareDate : ''}${sharePrice ? ' • ' + sharePrice : ''}`,
-          '',
-          `Voir l'annonce : ${window.location.origin}/colis#colis-${id}`,
-        ]);
+        const shareUrl = `${window.location.origin}/colis?id=${encodeURIComponent(id)}#colis-${id}`;
+        const meta = `${shareRoute}${shareDate ? ' • ' + shareDate : ''}${sharePrice ? ' • ' + sharePrice : ''}`;
+        shareItem({
+          title: `Colis / Kilos ANEM Rabat — ${shareTitle}`,
+          subtitle: meta || shareTitle,
+          text: `${shareTitle} (${meta})`,
+          url: shareUrl,
+          waLines: [
+            `*Colis / Kilos ANEM Rabat*`,
+            shareTitle,
+            meta,
+            '',
+            `Voir l'annonce : ${shareUrl}`,
+          ],
+        });
         return;
       }
 
@@ -3912,13 +3985,21 @@
       if (svcShare) {
         const { shareService: id, shareTitle = 'Service étudiant', shareCat = '', shareDistrict = '', sharePrice = '' } =
           svcShare.dataset;
-        openWhatsAppText([
-          `*Service ANEM Rabat — ${shareCat || 'Communauté'}*`,
-          shareTitle,
-          `${shareDistrict}${sharePrice ? ' • ' + sharePrice : ''}`,
-          '',
-          `Contacter via ANEM Rabat : ${window.location.origin}/services#service-${id}`,
-        ]);
+        const shareUrl = `${window.location.origin}/services?id=${encodeURIComponent(id)}#service-${id}`;
+        const meta = `${shareDistrict}${sharePrice ? ' • ' + sharePrice : ''}`;
+        shareItem({
+          title: `${shareTitle} — Service ANEM Rabat`,
+          subtitle: `${shareCat || 'Service'} · ${meta}`,
+          text: `${shareTitle} (${shareCat || 'Service'} — ${meta})`,
+          url: shareUrl,
+          waLines: [
+            `*Service ANEM Rabat — ${shareCat || 'Communauté'}*`,
+            shareTitle,
+            meta,
+            '',
+            `Contacter via ANEM Rabat : ${shareUrl}`,
+          ],
+        });
         return;
       }
 
@@ -3926,7 +4007,13 @@
       if (mediaShare) {
         const caption = (mediaShare.dataset.shareMedia || 'ANEM Rabat').trim();
         const url = `${window.location.origin}${mediaShare.dataset.shareUrl || '/galerie'}`;
-        openWhatsAppText(['*ANEM Rabat*', caption, '', `Consulter sur le site : ${url}`]);
+        shareItem({
+          title: `ANEM Rabat — ${caption}`,
+          subtitle: caption,
+          text: caption,
+          url,
+          waLines: ['*ANEM Rabat*', caption, '', `Consulter sur le site : ${url}`],
+        });
         return;
       }
 
@@ -3939,14 +4026,21 @@
         try { list = JSON.parse(dataEl.textContent || '[]'); } catch { list = []; }
         const ev = list.find((x) => String(x.id) === String(evId));
         if (!ev) return;
-        openWhatsAppText([
-          `*ANEM Rabat — ${ev.title}*`,
-          `📅 ${ev.date_fr} • ${ev.start_time || '10:00'} – ${ev.end_time || '13:00'}`,
-          `📍 ${ev.location}`,
-          ev.maps_url ? `🗺️ Itinéraire : ${ev.maps_url}` : '',
-          '',
-          `Détails & inscription rapide : ${window.location.origin}/evenements#event-${ev.id}`,
-        ]);
+        const shareUrl = `${window.location.origin}/evenements?id=${encodeURIComponent(ev.id)}#event-${ev.id}`;
+        shareItem({
+          title: `ANEM Rabat — ${ev.title}`,
+          subtitle: `${ev.date_fr} · ${ev.location}`,
+          text: `${ev.title} — ${ev.date_fr} à ${ev.location}`,
+          url: shareUrl,
+          waLines: [
+            `*ANEM Rabat — ${ev.title}*`,
+            `📅 ${ev.date_fr} • ${ev.start_time || '10:00'} – ${ev.end_time || '13:00'}`,
+            `📍 ${ev.location}`,
+            ev.maps_url ? `🗺️ Itinéraire : ${ev.maps_url}` : '',
+            '',
+            `Détails & inscription rapide : ${shareUrl}`,
+          ],
+        });
         return;
       }
 
@@ -3954,13 +4048,21 @@
       if (shareBtn) {
         const { shareHousing: id, shareTitle = 'Logement étudiant', shareDistrict = 'Rabat', sharePrice = '', shareType = '', shareCible = '', shareBail } = shareBtn.dataset;
         const bail = shareBail === '1' ? ' • Bail légalisable' : '';
-        openWhatsAppText([
-          `*Logement ANEM Rabat — ${shareDistrict}*`,
-          shareTitle,
-          `${shareType}${shareCible ? ' (' + shareCible + ')' : ''} • ${sharePrice} DH/mois${bail}`,
-          '',
-          `Voir l'annonce et contacter l'annonceur : ${window.location.origin}/logement#logement-${id}`,
-        ]);
+        const shareUrl = `${window.location.origin}/logement?id=${encodeURIComponent(id)}#logement-${id}`;
+        const meta = `${shareType}${shareCible ? ' (' + shareCible + ')' : ''} • ${sharePrice} DH/mois${bail}`;
+        shareItem({
+          title: `${shareTitle} — ${sharePrice} DH/mois (${shareDistrict})`,
+          subtitle: `${shareDistrict} · ${sharePrice} DH/mois`,
+          text: `${shareTitle} (${shareDistrict} — ${meta})`,
+          url: shareUrl,
+          waLines: [
+            `*Logement ANEM Rabat — ${shareDistrict}*`,
+            shareTitle,
+            meta,
+            '',
+            `Voir l'annonce et contacter l'annonceur : ${shareUrl}`,
+          ],
+        });
         return;
       }
 

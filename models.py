@@ -1905,3 +1905,54 @@ def list_login_bg_photos(conn: sqlite3.Connection, limit: int = 5) -> list[str]:
     return paths
 
 
+def get_active_housing_by_id(conn: sqlite3.Connection, listing_id: int) -> dict[str, Any] | None:
+    """Retourne un logement actif (approuvé, < 30 jours) avec ses médias pour lien de partage direct."""
+    row = conn.execute(
+        """
+        SELECT *,
+               CAST(julianday('now') - julianday(COALESCE(approved_at, created_at)) AS INTEGER) AS age_days
+        FROM housing_listings
+        WHERE id = ?
+          AND status = 'approved'
+          AND COALESCE(approved_at, created_at) >= datetime('now', '-30 days')
+        """,
+        (int(listing_id),),
+    ).fetchone()
+    if not row:
+        return None
+    items = attach_housing_media(conn, [_enrich_housing(row)])
+    return items[0] if items else None
+
+
+def get_active_travel_ad_by_id(conn: sqlite3.Connection, ad_id: int) -> dict[str, Any] | None:
+    """Retourne une annonce colis/kilos active pour lien de partage direct."""
+    row = conn.execute(
+        """
+        SELECT *
+        FROM travel_ads
+        WHERE id = ?
+          AND status = 'approved'
+          AND travel_date >= date('now', 'localtime')
+        """,
+        (int(ad_id),),
+    ).fetchone()
+    return _enrich_travel_ad(row) if row else None
+
+
+def get_active_service_by_id(conn: sqlite3.Connection, service_id: int) -> dict[str, Any] | None:
+    """Retourne un service étudiant actif pour lien de partage direct."""
+    row = conn.execute(
+        """
+        SELECT *,
+               CAST(julianday(expires_at) - julianday('now') AS INTEGER) AS days_left
+        FROM community_services
+        WHERE id = ?
+          AND status = 'approved'
+          AND expires_at >= datetime('now')
+        """,
+        (int(service_id),),
+    ).fetchone()
+    return _enrich_service(row) if row else None
+
+
+
