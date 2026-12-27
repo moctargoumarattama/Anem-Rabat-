@@ -615,6 +615,12 @@
 
   <script src="/static/js/checklist.js?v=12" defer></script>
   <script src="/static/js/app.js?v=66" defer></script>
+  <script>
+    document.addEventListener('invalid', function (e) {
+      var det = e.target && e.target.closest ? e.target.closest('details') : null;
+      if (det && !det.open) det.open = true;
+    }, true);
+  </script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

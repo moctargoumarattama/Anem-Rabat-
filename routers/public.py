@@ -1314,7 +1314,7 @@ def register_event(
         if not ev:
             raise HTTPException(status_code=404, detail="Événement introuvable.")
         try:
-            already_registered, _, member_code = register_member_to_event(
+            already_registered, is_new_member, member_code = register_member_to_event(
                 conn,
                 event_id=event_id,
                 full_name=full_name,
@@ -1329,13 +1329,19 @@ def register_event(
     if already_registered:
         flash(
             request,
-            f"Vous étiez déjà inscrit(e) à « {ev['title']} » (ID : {member_code}). Vos coordonnées ont été mises à jour.",
+            f"Vous étiez déjà inscrit(e) à « {ev['title']} ».",
             "info",
+        )
+    elif is_new_member:
+        flash(
+            request,
+            f"Inscription confirmée pour « {ev['title']} » ! Votre identifiant ANEM : {member_code}.",
+            "success",
         )
     else:
         flash(
             request,
-            f"Inscription confirmée pour « {ev['title']} » ! Votre identifiant ANEM : {member_code}.",
+            f"Inscription confirmée pour « {ev['title']} » !",
             "success",
         )
     return RedirectResponse("/evenements", status_code=303)
@@ -1657,8 +1663,25 @@ def recensement_page(request: Request, ok: str = Query(default="")):
         f"à Rabat, Salé et Témara. Inscris-toi en 30 secondes ici : {rec_url}"
     )
     done = ok == "1"
-    member_code = str(request.session.get("last_member_code") or "") if done else ""
-    member_name = str(request.session.get("last_member_name") or "") if done else ""
+    member_code = ""
+    member_name = ""
+    if done:
+        try:
+            last_ts = int(request.session.get("last_member_ts") or 0)
+        except (TypeError, ValueError):
+            last_ts = 0
+        if last_ts > 0 and (time.time() - last_ts) <= 600:
+            member_code = str(request.session.get("last_member_code") or "")
+            member_name = str(request.session.get("last_member_name") or "")
+        else:
+            request.session.pop("last_member_code", None)
+            request.session.pop("last_member_name", None)
+            request.session.pop("last_member_ts", None)
+            done = False
+    else:
+        request.session.pop("last_member_code", None)
+        request.session.pop("last_member_name", None)
+        request.session.pop("last_member_ts", None)
     return render_page(
         request,
         "recensement.html",
@@ -1772,6 +1795,7 @@ def recensement_submit(
 
     request.session["last_member_code"] = member_code
     request.session["last_member_name"] = fn
+    request.session["last_member_ts"] = int(time.time())
     if completed_existing:
         flash(request, f"Merci {fn} ! Votre fiche de recensement a été complétée (ID : {member_code}).", "success")
     else:

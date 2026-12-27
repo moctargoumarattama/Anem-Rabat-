@@ -735,13 +735,13 @@ def register_recensement_member(
         )
         if already_completed:
             raise ValueError(
-                f"Ce numéro WhatsApp est déjà recensé (ID : {existing_code}). "
-                "Inutile de remplir le formulaire deux fois — contactez le Bureau si vous devez corriger une info."
+                "Ce numéro WhatsApp est déjà recensé. "
+                "Inutile de remplir le formulaire deux fois — contactez le Bureau si vous avez oublié votre ID ou devez corriger une info."
             )
         # Vérifie que l'email saisi n'appartient pas déjà à un autre membre recensé (utilise idx_members_email_lower)
         conflict_email = conn.execute(
             """
-            SELECT id, member_code
+            SELECT id
             FROM members
             WHERE LOWER(email) = ? AND email != '' AND id != ?
             LIMIT 1
@@ -749,9 +749,8 @@ def register_recensement_member(
             (email_low, existing_wa["id"]),
         ).fetchone()
         if conflict_email:
-            c_code = (conflict_email["member_code"] or "").strip() or format_member_code(int(conflict_email["id"]))
             raise ValueError(
-                f"Cette adresse email est déjà enregistrée au recensement (ID : {c_code}). "
+                "Cette adresse email est déjà enregistrée au recensement. "
                 "Chaque membre doit utiliser sa propre adresse email."
             )
         member_id, _ = upsert_member(
@@ -769,7 +768,7 @@ def register_recensement_member(
 
     existing_email = conn.execute(
         """
-        SELECT id, member_code
+        SELECT id
         FROM members
         WHERE LOWER(email) = ? AND email != ''
         LIMIT 1
@@ -777,10 +776,9 @@ def register_recensement_member(
         (email_low,),
     ).fetchone()
     if existing_email:
-        existing_code = (existing_email["member_code"] or "").strip() or format_member_code(int(existing_email["id"]))
         raise ValueError(
-            f"Cette adresse email est déjà recensée (ID : {existing_code}). "
-            "Inutile de remplir le formulaire deux fois — contactez le Bureau si vous devez corriger une info."
+            "Cette adresse email est déjà recensée. "
+            "Inutile de remplir le formulaire deux fois — contactez le Bureau si vous avez oublié votre ID ou devez corriger une info."
         )
 
     member_id, created_new = upsert_member(
@@ -797,8 +795,8 @@ def register_recensement_member(
     code = get_member_code(conn, member_id)
     if not created_new:
         raise ValueError(
-            f"Ce numéro WhatsApp est déjà recensé (ID : {code}). "
-            "Inutile de remplir le formulaire deux fois — contactez le Bureau si vous devez corriger une info."
+            "Ce numéro WhatsApp est déjà recensé. "
+            "Inutile de remplir le formulaire deux fois — contactez le Bureau si vous avez oublié votre ID ou devez corriger une info."
         )
     return member_id, code, False
 
@@ -812,14 +810,38 @@ def register_member_to_event(
     field_of_study: str,
     whatsapp: str,
 ) -> tuple[bool, bool, str]:
-    member_id, is_new = upsert_member(
-        conn,
-        full_name=full_name,
-        school=school,
-        field_of_study=field_of_study,
-        whatsapp=whatsapp,
-    )
-    member_code = get_member_code(conn, member_id)
+    """Inscrit un membre à un événement sans jamais écraser les données d'une fiche déjà recensée."""
+    normalized = normalize_whatsapp(whatsapp)
+    if len(normalized) < 8:
+        raise ValueError("Veuillez saisir un numéro WhatsApp valide (ex: +212 6XX XXX XXX ou +227 XX XX XX XX).")
+
+    existing = conn.execute(
+        "SELECT id, member_code, school, field_of_study FROM members WHERE whatsapp = ?",
+        (normalized,),
+    ).fetchone()
+
+    if existing:
+        member_id = int(existing["id"])
+        is_new = False
+        member_code = (existing["member_code"] or "").strip() or format_member_code(member_id)
+        # Ne complète school/field_of_study que s'ils étaient vides (zéro écrasement de fiche existante)
+        new_school = (existing["school"] or "").strip() or school.strip()[:120]
+        new_field = (existing["field_of_study"] or "").strip() or field_of_study.strip()[:120]
+        if new_school != (existing["school"] or "") or new_field != (existing["field_of_study"] or ""):
+            conn.execute(
+                "UPDATE members SET school = ?, field_of_study = ?, updated_at = datetime('now') WHERE id = ?",
+                (new_school, new_field, member_id),
+            )
+    else:
+        member_id, is_new = upsert_member(
+            conn,
+            full_name=full_name,
+            school=school,
+            field_of_study=field_of_study,
+            whatsapp=whatsapp,
+        )
+        member_code = get_member_code(conn, member_id)
+
     cur = conn.execute(
         "INSERT OR IGNORE INTO event_registrations (event_id, member_id) VALUES (?, ?)",
         (event_id, member_id),

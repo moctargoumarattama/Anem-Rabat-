@@ -154,6 +154,14 @@
         btn.dataset.origText = btn.textContent || '';
         btn.textContent = 'Enregistrement…';
       }
+      // Filet de sécurité 3G : réactive le bouton si le navigateur reste sur la page après 15 s
+      window.setTimeout(() => {
+        if (!btn.isConnected || !btn.disabled) return;
+        btn.disabled = false;
+        btn.removeAttribute('aria-busy');
+        if (btn.dataset.origText) btn.textContent = btn.dataset.origText;
+        if (topBar) topBar.classList.remove('is-loading', 'is-done');
+      }, 15000);
     }
   });
 

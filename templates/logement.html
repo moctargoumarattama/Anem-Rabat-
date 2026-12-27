@@ -264,7 +264,7 @@
     <form method="POST" action="/logement" enctype="multipart/form-data" class="modal-form">
       <div class="hp-field" aria-hidden="true">
         <label for="housing-website">Ne pas remplir</label>
-        <input type="text" id="housing-website" name="website" tabindex="-1" autocomplete="off">
+        <input type="text" id="housing-website" name="website" tabindex="-1" autocomplete="new-password" data-lpignore="true" data-1p-ignore="true" spellcheck="false">
       </div>
 
       <!-- Étape 1 : Le logement -->
@@ -298,7 +298,7 @@
         <div class="form-row-3">
           <div class="field">
             <label for="h-price">Loyer (DH/mois) <span aria-hidden="true">*</span></label>
-            <input type="number" id="h-price" name="price_dh" required min="200" max="20000" step="50" inputmode="numeric" placeholder="1200">
+            <input type="number" id="h-price" name="price_dh" required min="200" max="20000" step="1" inputmode="numeric" placeholder="1200">
           </div>
           <div class="field">
             <label for="h-type">Type <span aria-hidden="true">*</span></label>

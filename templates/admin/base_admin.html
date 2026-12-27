@@ -176,6 +176,10 @@
   (() => {
     if (window.__anemAdminGuideInit) return;
     window.__anemAdminGuideInit = true;
+    document.addEventListener('invalid', (e) => {
+      const det = e.target && e.target.closest ? e.target.closest('details') : null;
+      if (det && !det.open) det.open = true;
+    }, true);
     document.addEventListener('click', (e) => {
       if (e.target.closest('[data-open-admin-guide]')) {
         const dlg = document.getElementById('modal-admin-guide');

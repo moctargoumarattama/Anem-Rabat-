@@ -777,3 +777,149 @@ def test_admin_and_finance_space_isolation_until_logout(load_env, monkeypatch):
         # La session Trésorerie a bien été fermée
         r_fin_after = c_cross.get("/tresorerie", follow_redirects=False)
         assert r_fin_after.status_code == 303 and r_fin_after.headers["location"] == "/tresorerie/login"
+
+
+def test_member_privacy_anti_overwrite_and_delete_guard(load_env, monkeypatch):
+    """Vérifie : pas d'écrasement ni fuite d'ID via événement/recensement, expiration carte ?ok=1, et protection suppression membre payé."""
+    import re
+    import time
+    from datetime import date
+    import config
+    import database
+    import finance
+    import main
+    import models
+    import routers.admin as admin_router
+    import routers.public as public_router
+
+    test_pw = "AuditAdminPass2026!"
+    monkeypatch.setattr(admin_router, "ADMIN_PASSWORD_HASH", config.hash_password(test_pw))
+
+    with database.db_session() as conn:
+        mid, _ = models.upsert_member(
+            conn,
+            full_name="Oumar Real Name",
+            whatsapp="+212611223344",
+            email="oumar.real@example.com",
+            profile_status="Étudiant",
+            housing_type="Appartement",
+            district="Agdal",
+            school="ENSIAS",
+            field_of_study="Génie Logiciel",
+        )
+        mcode = models.get_member_code(conn, mid)
+        ev_id = conn.execute(
+            """
+            INSERT INTO events (title, event_date, start_time, end_time, location, description)
+            VALUES ('Atelier Audit', '2027-02-15', '10:00', '12:00', 'Rabat', 'Atelier test')
+            """
+        ).lastrowid
+        # Crée un paiement en Trésorerie pour ce membre afin de tester le garde-fou de suppression
+        actor = finance.make_actor(1, "tg_audit", "Trésorière", "tresoriere")
+        years = finance.list_finance_years(conn)
+        yid = int(years[0]["id"]) if years else finance.create_finance_year(
+            conn,
+            label="2026-2027",
+            start_date="2026-09-01",
+            end_date="2027-08-31",
+            opening_balance_cents=0,
+            actor=actor,
+        )
+        finance.record_dues_payment(
+            conn,
+            year_id=yid,
+            member_id=mid,
+            amount_cents=5000,
+            payment_method=finance.PAYMENT_METHODS[0][0],
+            entry_date=date.today().isoformat(),
+            actor=actor,
+        )
+
+    # 1) Événement avec le WhatsApp d'un membre existant : ne doit PAS écraser sa fiche ni révéler ANEM-XXXX
+    with TestClient(main.app) as client:
+        r_ev = client.post(
+            f"/evenements/{ev_id}/inscrire",
+            data={
+                "full_name": "Faux Nom Piraté",
+                "school": "Fausse École",
+                "field_of_study": "Fausse Filière",
+                "whatsapp": "+212611223344",
+                "website": "",
+            },
+            follow_redirects=True,
+        )
+        assert r_ev.status_code == 200
+        assert mcode not in r_ev.text
+
+        with database.db_session() as conn:
+            row = conn.execute("SELECT full_name, school, field_of_study FROM members WHERE id = ?", (mid,)).fetchone()
+            assert row["full_name"] == "Oumar Real Name"
+            assert row["school"] == "ENSIAS"
+            assert row["field_of_study"] == "Génie Logiciel"
+
+        # 2) Doublon recensement : ne révèle pas l'ID ANEM-XXXX
+        r_dup = client.post(
+            "/recensement",
+            data={
+                "first_name": "Autre",
+                "last_name": "Personne",
+                "whatsapp": "+212611223344",
+                "email": "autre.unique@example.com",
+                "district": "Hassan",
+                "profile_status": "Étudiant",
+                "housing_type": "Studio",
+                "school": "FSR",
+                "field_of_study": "Maths",
+                "website": "",
+            },
+            follow_redirects=True,
+        )
+        assert r_dup.status_code == 200
+        assert mcode not in r_dup.text
+
+        # 3) Nouveau recensement -> carte visible sur ?ok=1 puis purgée dès retour sur /recensement ou >10 min
+        r_new = client.post(
+            "/recensement",
+            data={
+                "first_name": "Nadia",
+                "last_name": "Test",
+                "whatsapp": "+212699887766",
+                "email": "nadia.test@example.com",
+                "district": "Agdal",
+                "profile_status": "Stagiaire",
+                "housing_type": models.MEMBER_HOUSING_TYPES[0],
+                "school": "OCP",
+                "field_of_study": "Data",
+                "website": "",
+            },
+            follow_redirects=True,
+        )
+        assert r_new.status_code == 200
+        assert "Nadia" in r_new.text
+        # Simule >11 minutes écoulées -> ?ok=1 n'affiche plus l'ancienne carte
+        real_time = time.time
+        monkeypatch.setattr(public_router.time, "time", lambda: real_time() + 700)
+        r_expired = client.get("/recensement?ok=1")
+        assert r_expired.status_code == 200
+        assert "Carte membre officielle" not in r_expired.text
+
+        # 4) /logement n'impose plus step="50" sur le loyer
+        r_log = client.get("/logement")
+        assert 'step="50"' not in r_log.text
+
+    # 5) Admin ne peut pas supprimer un membre ayant déjà un paiement en Trésorerie
+    with TestClient(main.app) as c_adm:
+        r_l = c_adm.get("/admin/login")
+        csrf_l = re.search(r'name="csrf_token"\s+value="([^"]+)"', r_l.text).group(1)
+        assert c_adm.post(
+            "/admin/login",
+            data={"username": config.ADMIN_USERNAME, "password": test_pw, "csrf_token": csrf_l},
+            follow_redirects=False,
+        ).status_code == 303
+        r_m = c_adm.get("/admin/members")
+        csrf_m = re.search(r'name="csrf_token"\s+value="([^"]+)"', r_m.text).group(1)
+        r_del = c_adm.post(f"/admin/members/{mid}/delete", data={"csrf_token": csrf_m}, follow_redirects=True)
+        assert r_del.status_code == 200
+        assert "historique en Trésorerie" in r_del.text
+        with database.db_session() as conn:
+            assert conn.execute("SELECT 1 FROM members WHERE id = ?", (mid,)).fetchone() is not None

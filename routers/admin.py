@@ -624,6 +624,21 @@ def admin_member_delete(request: Request, member_id: int, csrf_token: str = Form
         return redir
     _check_csrf(request, csrf_token)
     with db_session() as conn:
+        has_dues = conn.execute(
+            "SELECT 1 FROM finance_dues_events WHERE member_id = ? LIMIT 1",
+            (member_id,),
+        ).fetchone()
+        has_ledger = conn.execute(
+            "SELECT 1 FROM finance_ledger WHERE member_id = ? LIMIT 1",
+            (member_id,),
+        ).fetchone()
+        if has_dues or has_ledger:
+            flash(
+                request,
+                "Impossible de supprimer ce membre : il possède déjà un historique en Trésorerie (cotisation ou reçu). Modifiez sa fiche si besoin sans la supprimer.",
+                "warning",
+            )
+            return RedirectResponse("/admin/members", status_code=303)
         conn.execute("DELETE FROM members WHERE id = ?", (member_id,))
     flash(request, "Fiche membre supprimée.", "info")
     return RedirectResponse("/admin/members", status_code=303)
