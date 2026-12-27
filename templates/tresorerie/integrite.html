@@ -3,29 +3,35 @@
 {% block finance_content %}
 <div class="fin-head">
   <div>
-    <h1>Historique</h1>
-    <p class="fin-page-sub">Journal automatique de sécurité : vérifie qu'aucune opération ni reçu n'a été altéré.</p>
+    <h1>Journal &amp; Contrôle</h1>
+    <p class="fin-page-sub">Trace automatique de toutes les actions de caisse (encaissements, corrections, annulations) et vérification anti-falsification.</p>
   </div>
   <div class="fin-head-controls">
     <form method="POST" action="/tresorerie/integrite/verify" class="inline-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% if active_year %}<input type="hidden" name="year_id" value="{{ active_year.id }}">{% endif %}
       <button type="submit" class="btn {{ 'btn-outline' if integrity.ok else 'btn-primary' }} btn-sm">Contrôler les comptes</button>
     </form>
   </div>
 </div>
 
-<!-- Switch simple entre Réglages et Historique -->
+<!-- Switch simple entre Réglages et Journal -->
 <div class="fin-segmented-row">
-  <div class="fin-segmented" role="tablist" aria-label="Réglages et historique">
+  <div class="fin-segmented" role="tablist" aria-label="Réglages et journal">
     <a href="/tresorerie/budgets{% if active_year %}?year_id={{ active_year.id }}{% endif %}">Réglages</a>
-    <a href="/tresorerie/integrite{% if active_year %}?year_id={{ active_year.id }}{% endif %}" class="is-active">Historique</a>
+    <a href="/tresorerie/integrite{% if active_year %}?year_id={{ active_year.id }}{% endif %}" class="is-active">Journal &amp; Contrôle</a>
   </div>
 </div>
 
+{% set total_sealed = integrity.ledger.count + integrity.dues.count + integrity.receipts.count %}
 {% if integrity.ok %}
 <div class="fin-banner">
   <span>
-    <strong>Tout est en ordre ✓</strong> — {{ integrity.ledger.count }} opération(s), {{ integrity.dues.count }} cotisation(s) et {{ integrity.receipts.count }} reçu(s) intacts.
+    {% if total_sealed == 0 %}
+      <strong>Protection active &check;</strong> — Aucune opération enregistrée pour le moment. Dès le 1er encaissement ou la 1re dépense, chaque écriture et reçu sera automatiquement scellé ici.
+    {% else %}
+      <strong>Comptes vérifiés et intacts &check;</strong> — {{ integrity.ledger.count }} opération(s), {{ integrity.dues.count }} cotisation(s) et {{ integrity.receipts.count }} reçu(s) scellés{% if last_check and last_check.created_at %} · Dernier contrôle : {{ last_check.created_at[:16].replace('T', ' ') }}{% endif %}.
+    {% endif %}
   </span>
   <span class="fin-badge fin-badge--ok">Contrôle OK</span>
 </div>
@@ -44,28 +50,46 @@
   <ul style="margin:0;padding-left:1.25rem;color:#991B1B;font-size:.9rem;">
     {% for err in integrity.ledger.errors %}<li>Opération #{{ err.id }} : {{ err.reason }}</li>{% endfor %}
     {% for err in integrity.dues.errors %}<li>Cotisation #{{ err.id }} : {{ err.reason }}</li>{% endfor %}
-    {% for err in integrity.audit.errors %}<li>Historique #{{ err.id }} : {{ err.reason }}</li>{% endfor %}
+    {% for err in integrity.audit.errors %}<li>Journal #{{ err.id }} : {{ err.reason }}</li>{% endfor %}
     {% for err in integrity.receipts.errors %}<li>Reçu {{ err.entry_uid }} (#{{ err.id }}) : {{ err.reason }}</li>{% endfor %}
     {% for trig in integrity.triggers.missing %}<li>Protection manquante : <code>{{ trig }}</code></li>{% endfor %}
   </ul>
 </section>
 {% endif %}
 
-<!-- Historique clair des opérations financières -->
+<!-- Journal des actions financières importantes -->
 <section class="fin-card">
   <div class="fin-card-head">
-    <h2>Opérations enregistrées ({{ pagination.total }})</h2>
+    <h2>Journal des actions ({{ pagination.total }})</h2>
+    {% if total_important_actions > 0 or filters.q %}
     <form method="GET" action="/tresorerie/integrite" class="fin-inline-search">
       {% if active_year %}<input type="hidden" name="year_id" value="{{ active_year.id }}">{% endif %}
-      <input type="search" name="q" value="{{ filters.q }}" placeholder="Rechercher un nom, montant..." aria-label="Rechercher">
+      {% if filters.group %}<input type="hidden" name="group" value="{{ filters.group }}">{% endif %}
+      <input type="search" name="q" value="{{ filters.q }}" placeholder="Rechercher un nom, montant, reçu..." aria-label="Rechercher dans le journal">
       {% if filters.q %}
-      <a href="/tresorerie/integrite{% if active_year %}?year_id={{ active_year.id }}{% endif %}" class="btn btn-outline btn-sm">Effacer</a>
+      <a href="/tresorerie/integrite{% if active_year %}?year_id={{ active_year.id }}{% if filters.group %}&group={{ filters.group }}{% endif %}{% elif filters.group %}?group={{ filters.group }}{% endif %}" class="btn btn-outline btn-sm">Effacer</a>
       {% endif %}
     </form>
+    {% endif %}
   </div>
 
+  {% if total_important_actions > 0 or filters.group %}
+  {% set base_qs = ('year_id=' ~ active_year.id ~ '&') if active_year else '' %}
+  {% set q_qs = ('&q=' ~ (filters.q|urlencode)) if filters.q else '' %}
+  <div class="fin-pills" role="navigation" aria-label="Filtrer le journal" style="margin-bottom:.9rem;">
+    <a href="/tresorerie/integrite?{{ base_qs }}{{ q_qs[1:] if q_qs else '' }}"
+       class="fin-pill {% if not filters.group %}is-active{% endif %}">Tout</a>
+    <a href="/tresorerie/integrite?{{ base_qs }}group=cotisations{{ q_qs }}"
+       class="fin-pill {% if filters.group == 'cotisations' %}is-active{% endif %}">Cotisations</a>
+    <a href="/tresorerie/integrite?{{ base_qs }}group=caisse{{ q_qs }}"
+       class="fin-pill {% if filters.group == 'caisse' %}is-active{% endif %}">Caisse</a>
+    <a href="/tresorerie/integrite?{{ base_qs }}group=annulations{{ q_qs }}"
+       class="fin-pill {% if filters.group == 'annulations' %}is-active{% endif %}">Annulations &amp; Corrections</a>
+  </div>
+  {% endif %}
+
   {% if audit_rows %}
-  <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Historique des actions">
+  <div class="fin-table-wrap" tabindex="0" role="region" aria-label="Journal des actions">
     <table class="fin-table fin-table--stack">
       <thead>
         <tr>
@@ -102,7 +126,7 @@
   </div>
 
   {% if pagination.total_pages > 1 %}
-  <nav class="fin-pagination" aria-label="Pagination historique">
+  <nav class="fin-pagination" aria-label="Pagination journal">
     <span>Page {{ pagination.page }} / {{ pagination.total_pages }}</span>
     <div class="fin-pagination-links">
       {% if pagination.has_prev %}<a href="{{ page_url(pagination.prev_page) }}">&larr;</a>{% endif %}
@@ -114,7 +138,13 @@
   </nav>
   {% endif %}
   {% else %}
-  <div class="fin-empty-state">Aucune action trouvée.</div>
+  <div class="fin-empty-state">
+    {% if filters.q or filters.group %}
+      Aucune action ne correspond à ce filtre.
+    {% else %}
+      Les encaissements, dépenses, corrections, annulations et changements de tarifs apparaîtront automatiquement ici avec le nom de la personne et la date.
+    {% endif %}
+  </div>
   {% endif %}
 </section>
 {% endblock %}

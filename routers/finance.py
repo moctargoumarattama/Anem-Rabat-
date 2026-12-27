@@ -1680,15 +1680,37 @@ def finance_bilan_export_csv(request: Request, year_id: int | None = Query(defau
 # Intégrité cryptographique SHA-256 & Journal d'audit (/tresorerie/integrite)
 # ---------------------------------------------------------------------------
 
+_AUDIT_GROUPS: dict[str, tuple[str, ...]] = {
+    "cotisations": (
+        "dues_payment_recorded",
+        "dues_exemption_recorded",
+        "dues_event_reversed",
+        "tariffs_updated",
+    ),
+    "caisse": (
+        "ledger_entry_created",
+        "ledger_entry_corrected",
+        "ledger_entry_reversed",
+    ),
+    "annulations": (
+        "ledger_entry_reversed",
+        "dues_event_reversed",
+        "ledger_entry_corrected",
+    ),
+}
+
+
 @router.get("/integrite")
 def finance_integrity_page(
     request: Request,
     year_id: int | None = Query(default=None),
+    group: str = Query(default=""),
     action: str = Query(default=""),
     q: str = Query(default=""),
     page: str = Query(default="1"),
 ):
     page_num = parse_page(page)
+    clean_group = group if group in _AUDIT_GROUPS else ""
     clean_action = action if action in IMPORTANT_AUDIT_ACTIONS else ""
     with db_session() as conn:
         actor, redir = _require_viewer_redirect(request, conn)
@@ -1697,9 +1719,11 @@ def finance_integrity_page(
         years, active_year = _select_year(conn, year_id)
         integrity = get_cached_integrity(conn)
         last_check = get_last_integrity_check(conn)
+        _, total_all_pag = list_audit_log_paginated(conn, only_important=True, page=1, per_page=1)
         audit_rows, pagination = list_audit_log_paginated(
             conn,
             action=clean_action,
+            actions=_AUDIT_GROUPS.get(clean_group),
             q=q,
             only_important=True,
             page=page_num,
@@ -1718,24 +1742,30 @@ def finance_integrity_page(
             "last_check": last_check,
             "audit_rows": audit_rows,
             "pagination": pagination,
+            "total_important_actions": int(total_all_pag["total"]),
             "action_labels": visible_action_labels,
-            "filters": {"action": clean_action, "q": q.strip()},
+            "filters": {"group": clean_group, "action": clean_action, "q": q.strip()},
             "page_url": lambda p: _page_url(
                 "/tresorerie/integrite",
                 p,
                 year_id=active_year["id"] if active_year else None,
+                group=clean_group,
                 action=clean_action,
                 q=q.strip(),
             ),
         },
         actor=actor,
         active_nav="integrite",
-        page_title="Historique & Contrôle — Trésorerie ANEM Rabat",
+        page_title="Journal & Contrôle — Trésorerie ANEM Rabat",
     )
 
 
 @router.post("/integrite/verify")
-def finance_integrity_verify(request: Request, csrf_token: str = Form(...)):
+def finance_integrity_verify(
+    request: Request,
+    csrf_token: str = Form(...),
+    year_id: int | None = Form(default=None),
+):
     with db_session() as conn:
         actor = _resolve_finance_actor(request, conn)
         if actor is None:
@@ -1752,8 +1782,7 @@ def finance_integrity_verify(request: Request, csrf_token: str = Form(...)):
     if res["ok"]:
         flash(
             request,
-            f"Tout est en ordre : {res['ledger']['count']} opération(s), "
-            f"{res['dues']['count']} cotisation(s) et {res['receipts']['count']} justificatif(s) vérifiés.",
+            "Contrôle terminé : tous les comptes et reçus sont intacts ✓",
             "success",
         )
     else:
@@ -1762,4 +1791,4 @@ def finance_integrity_verify(request: Request, csrf_token: str = Form(...)):
             "Attention : une anomalie a été détectée dans les comptes ou un justificatif. Voir le détail ci-dessous.",
             "error",
         )
-    return RedirectResponse("/tresorerie/integrite", status_code=303)
+    return RedirectResponse(f"/tresorerie/integrite{_year_qs(year_id)}", status_code=303)

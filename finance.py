@@ -2883,6 +2883,7 @@ def list_audit_log_paginated(
     conn: sqlite3.Connection,
     *,
     action: str = "",
+    actions: tuple[str, ...] | None = None,
     q: str = "",
     only_important: bool = True,
     page: int = 1,
@@ -2893,6 +2894,10 @@ def list_audit_log_paginated(
     if action:
         conds.append("action = ?")
         params.append(action)
+    elif actions:
+        placeholders = ",".join("?" for _ in actions)
+        conds.append(f"action IN ({placeholders})")
+        params.extend(actions)
     elif only_important:
         placeholders = ",".join("?" for _ in IMPORTANT_AUDIT_ACTIONS)
         conds.append(f"action IN ({placeholders})")
