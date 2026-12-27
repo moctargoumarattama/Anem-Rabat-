@@ -13,26 +13,43 @@
 
   const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const finePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  let isLocked = false;
 
-  // Défilement doux en fondu des photos floutées de la galerie en arrière-plan
+  // Défilement doux optimisé (5,5 s) : charge les photos suivantes à la demande pour zéro perte de perf
   const slideWrap = document.querySelector('[data-login-slides]');
-  if (slideWrap) {
+  const saveData = Boolean(navigator.connection && navigator.connection.saveData);
+  let slideTimer = 0;
+  if (slideWrap && !prefersReduced && !saveData) {
     const slides = Array.from(slideWrap.querySelectorAll('.login-bg-slide'));
     slides.forEach((img) => {
       img.addEventListener('error', () => { img.dataset.broken = '1'; img.classList.remove('is-active'); });
     });
-    if (slides.length > 1 && !prefersReduced) {
+    if (slides.length > 1) {
       let idx = 0;
-      window.setInterval(() => {
-        if (document.hidden) return;
+      const advanceSlide = () => {
+        if (document.hidden || isLocked) return;
         const valid = slides.filter((s) => s.dataset.broken !== '1');
         if (valid.length < 2) return;
         const curPos = valid.indexOf(slides[idx]);
         const nextSlide = valid[(curPos + 1) % valid.length];
-        slides.forEach((s) => s.classList.remove('is-active'));
-        nextSlide.classList.add('is-active');
-        idx = slides.indexOf(nextSlide);
-      }, 90000);
+        const activate = () => {
+          if (document.hidden || isLocked || nextSlide.dataset.broken === '1') return;
+          slides.forEach((s) => s.classList.remove('is-active'));
+          nextSlide.classList.add('is-active');
+          idx = slides.indexOf(nextSlide);
+        };
+        if (!nextSlide.getAttribute('src') && nextSlide.dataset.src) {
+          nextSlide.src = nextSlide.dataset.src;
+          if (typeof nextSlide.decode === 'function') {
+            nextSlide.decode().then(activate).catch(activate);
+          } else {
+            nextSlide.addEventListener('load', activate, { once: true });
+          }
+        } else {
+          activate();
+        }
+      };
+      slideTimer = window.setInterval(advanceSlide, 5500);
     }
   }
 
@@ -60,7 +77,6 @@
 
   // Inclinaison 3D douce à la souris sur PC (désactivée pendant la saisie pour éviter tout flou)
   let inputFocused = false;
-  let isLocked = false;
   let tiltRaf = 0;
 
   const resetTilt = () => {
@@ -180,6 +196,10 @@
         }
 
         if (res.ok && data && data.ok && data.redirect) {
+          if (slideTimer) {
+            window.clearInterval(slideTimer);
+            slideTimer = 0;
+          }
           if (okGreeting && data.greeting) {
             okGreeting.textContent = data.greeting;
           }
