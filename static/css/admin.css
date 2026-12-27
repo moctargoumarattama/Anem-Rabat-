@@ -687,21 +687,20 @@
 
 .login-bg-slide {
   position: absolute;
-  inset: -12px;
-  width: calc(100% + 24px);
-  height: calc(100% + 24px);
+  inset: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
   object-fit: cover;
-  object-position: center;
+  object-position: center 22%;
   opacity: 0;
-  filter: blur(3px);
-  transform: scale(1.02);
-  transition: opacity 1.4s ease-in-out, transform 6.5s ease-out;
-  will-change: opacity, transform;
+  filter: blur(2.5px);
+  transform: scale(1.01);
+  transition: opacity 1.6s ease-in-out;
+  will-change: opacity;
 }
 
 .login-bg-slide.is-active {
   opacity: 0.86;
-  transform: scale(1.07);
 }
 
 .login-bg-veil {
