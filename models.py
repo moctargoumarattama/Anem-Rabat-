@@ -1878,3 +1878,30 @@ def list_active_services_paginated(
     ).fetchall()
     return [_enrich_service(r) for r in rows], pag
 
+
+def list_login_bg_photos(conn: sqlite3.Connection, limit: int = 5) -> list[str]:
+    """Retourne jusqu'à `limit` photos publiques de la galerie pour le fond animé des pages de connexion."""
+    rows = conn.execute(
+        """
+        SELECT m.file_path
+        FROM gallery_media m
+        JOIN gallery_albums a ON a.id = m.album_id
+        WHERE m.media_type = 'image' AND COALESCE(TRIM(m.file_path), '') != ''
+        ORDER BY a.year DESC, m.id DESC
+        LIMIT ?
+        """,
+        (max(1, int(limit)),),
+    ).fetchall()
+    paths: list[str] = []
+    seen: set[str] = set()
+    for r in rows:
+        p = str(r["file_path"]).strip()
+        if p and p not in seen:
+            seen.add(p)
+            paths.append(p)
+    default_photo = "/static/uploads/gallery/integration-2025.webp"
+    if not paths:
+        paths.append(default_photo)
+    return paths
+
+

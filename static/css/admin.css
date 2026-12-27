@@ -679,6 +679,39 @@
   z-index: 0;
 }
 
+.login-bg-slides {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.login-bg-slide {
+  position: absolute;
+  inset: -18px;
+  width: calc(100% + 36px);
+  height: calc(100% + 36px);
+  object-fit: cover;
+  object-position: center;
+  opacity: 0;
+  filter: blur(6px) saturate(1.1);
+  transform: scale(1.04);
+  transition: opacity 1.5s ease-in-out, transform 7s ease-out;
+  will-change: opacity, transform;
+}
+
+.login-bg-slide.is-active {
+  opacity: 0.42;
+  transform: scale(1.1);
+}
+
+.login-bg-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(9, 44, 33, 0.56) 0%, rgba(7, 34, 26, 0.84) 78%),
+    linear-gradient(150deg, rgba(13, 63, 49, 0.68) 0%, rgba(7, 38, 29, 0.78) 100%);
+}
+
 .login-bg-orb {
   position: absolute;
   border-radius: 50%;

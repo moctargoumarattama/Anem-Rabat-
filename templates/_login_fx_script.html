@@ -14,6 +14,28 @@
   const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const finePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
+  // Défilement doux en fondu des photos floutées de la galerie en arrière-plan
+  const slideWrap = document.querySelector('[data-login-slides]');
+  if (slideWrap) {
+    const slides = Array.from(slideWrap.querySelectorAll('.login-bg-slide'));
+    slides.forEach((img) => {
+      img.addEventListener('error', () => { img.dataset.broken = '1'; img.classList.remove('is-active'); });
+    });
+    if (slides.length > 1 && !prefersReduced) {
+      let idx = 0;
+      window.setInterval(() => {
+        if (document.hidden) return;
+        const valid = slides.filter((s) => s.dataset.broken !== '1');
+        if (valid.length < 2) return;
+        const curPos = valid.indexOf(slides[idx]);
+        const nextSlide = valid[(curPos + 1) % valid.length];
+        slides.forEach((s) => s.classList.remove('is-active'));
+        nextSlide.classList.add('is-active');
+        idx = slides.indexOf(nextSlide);
+      }, 5500);
+    }
+  }
+
   // Entrée 3D douce puis remise à plat (transform: none) pour une netteté parfaite
   if (shell && !prefersReduced) {
     shell.classList.add('is-entering');

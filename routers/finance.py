@@ -79,6 +79,7 @@ from models import (
     get_admin_session_version,
     get_lock_remaining_seconds,
     get_settings_map,
+    list_login_bg_photos,
     record_security_failure,
 )
 from routers import flash, get_client_ip, parse_page, render_page
@@ -244,14 +245,16 @@ def _year_qs(year_id: int | None) -> str:
 def finance_login_page(request: Request):
     # Ne redirige automatiquement que si un compte Trésorerie dédié est déjà actif ;
     # un Admin en lecture seule peut ainsi ouvrir /tresorerie/login pour basculer sur le compte Trésorière.
-    if request.session.get("finance_user_id"):
-        with db_session() as conn:
+    with db_session() as conn:
+        if request.session.get("finance_user_id"):
             actor = _resolve_finance_actor(request, conn)
-        if actor is not None:
-            return RedirectResponse("/tresorerie", status_code=303)
+            if actor is not None:
+                return RedirectResponse("/tresorerie", status_code=303)
+        bg_photos = list_login_bg_photos(conn, limit=5)
     return render_page(
         request,
         "tresorerie/login.html",
+        {"login_bg_photos": bg_photos},
         active_nav="login",
         page_title="Connexion Trésorerie — ANEM Rabat",
     )

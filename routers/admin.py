@@ -88,6 +88,7 @@ from models import (
     list_all_checklist_items,
     list_events_paginated,
     list_gallery_albums_paginated,
+    list_login_bg_photos,
     list_mandates_with_members,
     moderate_reported_target,
     record_admin_login_failure,
@@ -241,9 +242,12 @@ def _admin_counts(conn) -> dict[str, int]:
 def admin_login_page(request: Request):
     if _is_authenticated(request):
         return RedirectResponse("/admin", status_code=303)
+    with db_session() as conn:
+        bg_photos = list_login_bg_photos(conn, limit=5)
     return render_page(
         request,
         "admin/login.html",
+        {"login_bg_photos": bg_photos},
         active_nav="login",
         page_title="Connexion Administration — ANEM Rabat",
     )

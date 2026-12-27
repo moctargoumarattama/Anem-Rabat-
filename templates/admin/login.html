@@ -8,10 +8,24 @@
   <style>html,body{background:#092E23;color:#10221C}</style>
   <link rel="icon" href="/static/uploads/brand/favicon.ico?v=2" sizes="any">
   <link rel="stylesheet" href="/static/css/main.css?v=83">
-  <link rel="stylesheet" href="/static/css/admin.css?v=22">
+  <link rel="stylesheet" href="/static/css/admin.css?v=23">
 </head>
 <body class="admin-login-body">
   <div class="login-bg-scene" aria-hidden="true">
+    {% if login_bg_photos %}
+    <div class="login-bg-slides" data-login-slides>
+      {% for photo_url in login_bg_photos %}
+      <img
+        src="{{ photo_url }}"
+        alt=""
+        class="login-bg-slide {% if loop.first %}is-active{% endif %}"
+        {% if loop.first %}fetchpriority="high"{% else %}loading="lazy"{% endif %}
+        decoding="async"
+      >
+      {% endfor %}
+    </div>
+    <div class="login-bg-veil"></div>
+    {% endif %}
     <span class="login-bg-orb login-bg-orb--1"></span>
     <span class="login-bg-orb login-bg-orb--2"></span>
     <span class="login-bg-grid"></span>
