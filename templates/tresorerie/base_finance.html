@@ -1,7 +1,7 @@
 {% extends "admin/base_admin.html" if is_site_admin else "tresorerie/_standalone_base.html" %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="/static/css/finance.css?v=14">
+<link rel="stylesheet" href="/static/css/finance.css?v=15">
 {% endblock %}
 
 {% block admin_content %}
@@ -135,10 +135,39 @@
     }
   });
 
-  // Si un champ obligatoire est dans un <details> fermé, l'ouvrir automatiquement au lieu de bloquer silencieusement
+  // Bouton 1 clic « Aujourd'hui » à côté des champs Date *
+  document.addEventListener('click', (e) => {
+    const tBtn = e.target.closest('[data-fill-today]');
+    if (!tBtn) return;
+    const inp = document.getElementById(tBtn.dataset.fillToday || '');
+    if (inp) {
+      inp.value = tBtn.dataset.today || new Date().toISOString().slice(0, 10);
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      inp.focus();
+    }
+  });
+
+  // Si un champ obligatoire (ex. Date *) est dans un <details> fermé, l'ouvrir et focaliser immédiatement le champ
+  let _reReportingInvalid = false;
   document.addEventListener('invalid', (e) => {
-    const det = e.target && e.target.closest ? e.target.closest('details') : null;
-    if (det && !det.open) det.open = true;
+    const field = e.target;
+    const det = field && field.closest ? field.closest('details') : null;
+    if (det && !det.open) {
+      e.preventDefault();
+      det.open = true;
+      if (!_reReportingInvalid) {
+        _reReportingInvalid = true;
+        window.requestAnimationFrame(() => {
+          try {
+            field.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            field.focus({ preventScroll: true });
+            if (typeof field.reportValidity === 'function') field.reportValidity();
+          } finally {
+            window.setTimeout(() => { _reReportingInvalid = false; }, 120);
+          }
+        });
+      }
+    }
   }, true);
 
   document.addEventListener('submit', (e) => {

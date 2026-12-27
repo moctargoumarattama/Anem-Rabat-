@@ -37,12 +37,18 @@
         <input type="file" id="inc-receipt" name="receipt" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf">
       </div>
       <details class="fin-more-fields">
-        <summary>+ Plus de détails (date, mode de paiement, remarque)</summary>
+        <summary>
+          <span>+ Plus de détails (Date obligatoire *, mode de paiement, remarque)</span>
+          <span class="fin-more-pill" aria-hidden="true">Cliquer &#9662;</span>
+        </summary>
         <div class="fin-more-fields-body">
           <div class="fin-form-grid fin-form-grid--2">
             <div class="field">
-              <label for="inc-date">Date</label>
-              <input type="date" id="inc-date" name="entry_date" value="{{ today_iso }}" required>
+              <div class="fin-date-label-row">
+                <label for="inc-date">Date *</label>
+                <button type="button" class="fin-today-btn" data-fill-today="inc-date" data-today="{{ today_iso }}">Aujourd'hui</button>
+              </div>
+              <input type="date" id="inc-date" name="entry_date" required>
             </div>
             <div class="field">
               <label for="inc-pm">Payé par</label>
@@ -113,12 +119,18 @@
         <small id="exp-no-receipt-alert" class="muted" style="display:block;margin-top:.25rem;">Pas de photo maintenant ? Vous pourrez l'ajouter plus tard en 1 clic.</small>
       </div>
       <details class="fin-more-fields">
-        <summary>+ Plus de détails (date, mode de paiement, fournisseur)</summary>
+        <summary>
+          <span>+ Plus de détails (Date obligatoire *, mode de paiement, fournisseur)</span>
+          <span class="fin-more-pill" aria-hidden="true">Cliquer &#9662;</span>
+        </summary>
         <div class="fin-more-fields-body">
           <div class="fin-form-grid fin-form-grid--2">
             <div class="field">
-              <label for="exp-date">Date</label>
-              <input type="date" id="exp-date" name="entry_date" value="{{ today_iso }}" required>
+              <div class="fin-date-label-row">
+                <label for="exp-date">Date *</label>
+                <button type="button" class="fin-today-btn" data-fill-today="exp-date" data-today="{{ today_iso }}">Aujourd'hui</button>
+              </div>
+              <input type="date" id="exp-date" name="entry_date" required>
             </div>
             <div class="field">
               <label for="exp-pm">Payé par</label>

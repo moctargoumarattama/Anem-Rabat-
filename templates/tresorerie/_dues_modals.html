@@ -29,11 +29,17 @@
         Paiement en plusieurs tranches ou montant supérieur au tarif accepté.
       </div>
       <details class="fin-more-fields">
-        <summary>+ Plus de détails (date, photo, remarque)</summary>
+        <summary>
+          <span>+ Plus de détails (Date obligatoire *, photo, remarque)</span>
+          <span class="fin-more-pill" aria-hidden="true">Cliquer &#9662;</span>
+        </summary>
         <div class="fin-more-fields-body">
           <div class="field">
-            <label for="pay-date">Date</label>
-            <input type="date" id="pay-date" name="entry_date" value="{{ today_iso }}" required>
+            <div class="fin-date-label-row">
+              <label for="pay-date">Date *</label>
+              <button type="button" class="fin-today-btn" data-fill-today="pay-date" data-today="{{ today_iso }}">Aujourd'hui</button>
+            </div>
+            <input type="date" id="pay-date" name="entry_date" required>
           </div>
           <div class="field">
             <label for="pay-receipt">Photo de preuve / virement (facultatif)</label>

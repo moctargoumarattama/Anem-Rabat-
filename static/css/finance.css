@@ -544,18 +544,45 @@
   background: #fff;
 }
 
-/* Détails optionnels repliés dans les modales */
+/* Détails repliés dans les modales (clignote doucement tant qu'il est fermé pour ne pas passer inaperçu) */
+@keyframes finMorePulse {
+  0%, 100% {
+    border-color: #E05206;
+    background: #FFF7ED;
+    box-shadow: 0 0 0 0 rgba(224, 82, 6, 0.28);
+  }
+  50% {
+    border-color: #0F4C3A;
+    background: #EEF8F2;
+    box-shadow: 0 0 0 4px rgba(15, 76, 58, 0.14);
+  }
+}
+
 .fin-more-fields {
-  border: 1px dashed #D1E1D9;
+  border: 1.5px dashed #C7DDD2;
   border-radius: 12px;
-  padding: 0.55rem 0.8rem;
+  padding: 0.62rem 0.85rem;
   background: #FAFDFB;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+dialog.fin-dialog .fin-more-fields:not([open]) {
+  border-style: solid;
+  border-color: #E05206;
+  background: #FFF7ED;
+  animation: finMorePulse 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.fin-dialog .fin-more-fields:not([open]) {
+    animation: none;
+  }
 }
 
 .fin-more-fields > summary {
   cursor: pointer;
   font-size: 0.84rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--brand-green-dark);
   list-style: none;
   display: flex;
@@ -566,6 +593,50 @@
 
 .fin-more-fields > summary::-webkit-details-marker {
   display: none;
+}
+
+.fin-more-pill {
+  flex-shrink: 0;
+  padding: 0.18rem 0.58rem;
+  border-radius: 999px;
+  background: #E05206;
+  color: #FFFFFF;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.fin-more-fields[open] .fin-more-pill {
+  background: #E6F2EC;
+  color: var(--brand-green-dark);
+}
+
+.fin-date-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  margin-bottom: 0.25rem;
+}
+
+.fin-date-label-row label {
+  margin: 0;
+}
+
+.fin-today-btn {
+  padding: 0.12rem 0.52rem;
+  border-radius: 999px;
+  border: 1px solid #C4DBD0;
+  background: #EFF7F3;
+  color: var(--brand-green-dark);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fin-today-btn:hover {
+  background: #DFEFE7;
+  border-color: var(--brand-green);
 }
 
 .fin-more-fields-body {

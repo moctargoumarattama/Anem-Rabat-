@@ -603,12 +603,15 @@ async def finance_journal_create(
     return_to: str = Form(""),
     receipt: UploadFile | None = File(default=None),
 ):
-    clean_date = entry_date.strip() or date.today().isoformat()
+    clean_date = entry_date.strip()
     clean_pm = payment_method.strip() or "especes"
     with db_session() as conn:
         actor = _require_writer(request, conn)
         _check_csrf(request, csrf_token)
         year_row = get_finance_year(conn, year_id)
+    if not clean_date:
+        flash(request, "Veuillez indiquer la date de l'opération.", "error")
+        return RedirectResponse(_journal_redirect(return_to, year_id), status_code=303)
     if not year_row:
         flash(request, "Année introuvable.", "error")
         return RedirectResponse(_journal_redirect(return_to, None), status_code=303)
@@ -1076,11 +1079,14 @@ async def finance_cotisations_pay(
     notes: str = Form(""),
     receipt: UploadFile | None = File(default=None),
 ):
-    clean_date = entry_date.strip() or date.today().isoformat()
+    clean_date = entry_date.strip()
     with db_session() as conn:
         actor = _require_writer(request, conn)
         _check_csrf(request, csrf_token)
         year_row = get_finance_year(conn, year_id)
+    if not clean_date:
+        flash(request, "Veuillez indiquer la date d'encaissement.", "error")
+        return RedirectResponse(f"/tresorerie{_year_qs(year_id)}", status_code=303)
     if not year_row:
         flash(request, "Exercice introuvable.", "error")
         return RedirectResponse("/tresorerie", status_code=303)
