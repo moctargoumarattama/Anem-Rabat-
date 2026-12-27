@@ -1,0 +1,195 @@
+<script>
+(() => {
+  'use strict';
+  const shell = document.getElementById('login-shell');
+  const flipper = document.getElementById('login-flipper');
+  const frontCard = document.getElementById('login-card-front');
+  const backCard = document.getElementById('login-card-back');
+  const form = document.querySelector('form.login-form');
+  const flashBox = document.getElementById('flash-container');
+  const passInput = form ? form.querySelector('input[type="password"]') : null;
+  const toggleBtn = form ? form.querySelector('.password-toggle') : null;
+  const okGreeting = document.getElementById('login-ok-greeting');
+
+  const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const finePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+  // Entrée 3D douce puis remise à plat (transform: none) pour une netteté parfaite
+  if (shell && !prefersReduced) {
+    shell.classList.add('is-entering');
+    window.setTimeout(() => shell.classList.remove('is-entering'), 560);
+  }
+
+  // Afficher / Masquer mot de passe
+  if (toggleBtn && passInput) {
+    toggleBtn.addEventListener('click', () => {
+      const show = passInput.type === 'password';
+      passInput.type = show ? 'text' : 'password';
+      toggleBtn.setAttribute('aria-pressed', show ? 'true' : 'false');
+      toggleBtn.textContent = show ? 'Masquer' : 'Afficher';
+    });
+  }
+
+  // Fermeture des messages flash
+  document.addEventListener('click', (e) => {
+    const closeBtn = e.target.closest('.flash-close');
+    if (closeBtn) closeBtn.closest('.flash')?.remove();
+  });
+
+  // Inclinaison 3D douce à la souris sur PC (désactivée pendant la saisie pour éviter tout flou)
+  let inputFocused = false;
+  let isLocked = false;
+  let tiltRaf = 0;
+
+  const resetTilt = () => {
+    if (!flipper || isLocked) return;
+    flipper.classList.remove('is-tilting');
+    flipper.style.removeProperty('--rx');
+    flipper.style.removeProperty('--ry');
+    if (frontCard) {
+      frontCard.style.removeProperty('--mx');
+      frontCard.style.removeProperty('--my');
+    }
+  };
+
+  if (form) {
+    form.addEventListener('focusin', () => {
+      inputFocused = true;
+      resetTilt();
+    });
+    form.addEventListener('focusout', () => {
+      window.setTimeout(() => {
+        inputFocused = Boolean(form.contains(document.activeElement) && document.activeElement.matches('input, button'));
+      }, 20);
+    });
+  }
+
+  if (shell && flipper && finePointer && !prefersReduced) {
+    shell.addEventListener('pointermove', (e) => {
+      if (inputFocused || isLocked) return;
+      if (tiltRaf) cancelAnimationFrame(tiltRaf);
+      tiltRaf = requestAnimationFrame(() => {
+        const rect = shell.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+        const ry = ((px - 0.5) * 9).toFixed(2) + 'deg';
+        const rx = ((0.5 - py) * 7.5).toFixed(2) + 'deg';
+        flipper.classList.add('is-tilting');
+        flipper.style.setProperty('--rx', rx);
+        flipper.style.setProperty('--ry', ry);
+        if (frontCard) {
+          frontCard.style.setProperty('--mx', (px * 100).toFixed(1) + '%');
+          frontCard.style.setProperty('--my', (py * 100).toFixed(1) + '%');
+        }
+      });
+    });
+    shell.addEventListener('pointerleave', resetTilt);
+  }
+
+  const showError = (message) => {
+    if (flashBox) {
+      flashBox.textContent = '';
+      const stack = document.createElement('div');
+      stack.className = 'flash-stack';
+      stack.setAttribute('role', 'status');
+      stack.setAttribute('aria-live', 'polite');
+      const div = document.createElement('div');
+      div.className = 'flash flash--error';
+      const span = document.createElement('span');
+      span.textContent = message;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'flash-close';
+      btn.setAttribute('aria-label', 'Fermer ce message');
+      btn.innerHTML = '&times;';
+      div.append(span, btn);
+      stack.appendChild(div);
+      flashBox.appendChild(stack);
+    }
+    if (shell && !prefersReduced) {
+      shell.classList.remove('is-shaking');
+      void shell.offsetWidth;
+      shell.classList.add('is-shaking');
+      window.setTimeout(() => shell.classList.remove('is-shaking'), 460);
+    }
+    if (passInput) {
+      passInput.value = '';
+      passInput.focus();
+    }
+  };
+
+  // Soumission fluide avec animation 3D de succès de 2 secondes avant ouverture
+  if (form && window.fetch) {
+    form.addEventListener('submit', async (e) => {
+      if (isLocked) {
+        e.preventDefault();
+        return;
+      }
+      e.preventDefault();
+      isLocked = true;
+      resetTilt();
+
+      const submitBtn = form.querySelector('button[type="submit"]');
+      const origLabel = submitBtn ? submitBtn.textContent : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Vérification…';
+      }
+
+      try {
+        const res = await fetch(form.getAttribute('action') || window.location.pathname, {
+          method: 'POST',
+          body: new FormData(form),
+          credentials: 'same-origin',
+          headers: { 'X-Requested-With': 'ANEM-Login-FX' },
+        });
+
+        if (res.status === 403) {
+          window.location.reload();
+          return;
+        }
+
+        let data = null;
+        try {
+          data = await res.json();
+        } catch {
+          data = null;
+        }
+
+        if (res.ok && data && data.ok && data.redirect) {
+          if (okGreeting && data.greeting) {
+            okGreeting.textContent = data.greeting;
+          }
+          if (backCard) backCard.hidden = false;
+          if (flipper) {
+            flipper.classList.add('is-flipping');
+            void flipper.offsetWidth;
+            flipper.classList.add('is-flipped');
+          }
+          const delayMs = prefersReduced ? 350 : 2000;
+          window.setTimeout(() => {
+            window.location.replace(data.redirect);
+          }, delayMs);
+          return;
+        }
+
+        const errMsg = (data && (data.error || data.detail)) || 'Identifiant ou mot de passe incorrect.';
+        isLocked = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = origLabel;
+        }
+        showError(errMsg);
+      } catch {
+        isLocked = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = origLabel;
+        }
+        showError('Connexion impossible pour le moment. Vérifiez votre réseau et réessayez.');
+      }
+    });
+  }
+})();
+</script>

@@ -257,16 +257,20 @@ async def admin_login_submit(
     csrf_token: str = Form(...),
 ):
     _check_csrf(request, csrf_token)
+    wants_fx = (request.headers.get("x-requested-with") or "").strip() == "ANEM-Login-FX"
     client_ip = get_client_ip(request)
     with db_session() as conn:
         lock_min = get_admin_login_lock_minutes(conn, client_ip)
         if lock_min > 0:
             await asyncio.sleep(0.4 + secrets.randbelow(120) / 1000.0)
-            flash(
-                request,
-                f"Trop de tentatives incorrectes. Réessayez dans {lock_min} minute{'s' if lock_min > 1 else ''}.",
-                "error",
-            )
+            msg = f"Trop de tentatives incorrectes. Réessayez dans {lock_min} minute{'s' if lock_min > 1 else ''}."
+            if wants_fx:
+                return JSONResponse(
+                    {"ok": False, "error": msg},
+                    status_code=429,
+                    headers={"Cache-Control": "no-store"},
+                )
+            flash(request, msg, "error")
             return RedirectResponse("/admin/login", status_code=303)
         active_hash = get_admin_password_hash(conn) or ADMIN_PASSWORD_HASH
 
@@ -281,6 +285,15 @@ async def admin_login_submit(
         request.session["admin_sv"] = admin_sv
         mark_session_active(request.session)
         ensure_csrf_token(request.session)
+        if wants_fx:
+            return JSONResponse(
+                {
+                    "ok": True,
+                    "redirect": "/admin",
+                    "greeting": "Bienvenue dans l'espace Bureau ANEM Rabat…",
+                },
+                headers={"Cache-Control": "no-store"},
+            )
         flash(request, "Bienvenue dans l'espace bureau ANEM Rabat.", "success")
         return RedirectResponse("/admin", status_code=303)
 
@@ -290,17 +303,16 @@ async def admin_login_submit(
     await asyncio.sleep(min(1.8, 0.35 * fails) + secrets.randbelow(120) / 1000.0)
     remaining = max(0, ADMIN_LOGIN_MAX_FAILS - fails)
     if remaining == 0:
-        flash(
-            request,
-            f"Trop de tentatives incorrectes. Connexion bloquée pendant {ADMIN_LOGIN_WINDOW_MINUTES} minutes.",
-            "error",
-        )
+        err_msg = f"Trop de tentatives incorrectes. Connexion bloquée pendant {ADMIN_LOGIN_WINDOW_MINUTES} minutes."
     else:
-        flash(
-            request,
-            f"Identifiant ou mot de passe incorrect ({remaining} essai{'s' if remaining > 1 else ''} restant{'s' if remaining > 1 else ''}).",
-            "error",
+        err_msg = f"Identifiant ou mot de passe incorrect ({remaining} essai{'s' if remaining > 1 else ''} restant{'s' if remaining > 1 else ''})."
+    if wants_fx:
+        return JSONResponse(
+            {"ok": False, "error": err_msg},
+            status_code=429 if remaining == 0 else 401,
+            headers={"Cache-Control": "no-store"},
         )
+    flash(request, err_msg, "error")
     return RedirectResponse("/admin/login", status_code=303)
 
 

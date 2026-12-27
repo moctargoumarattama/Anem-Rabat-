@@ -5,98 +5,129 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
   <title>{{ page_title }}</title>
   <meta name="robots" content="noindex, nofollow">
-  <style>html,body{background:#0F3D2E;color:#10221C}</style>
+  <style>html,body{background:#092E23;color:#10221C}</style>
   <link rel="icon" href="/static/uploads/brand/favicon.ico?v=2" sizes="any">
   <link rel="stylesheet" href="/static/css/main.css?v=83">
-  <link rel="stylesheet" href="/static/css/admin.css?v=21">
+  <link rel="stylesheet" href="/static/css/admin.css?v=22">
   <link rel="stylesheet" href="/static/css/finance.css?v=15">
 </head>
 <body class="admin-login-body" data-spa-scope="finance">
-  <main class="login-shell">
-    <div class="login-card">
-      <div class="login-head">
-        <img src="/static/uploads/brand/logo-anem.webp" alt="ANEM Rabat" width="64" height="64">
-        <h1>Trésorerie ANEM Rabat</h1>
-        <p>Accès sécurisé — Trésorière &amp; Contrôle financier</p>
-      </div>
+  <div class="login-bg-scene" aria-hidden="true">
+    <span class="login-bg-orb login-bg-orb--1"></span>
+    <span class="login-bg-orb login-bg-orb--2"></span>
+    <span class="login-bg-grid"></span>
+  </div>
 
-      <div id="flash-container">
-        {% if flashes %}
-        <div class="flash-stack" role="status" aria-live="polite">
-          {% for item in flashes %}
-          <div class="flash flash--{{ item.category }}">
-            <span>{{ item.message }}</span>
-            <button type="button" class="flash-close" aria-label="Fermer ce message">&times;</button>
+  <main class="login-shell" id="login-shell">
+    <div class="login-flipper" id="login-flipper">
+      <!-- Face avant : Connexion Trésorerie -->
+      <section class="login-card login-card--front" id="login-card-front" aria-label="Connexion Trésorerie">
+        <div class="login-ribbon" aria-hidden="true">
+          <span class="ribbon-orange"></span>
+          <span class="ribbon-white"></span>
+          <span class="ribbon-green"></span>
+        </div>
+
+        <div class="login-head">
+          <div class="login-logo-ring">
+            <img src="/static/uploads/brand/logo-anem.webp" alt="ANEM Rabat" width="64" height="64">
           </div>
-          {% endfor %}
-        </div>
-        {% endif %}
-      </div>
-
-      <form method="POST" action="/tresorerie/login" class="login-form" data-no-draft>
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-
-        <div class="field">
-          <label for="fin-login-user">Identifiant trésorerie</label>
-          <input
-            type="text"
-            id="fin-login-user"
-            name="username"
-            required
-            autocomplete="username"
-            autocapitalize="none"
-            autocorrect="off"
-            spellcheck="false"
-            autofocus
-          >
+          <h1>Trésorerie ANEM Rabat</h1>
+          <p>Accès sécurisé — Trésorière &amp; Contrôle financier</p>
         </div>
 
-        <div class="field">
-          <label for="fin-login-pass">Mot de passe</label>
-          <div class="password-wrap">
+        <div id="flash-container">
+          {% if flashes %}
+          <div class="flash-stack" role="status" aria-live="polite">
+            {% for item in flashes %}
+            <div class="flash flash--{{ item.category }}">
+              <span>{{ item.message }}</span>
+              <button type="button" class="flash-close" aria-label="Fermer ce message">&times;</button>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+
+        <form method="POST" action="/tresorerie/login" class="login-form" data-no-draft data-no-spa>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+          <div class="field">
+            <label for="fin-login-user">Identifiant trésorerie</label>
             <input
-              type="password"
-              id="fin-login-pass"
-              name="password"
+              type="text"
+              id="fin-login-user"
+              name="username"
               required
-              autocomplete="current-password"
+              autocomplete="username"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              autofocus
             >
-            <button
-              type="button"
-              class="password-toggle"
-              id="fin-toggle-pass"
-              aria-pressed="false"
-              aria-label="Afficher le mot de passe"
-            >
-              Afficher
-            </button>
           </div>
+
+          <div class="field">
+            <label for="fin-login-pass">Mot de passe</label>
+            <div class="password-wrap">
+              <input
+                type="password"
+                id="fin-login-pass"
+                name="password"
+                required
+                autocomplete="current-password"
+              >
+              <button
+                type="button"
+                class="password-toggle"
+                id="fin-toggle-pass"
+                aria-pressed="false"
+                aria-label="Afficher le mot de passe"
+              >
+                Afficher
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block login-submit-btn">Accéder à la trésorerie</button>
+        </form>
+
+        <div class="login-footer">
+          <a href="/">&larr; Retour au site public</a>
+        </div>
+      </section>
+
+      <!-- Face arrière : Animation succès 2 secondes -->
+      <section class="login-card login-card--back" id="login-card-back" hidden aria-live="polite">
+        <div class="login-ribbon" aria-hidden="true">
+          <span class="ribbon-orange"></span>
+          <span class="ribbon-white"></span>
+          <span class="ribbon-green"></span>
         </div>
 
-        <button type="submit" class="btn btn-primary btn-block">Accéder à la trésorerie</button>
-      </form>
+        <div class="login-ok-check-wrap" aria-hidden="true">
+          <span class="login-ok-pulse"></span>
+          <svg class="login-ok-svg" viewBox="0 0 64 64" width="76" height="76" fill="none">
+            <circle class="login-ok-circle" cx="32" cy="32" r="28" stroke="#0F7A53" stroke-width="3.5"/>
+            <path class="login-ok-tick" d="M20 33.5 L28.5 42 L45 24" stroke="#0F7A53" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
 
-      <div class="login-footer">
-        <a href="/">&larr; Retour au site public</a>
-      </div>
+        <h2 class="login-ok-title">Accès autorisé</h2>
+        <p class="login-ok-sub" id="login-ok-greeting">Bienvenue dans l'espace Trésorerie…</p>
+
+        <div class="login-ok-progress" aria-hidden="true">
+          <span class="login-ok-progress-fill"></span>
+        </div>
+
+        <div class="login-ok-brand">
+          <img src="/static/uploads/brand/logo-anem.webp" alt="" width="24" height="24">
+          <span>Trésorerie ANEM Rabat · Ouverture en cours</span>
+        </div>
+      </section>
     </div>
   </main>
-  <script>
-  (() => {
-    const btn = document.getElementById('fin-toggle-pass');
-    const inp = document.getElementById('fin-login-pass');
-    if (btn && inp) {
-      btn.addEventListener('click', () => {
-        const show = inp.type === 'password';
-        inp.type = show ? 'text' : 'password';
-        btn.setAttribute('aria-pressed', show ? 'true' : 'false');
-        btn.textContent = show ? 'Masquer' : 'Afficher';
-      });
-    }
-    document.querySelectorAll('.flash-close').forEach((b) => {
-      b.addEventListener('click', () => b.closest('.flash')?.remove());
-    });
-  })();
-  </script>
+
+  {% include "_login_fx_script.html" %}
 </body>
 </html>
